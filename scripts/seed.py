@@ -86,7 +86,16 @@ def main() -> None:
             "bbox": [0.1, 0.2, 0.9, 0.5],
         })
     index = settings.knowledge_dir / "index.jsonl"
-    index.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in lines) + "\n", encoding="utf-8")
+    existing = []
+    if index.exists():
+        for raw in index.read_text(encoding="utf-8").splitlines():
+            try:
+                existing.append(json.loads(raw))
+            except json.JSONDecodeError:
+                continue
+    known = {item["chunk_id"] for item in existing}
+    merged = existing + [x for x in lines if x["chunk_id"] not in known]
+    index.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in merged) + "\n", encoding="utf-8")
 
     db.init()
     db.save_vehicle({
@@ -104,6 +113,12 @@ def main() -> None:
     ]
     for d in docs:
         db.save_document(d)
+    for hid, date, text in [
+        ("veh-001-hist-1", "12.03.2025", "Акт ТО: масло, фильтр, осмотр ремня генератора — отмечены трещины"),
+        ("veh-001-hist-2", "18.11.2025", "Замена ремня генератора, натяжение 9 мм"),
+    ]:
+        db.execute("INSERT OR REPLACE INTO history (id,vehicle_id,date,text) VALUES (?,?,?,?)",
+                   (hid, "veh-001", date, text))
     print(f"seed: {len(lines)} чанков, {len(docs)} документов, машина veh-001")
 
 

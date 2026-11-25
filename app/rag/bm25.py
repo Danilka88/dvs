@@ -72,8 +72,37 @@ class Corpus:
             if score > 0:
                 scored.append((score, chunk))
         scored.sort(key=lambda item: item[0], reverse=True)
+        bm25_hits = [c for _, c in scored[:top_k]]
+
+        try:
+            from app.rag import vectors
+            scope_chunks = [c for c in self.chunks
+                            if not scope or c.get("scope") == scope or c.get("scope", "").startswith(scope)]
+            vector_hits = vectors.search(query, scope_chunks, top_k=top_k)
+        except Exception:
+            vector_hits = []
+        if not vector_hits:
+            return self._pack([(s, c) for s, c in scored[:top_k]])
+
+        fused = vectors.fuse(bm25_hits, vector_hits)
+        by_id = {c["chunk_id"]: c for c in scope_chunks}
+        ordered = sorted(fused.items(), key=lambda kv: kv[1], reverse=True)[:top_k]
         result = []
-        for score, chunk in scored[:top_k]:
+        for cid, fused_score in ordered:
+            chunk = by_id.get(cid)
+            if not chunk:
+                continue
+            item = dict(chunk)
+            item.pop("_tokens", None)
+            item["score"] = round(fused_score * 100, 2)
+            item["bm25_only"] = cid not in {vh[0] for vh in vector_hits}
+            result.append(item)
+        return result
+
+    @staticmethod
+    def _pack(pairs):
+        result = []
+        for score, chunk in pairs:
             item = dict(chunk)
             item.pop("_tokens", None)
             item["score"] = round(score, 4)

@@ -6,12 +6,13 @@ from typing import Optional
 import json
 import pathlib
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.agent import pipeline
+from app.api import ingest
 from app.core import telemetry
 from app.core.capabilities import capabilities
 from app.core.config import settings
@@ -75,6 +76,7 @@ def vehicle(vehicle_id: str) -> dict:
     if not item:
         raise HTTPException(404, "vehicle not found")
     item["documents"] = db.rows("SELECT * FROM documents WHERE vehicle_id=? OR vehicle_id=''", (vehicle_id,))
+    item["history"] = db.rows("SELECT * FROM history WHERE vehicle_id=? ORDER BY date DESC", (vehicle_id,))
     return item
 
 
@@ -138,6 +140,24 @@ def post_answers(diagnosis_id: str, payload: AnswersIn) -> dict:
 
 
 # ------------------------------------------------------------------ documents / sources
+
+@app.post("/api/vehicles/{vehicle_id}/documents")
+async def upload_document(vehicle_id: str, file: UploadFile = File(...)) -> dict:
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "пустой файл")
+    result = ingest.add_document(vehicle_id, file.filename or "document.txt", data)
+    return result
+
+
+@app.get("/api/vehicles/{vehicle_id}/diagnosis")
+def latest_diagnosis(vehicle_id: str) -> dict:
+    row = db.one("SELECT * FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (vehicle_id,))
+    if not row:
+        raise HTTPException(404, "diagnosis not found")
+    row["blocks"] = json.loads(row["blocks"])
+    return {"diagnosis_id": row["id"], "vehicle_id": vehicle_id, "blocks": row["blocks"]}
+
 
 @app.get("/api/documents")
 def documents(scope: Optional[str] = None) -> dict:
@@ -208,6 +228,35 @@ def feedback(payload: FeedbackIn) -> dict:
     db.execute("INSERT INTO feedback (id,vehicle_id,diagnosis_id,payload,created_at) VALUES (?,?,?,?,?)",
                (fid, body["vehicle_id"], body["diagnosis_id"], json.dumps(body, ensure_ascii=False), db.now()))
     return {"id": fid, "saved": True, "added_to_model_clone": bool(body.get("confirmed"))}
+
+
+# ------------------------------------------------------------------ demo
+
+DEMO_FEATURES = {
+    "vibration_mm_s": 7.8, "oil_pressure_kpa": 210,
+    "compression_bar": [24.1, 23.8, 22.9, 24.0],
+    "coolant_temp_c": 96, "noise_db": 88,
+}
+
+
+@app.get("/api/demo/scenarios")
+def demo_scenarios() -> dict:
+    return {"items": [
+        {"id": "knock", "title": "Стук в двигателе", "seconds": 90,
+         "text": "ML-ответ → объяснение → процедура со страницей → вопросы → заявка"},
+        {"id": "new-vehicle", "title": "Новый автомобиль", "seconds": 60,
+         "text": "клон марки и модели: что проверить сразу"},
+        {"id": "photo", "title": "Фото детали", "seconds": 70,
+         "text": "снимок генератора и шильдика → распознавание → каталог"},
+    ]}
+
+
+@app.post("/api/demo/run")
+def demo_run() -> dict:
+    blocks = pipeline.build_blocks({"vehicle_id": "veh-001", "features": DEMO_FEATURES}, use_llm=False)
+    blocks["demo"] = True
+    blocks["trace"].append({"stage": "DEMO", "detail": "ответ из подготовленного примера", "ms": 0})
+    return {"diagnosis_id": "demo", "blocks": blocks}
 
 
 # ------------------------------------------------------------------ economics

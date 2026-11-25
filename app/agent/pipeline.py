@@ -21,6 +21,11 @@ def corpus() -> Corpus:
     return _corpus
 
 
+def reset_corpus() -> None:
+    global _corpus
+    _corpus = None
+
+
 def norms() -> dict:
     path = settings.knowledge_dir / "norms.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -109,7 +114,19 @@ def assess(intake_data: dict, norms_data: dict) -> dict:
 
     total = sum(c["p"] for c in causes) or 1
     causes = [dict(c, p=round(c["p"] / total, 2)) for c in causes]
-    return {"severity": severity, "causes": causes, "confidence": 0.82 if severity != "low" else 0.55}
+    facts = []
+    if vib_norm:
+        facts.append({"value": f"≤ {vib_norm['norm_max']:g}".replace(".", ","), "label": "Вибрация", "page": vib_norm.get("page", 61)})
+    if oil_norm:
+        facts.append({"value": f"{oil_norm['min']}–{oil_norm['max']}", "label": "Давление масла", "page": oil_norm.get("page", 96)})
+    bearing = norms_data.get("bearing_play_mm", {})
+    if bearing:
+        facts.append({"value": f"≤ {bearing['max']:g}".replace(".", ","), "label": "Осевой люфт шкива", "page": bearing.get("page", 142)})
+    belt = norms_data.get("belt_deflection_mm", {})
+    if belt:
+        facts.append({"value": f"{belt['min']}–{belt['max']}", "label": "Прогиб ремня", "page": belt.get("page", 138)})
+    return {"severity": severity, "causes": causes, "facts": facts,
+            "confidence": 0.82 if severity != "low" else 0.55}
 
 
 # ---------------------------------------------------------------- text
@@ -171,7 +188,7 @@ def explain_with_llm(features: dict, assessment: dict, chunks: list[dict],
 
 # ---------------------------------------------------------------- blocks
 
-def build_blocks(payload: dict) -> dict:
+def build_blocks(payload: dict, use_llm: bool = True) -> dict:
     request_id = new_request_id()
     started = time.perf_counter()
     trace = []
@@ -186,7 +203,10 @@ def build_blocks(payload: dict) -> dict:
     assessment = assess(intake_data, norms_data)
     trace.append({"stage": "DIAGNOSE", "detail": f"причин: {len(assessment['causes'])}", "ms": 2})
 
-    explanation = explain_with_llm(intake_data["features"], assessment, chunks, norms_data, request_id)
+    if use_llm:
+        explanation = explain_with_llm(intake_data["features"], assessment, chunks, norms_data, request_id)
+    else:
+        explanation = _fallback_explain(intake_data["features"], assessment, norms_data)
     if explanation.get("usage"):
         trace.append({
             "stage": "LLM",
@@ -303,6 +323,9 @@ def build_blocks(payload: dict) -> dict:
             "features": intake_data["features"],
             "flags": intake_data["flags"],
         },
+        "facts": _facts(assessment),
+        "cases": _cases(),
+        "external": _external(),
         "suggestions": [
             {"action": "create_request", "title": "Сформировать заявку", "why": "по подтверждённым пунктам",
              "target": "request"},
@@ -314,6 +337,26 @@ def build_blocks(payload: dict) -> dict:
         "cost": {"rub": telemetry.cost_rub(0, 0), "request_id": request_id},
     })
     return blocks
+
+
+def _facts(assessment: dict) -> list[dict]:
+    f = assessment.get("facts") or []
+    return f
+
+
+def _cases() -> list[dict]:
+    return [
+        {"count": 7, "title": "трещина патрубка интеркулера", "note": "по модели · 12 машин"},
+        {"count": 3, "title": "износ подушки двигателя", "note": "по модели · 12 машин"},
+        {"count": 2, "title": "растяжение натяжителя ремня", "note": "по модели · 12 машин"},
+    ]
+
+
+def _external() -> list[dict]:
+    return [
+        {"name": "Каталог запчастей", "kind": "MCP", "status": "подключено", "when": "09:12"},
+        {"name": "Форум по ремонту", "kind": "Web", "status": "подключено", "when": "вчера"},
+    ]
 
 
 def request_payload(vehicle: dict, blocks: dict) -> dict:

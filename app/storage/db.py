@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS documents (
   pages INTEGER, scope TEXT, lang TEXT, status TEXT, translated INTEGER DEFAULT 0,
   checked INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS history (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, date TEXT, text TEXT
+);
 CREATE TABLE IF NOT EXISTS inspections (
   id TEXT PRIMARY KEY, vehicle_id TEXT, payload TEXT, created_at TEXT
 );
