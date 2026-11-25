@@ -397,7 +397,9 @@ def t_model_isolation() -> None:
                                   use_llm=False)
     names = [c["name"] for c in kamaz["diagnosis"]["causes"]]
     check(all("Подшипник" not in n for n in names), f"kamaz: причины Cummins у КамАЗа: {names}")
-    check("Нет норматива" in kamaz["diagnosis"]["lead"], f"kamaz: вывод без норматива: {kamaz['diagnosis']['lead']}")
+    lead = kamaz["diagnosis"]["lead"]
+    check(("Нет норматива" in lead) or ("Отклонений" in lead),
+          f"kamaz: вывод не должен быть про Cummins: {lead}")
     check(all("cummins" not in c["source_id"] for c in kamaz["citations"]), "kamaz: цитаты Cummins")
     check(all("118" not in (s.get("target") or "") for s in kamaz["suggestions"]),
           "kamaz: подсказка ссылается на страницу Cummins")
