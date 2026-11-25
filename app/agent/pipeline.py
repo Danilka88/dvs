@@ -25,7 +25,15 @@ def reset_corpus() -> None:
     _corpus = None
 
 
-def norms() -> dict:
+MODEL_BY_ENGINE = [
+    ("cummins", "cummins-isf28"),
+    ("кам", "kamaz-740"),
+    ("kamaz", "kamaz-740"),
+    ("man", "man-d26"),
+]
+
+
+def norms_all() -> dict:
     path = settings.knowledge_dir / "norms.json"
     if not path.exists():
         return {}
@@ -34,6 +42,28 @@ def norms() -> dict:
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def norms() -> dict:
+    """Плоский набор нормативов: для обратной совместимости."""
+    data = norms_all()
+    if "vibration_mm_s" in data or "oil_pressure_kpa" in data:
+        return data
+    return data.get("cummins-isf28", {})
+
+
+def select_norms(vehicle_id: str) -> tuple[dict, str]:
+    """Нормативы конкретной модели по двигателю машины."""
+    from app.storage import db
+    row = db.one("SELECT engine FROM vehicles WHERE id=?", (vehicle_id,)) or {}
+    engine = (row.get("engine") or "").lower()
+    data = norms_all()
+    for needle, key in MODEL_BY_ENGINE:
+        if needle in engine and isinstance(data.get(key), dict):
+            return data[key], key
+    if "vibration_mm_s" in data or "oil_pressure_kpa" in data:
+        return data, "cummins-isf28"
+    return {}, ""
 
 
 def new_request_id() -> str:
@@ -96,7 +126,20 @@ def intake(payload: dict) -> dict:
 
 # ---------------------------------------------------------------- retrieval
 
-def retrieve(features: dict, vehicle_id: str, top_k: int = 6) -> list[dict]:
+STRONG_TERMS = ("масл", "двигател", "вибрац", "ремень", "подшипник", "генератор",
+                "форсунк", "клапан", "компресс", "зазор", "момент", "головк")
+FOREIGN_TERMS = ("шин", "протектор", "развал", "схождени")
+
+
+def _relevant(text: str) -> bool:
+    low = text.lower()
+    if any(term in low for term in STRONG_TERMS):
+        return True
+    return not any(term in low for term in FOREIGN_TERMS)
+
+
+def retrieve(features: dict, vehicle_id: str, top_k: int = 6,
+             model_key: str = "") -> list[dict]:
     parts = []
     vibration = _to_float(features.get("vibration_mm_s"))
     oil_pressure = _to_float(features.get("oil_pressure_kpa"))
@@ -106,10 +149,15 @@ def retrieve(features: dict, vehicle_id: str, top_k: int = 6) -> list[dict]:
         parts.append("давление масла маслоприёмник")
     parts.append("регламент ТО ремень генератора")
     query = " ".join(parts)
-    found = corpus().search(query, scope=f"model:gaz/next", top_k=top_k)
-    vehicle_found = corpus().search(query, scope=f"vehicle:{vehicle_id}", top_k=3)
+    vehicle_found = corpus().search(query, scope=f"vehicle:{vehicle_id}", top_k=top_k)
+    found: list[dict] = []
+    # документация модели — только для своей марки, иначе чужой мануал не подмешиваем
+    if model_key in ("", "cummins-isf28"):
+        found = corpus().search(query, scope="model:gaz/next", top_k=top_k)
     merged = []
     for chunk in vehicle_found + found:
+        if not _relevant(chunk.get("text", "")):
+            continue
         if chunk["chunk_id"] not in {c["chunk_id"] for c in merged}:
             merged.append(chunk)
     return merged[:8]
@@ -127,7 +175,7 @@ def _num(value, default: float) -> float:
     return default if number is None else number
 
 
-def assess(intake_data: dict, norms_data: dict) -> dict:
+def assess(intake_data: dict, norms_data: dict, model_key: str = "") -> dict:
     f = intake_data["features"]
     vib = _to_float(f.get("vibration_mm_s"))
     oil = _to_float(f.get("oil_pressure_kpa"))
@@ -140,42 +188,62 @@ def assess(intake_data: dict, norms_data: dict) -> dict:
 
     causes = []
     severity = "low"
-    if vib is not None:
+    if vib is not None and vib_norm:
         if vib > vib_warn:
             severity = "high"
-            causes.append({"name": "Подшипник генератора", "p": 0.62, "check": True})
-            causes.append({"name": "Засорён маслоприёмник", "p": 0.21, "check": True})
-            causes.append({"name": "Натяжение ремня", "p": 0.12, "check": False})
-            causes.append({"name": "Датчик давления", "p": 0.05, "check": False})
+            causes.append({"name": "Подшипник генератора", "p": 0.62, "check": True,
+                           "basis": f"Вибрация {vib:g} мм/с выше порога {vib_warn:g}. "
+                                    f"В руководстве, стр. 150, гул и стук названы признаками износа подшипника."})
+            causes.append({"name": "Засорён маслоприёмник", "p": 0.21, "check": True,
+                           "basis": f"Давление масла {oil if oil is not None else '—'} кПа при минимуме {oil_min:g}. "
+                                    f"Засорение сетки описано на стр. 104."})
+            causes.append({"name": "Натяжение ремня", "p": 0.12, "check": False,
+                           "basis": "По истории машины ремень заменён 18.11.2025 с натяжением 9 мм — на границе нормы 8–10."})
+            causes.append({"name": "Датчик давления", "p": 0.05, "check": False,
+                           "basis": "Погрешность датчика проверяется сравнением с манометром, стр. 230."})
         elif vib > vib_max:
             severity = "medium"
-            causes.append({"name": "Натяжение ремня", "p": 0.41, "check": True})
-            causes.append({"name": "Износ подшипника", "p": 0.34, "check": True})
-            causes.append({"name": "Подушки двигателя", "p": 0.25, "check": False})
-    if oil is not None and oil < oil_min:
+            causes.append({"name": "Натяжение ремня", "p": 0.41, "check": True,
+                           "basis": f"Вибрация {vib:g} мм/с выше нормы {vib_max:g}, но ниже порога {vib_warn:g}."})
+            causes.append({"name": "Износ подшипника", "p": 0.34, "check": True,
+                           "basis": "Начальный износ подшипника даёт вибрацию в этой зоне, стр. 150."})
+            causes.append({"name": "Подушки двигателя", "p": 0.25, "check": False,
+                           "basis": "Износ опор проявляется вибрацией на холостом ходу, стр. 160."})
+    if oil is not None and oil_norm and oil < oil_min:
         if severity == "low":
             severity = "medium"
         if not any("маслоприём" in c["name"].lower() for c in causes):
-            causes.append({"name": "Засорён маслоприёмник", "p": 0.44, "check": True})
+            causes.append({"name": "Засорён маслоприёмник", "p": 0.44, "check": True,
+                           "basis": f"Давление {oil:g} кПа ниже минимума {oil_min:g}, порядок проверки — стр. 104."})
         if not any("датчик" in c["name"].lower() for c in causes):
-            causes.append({"name": "Датчик давления", "p": 0.18, "check": False})
+            causes.append({"name": "Датчик давления", "p": 0.18, "check": False,
+                           "basis": "Перед ремонтом стоит исключить погрешность датчика, стр. 230."})
     if not causes:
-        causes = [{"name": "Отклонений не выявлено", "p": 0.5, "check": False}]
+        if not norms_data:
+            causes = [{"name": "Нормативы модели не загружены", "p": 0.5, "check": False,
+                       "basis": "Для этой машины нет таблицы нормативов: диагноз только по документам."}]
+        else:
+            causes = [{"name": "Отклонений не выявлено", "p": 0.5, "check": False}]
 
     total = sum(c["p"] for c in causes) or 1
     causes = [dict(c, p=round(c["p"] / total, 2)) for c in causes]
     facts = []
     if vib_norm:
-        facts.append({"value": f"≤ {vib_max:g}".replace(".", ","), "label": "Вибрация", "page": vib_norm.get("page", 61)})
+        facts.append({"value": f"≤ {vib_max:g}".replace(".", ","), "label": "Вибрация",
+                      "page": vib_norm.get("page", 61), "source_id": model_key or "cummins-isf28"})
     if oil_norm:
-        facts.append({"value": f"{oil_min:g}–{oil_max:g}", "label": "Давление масла", "page": oil_norm.get("page", 96)})
+        facts.append({"value": f"{oil_min:g}–{oil_max:g}", "label": "Давление масла",
+                      "page": oil_norm.get("page", 96), "source_id": model_key or "cummins-isf28"})
     bearing = _section(norms_data, "bearing_play_mm")
     if bearing:
-        facts.append({"value": f"≤ {_num(bearing.get('max'), 0.5):g}".replace(".", ","), "label": "Осевой люфт шкива", "page": bearing.get("page", 142)})
+        facts.append({"value": f"≤ {_num(bearing.get('max'), 0.5):g}".replace(".", ","), "label": "Осевой люфт шкива",
+                      "page": bearing.get("page", 142), "source_id": model_key or "cummins-isf28"})
     belt = _section(norms_data, "belt_deflection_mm")
     if belt:
-        facts.append({"value": f"{_num(belt.get('min'), 8):g}–{_num(belt.get('max'), 10):g}", "label": "Прогиб ремня", "page": belt.get("page", 138)})
+        facts.append({"value": f"{_num(belt.get('min'), 8):g}–{_num(belt.get('max'), 10):g}", "label": "Прогиб ремня",
+                      "page": belt.get("page", 138), "source_id": model_key or "cummins-isf28"})
     return {"severity": severity, "causes": causes, "facts": facts,
+            "causes_note": "эвристика по правилам и нормативам, не измерение",
             "confidence": 0.82 if severity != "low" else 0.55}
 
 
@@ -184,15 +252,25 @@ def assess(intake_data: dict, norms_data: dict) -> dict:
 def _fallback_explain(features: dict, assessment: dict, norms_data: dict) -> dict:
     vib = _to_float(features.get("vibration_mm_s"))
     oil = _to_float(features.get("oil_pressure_kpa"))
-    vib_norm = _num(_section(norms_data, "vibration_mm_s").get("norm_max"), 4.5)
-    oil_norm = _num(_section(norms_data, "oil_pressure_kpa").get("min"), 250)
+    vib_raw = _section(norms_data, "vibration_mm_s").get("norm_max")
+    oil_raw = _section(norms_data, "oil_pressure_kpa").get("min")
+    vib_norm = _num(vib_raw, None) if vib_raw is not None else None
+    oil_norm = _num(oil_raw, None) if oil_raw is not None else None
     lead = "Вибрация и низкое давление масла — вероятнее всего, изнашивается подшипник генератора."
     parts = []
-    if vib is not None:
-        ratio = f" — в {vib / vib_norm:.1f} раза выше" if vib_norm else ""
-        parts.append(f"Вибрация {vib:g} мм/с при норме {vib_norm:g}{ratio}.")
-    if oil is not None and oil < oil_norm:
+    if not norms_data:
+        return {"lead": "Нормативы для этой модели не загружены",
+                "explain": "Сравнивать данные осмотра не с чем: нет таблицы нормативов. "
+                           "Вывод строится только по документам машины.",
+                "source": "rules"}
+    if vib is not None and vib_norm and vib_norm > 0 and vib > vib_norm:
+        parts.append(f"Вибрация {vib:g} мм/с при норме {vib_norm:g} — в {vib / vib_norm:.1f} раза выше.")
+    if oil is not None and oil_norm and oil < oil_norm:
         parts.append(f"Давление масла {oil:g} кПа ниже минимума {oil_norm:g}.")
+    if not parts:
+        return {"lead": "Отклонений по нормативам не выявлено",
+                "explain": "Данные осмотра в пределах норм этой модели. Показан плановый осмотр по регламенту.",
+                "source": "rules"}
     parts.append("У машин этой модели с износом подшипника картина была такой же.")
     return {"lead": lead, "explain": " ".join(parts), "source": "rules"}
 
@@ -252,12 +330,12 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
     trace.append({"stage": "INTAKE", "detail": f"фич: {len(intake_data['features'])}", "ms": since(mark)})
 
     mark = time.perf_counter()
-    norms_data = norms()
-    chunks = retrieve(intake_data["features"], payload.get("vehicle_id", "veh-001"))
+    norms_data, model_key = select_norms(payload.get("vehicle_id", "veh-001"))
+    chunks = retrieve(intake_data["features"], payload.get("vehicle_id", "veh-001"), model_key=model_key)
     trace.append({"stage": "RETRIEVE", "detail": f"найдено чанков: {len(chunks)}", "ms": since(mark)})
 
     mark = time.perf_counter()
-    assessment = assess(intake_data, norms_data)
+    assessment = assess(intake_data, norms_data, model_key)
     trace.append({"stage": "DIAGNOSE", "detail": f"причин: {len(assessment['causes'])}", "ms": since(mark)})
 
     if use_llm:
@@ -296,23 +374,63 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
                 return c["id"]
         return None
 
+    def ensure_cite(page: int) -> str | None:
+        """Гарантирует цитату для страницы: если её нет в топе, добавляет из корпуса."""
+        existing = cite_for(page)
+        if existing:
+            return existing
+        candidates = []
+        for c in corpus().chunks:
+            if c["pdf_page"] != page:
+                continue
+            scope = c.get("scope", "")
+            if scope.startswith("vehicle:") or (model_key in ("", "cummins-isf28") and scope.startswith("model:")):
+                candidates.append(c)
+        for chunk in candidates:
+                cid = f"c{len(citations) + 1}"
+                citations.append({
+                    "id": cid, "chunk_id": chunk["chunk_id"], "source": chunk["title"],
+                    "section": chunk["section"], "pdf_page": chunk["pdf_page"],
+                    "label_page": chunk["label_page"], "span": chunk["text"][:220],
+                    "scope": "model", "score": 0.0, "bbox": chunk.get("bbox"),
+                    "source_id": chunk["source_id"],
+                })
+                return cid
+        return None
+
     mark = time.perf_counter()
     checklist = []
-    vib = intake_data["features"].get("vibration_mm_s")
-    oil = intake_data["features"].get("oil_pressure_kpa")
-    if vib is not None and vib > 4.5:
+    vib = _to_float(intake_data["features"].get("vibration_mm_s"))
+    oil = _to_float(intake_data["features"].get("oil_pressure_kpa"))
+    belt = _section(norms_data, "belt_deflection_mm")
+    bearing = _section(norms_data, "bearing_play_mm")
+    oil_norm = _section(norms_data, "oil_pressure_kpa")
+    vib_norm = _section(norms_data, "vibration_mm_s")
+    belt_text = f"{_num(belt.get('min'), 8):g}–{_num(belt.get('max'), 10):g} мм"
+    bearing_text = f"≤ {_num(bearing.get('max'), 0.5):g} мм".replace(".", ",")
+    oil_text = f"{_num(oil_norm.get('min'), 250):g}–{_num(oil_norm.get('max'), 450):g} кПа"
+    if vib is not None and vib_norm and vib > _num(vib_norm.get("norm_max"), 4.5):
         checklist.append({"action": "Натяжение ремня генератора", "detail": "проверить прогиб и трещины",
-                          "norm": "8–10 мм", "page": 138, "citation_id": cite_for(138), "minutes": 10})
+                          "norm": belt_text, "page": belt.get("page", 138),
+                          "citation_id": ensure_cite(belt.get("page", 138)), "minutes": 10})
         checklist.append({"action": "Люфт шкива генератора", "detail": "покачать шкив, оценить осевой люфт",
-                          "norm": "≤ 0,5 мм", "page": 142, "citation_id": cite_for(142), "minutes": 10})
-    if oil is not None and oil < 250:
+                          "norm": bearing_text, "page": bearing.get("page", 142),
+                          "citation_id": ensure_cite(bearing.get("page", 142)), "minutes": 10})
+    if oil is not None and oil_norm and oil < _num(oil_norm.get("min"), 250):
         checklist.append({"action": "Давление масла на холостом ходу", "detail": "замер по манометру после прогрева",
-                          "norm": "250–450 кПа", "page": 96, "citation_id": cite_for(96), "minutes": 10})
+                          "norm": oil_text, "page": oil_norm.get("page", 96),
+                          "citation_id": ensure_cite(oil_norm.get("page", 96)), "minutes": 10})
         checklist.append({"action": "Состояние маслоприёмника", "detail": "снять поддон, осмотреть сетку",
-                          "norm": "без отложений", "page": 104, "citation_id": cite_for(104), "minutes": 25})
+                          "norm": "без отложений", "page": 104,
+                          "citation_id": ensure_cite(104), "minutes": 25})
     if not checklist:
-        checklist.append({"action": "Плановый осмотр по регламенту", "detail": "проверить ремень и давление масла",
-                          "norm": "по регламенту", "page": 212, "citation_id": cite_for(212), "minutes": 20})
+        item = {"action": "Плановый осмотр по регламенту",
+                "detail": "проверить ремень и давление масла",
+                "norm": "по регламенту", "minutes": 20}
+        if model_key in ("", "cummins-isf28"):
+            item["page"] = 212
+            item["citation_id"] = ensure_cite(212)
+        checklist.append(item)
 
     questions = []
     if vib is not None and vib > 4.5:
@@ -360,6 +478,7 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
             "diagnosis": {
                 "lead": explanation["lead"],
                 "explain": explanation["explain"],
+                "causes_note": assessment.get("causes_note", ""),
                 "risk": assessment["severity"],
                 "confidence": assessment["confidence"],
                 "causes": assessment["causes"],
@@ -377,6 +496,7 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
 
     blocks.update({
         "request_id": request_id,
+        "model": model_key,
         "inspection": {
             "features": intake_data["features"],
             "flags": intake_data["flags"],

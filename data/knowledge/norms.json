@@ -1,43 +1,22 @@
 {
-  "vibration_mm_s": {
-    "norm_max": 4.5,
-    "warn": 7.1,
-    "unit": "мм/с",
-    "page": 61,
-    "source": "Руководство Cummins ISF 2.8, §3.2"
+  "cummins-isf28": {
+    "vibration_mm_s": {"norm_max": 4.5, "warn": 7.1, "unit": "мм/с", "page": 61, "source": "Cummins ISF 2.8, §3.2"},
+    "oil_pressure_kpa": {"min": 250, "max": 450, "unit": "кПа", "page": 96, "source": "Cummins ISF 2.8, §4.4"},
+    "compression_bar": {"min": 22, "max": 26, "spread_max": 2, "unit": "бар", "page": 47, "source": "Cummins ISF 2.8, §2.1"},
+    "belt_deflection_mm": {"min": 8, "max": 10, "unit": "мм", "page": 138, "source": "Cummins ISF 2.8, §7.2"},
+    "bearing_play_mm": {"max": 0.5, "unit": "мм", "page": 142, "source": "Cummins ISF 2.8, §7.4.2"},
+    "torque_nm": {"value": 85, "unit": "Н·м", "page": 142, "source": "Cummins ISF 2.8, §7.4.2"}
   },
-  "oil_pressure_kpa": {
-    "min": 250,
-    "max": 450,
-    "unit": "кПа",
-    "page": 96,
-    "source": "Руководство Cummins ISF 2.8, §4.4"
+  "kamaz-740": {
+    "oil_pressure_kpa": {"min": 100, "max": 550, "unit": "кПа", "page": 2, "source": "КамАЗ-740.30, §4.2"},
+    "compression_bar": {"min": 28, "max": 32, "spread_max": 3, "unit": "бар", "page": 1, "source": "КамАЗ-740.30, §2.1"},
+    "valve_clearance_intake_mm": {"min": 0.25, "max": 0.30, "unit": "мм", "page": 4, "source": "КамАЗ-740.30, §6.3"},
+    "valve_clearance_exhaust_mm": {"min": 0.35, "max": 0.40, "unit": "мм", "page": 4, "source": "КамАЗ-740.30, §6.3"},
+    "head_torque_nm": {"min": 190, "max": 210, "unit": "Н·м", "page": 5, "source": "КамАЗ-740.30, §8.1"}
   },
-  "compression_bar": {
-    "min": 22,
-    "max": 26,
-    "spread_max": 2,
-    "unit": "бар",
-    "page": 47,
-    "source": "Руководство Cummins ISF 2.8, §2.1"
-  },
-  "belt_deflection_mm": {
-    "min": 8,
-    "max": 10,
-    "unit": "мм",
-    "page": 138,
-    "source": "Руководство Cummins ISF 2.8, §7.2"
-  },
-  "bearing_play_mm": {
-    "max": 0.5,
-    "unit": "мм",
-    "page": 142,
-    "source": "Руководство Cummins ISF 2.8, §7.4.2"
-  },
-  "torque_nm": {
-    "value": 85,
-    "unit": "Н·м",
-    "page": 142,
-    "source": "Руководство Cummins ISF 2.8, §7.4.2"
+  "man-d26": {
+    "oil_pressure_bar": {"min": 1.5, "max": 5.5, "unit": "бар", "page": 2, "source": "MAN D26, §3.5"},
+    "belt_deflection_mm": {"min": 10, "max": 12, "unit": "мм", "page": 4, "source": "MAN D26, §6.2"},
+    "injector_torque_nm": {"value": 30, "unit": "Н·м", "page": 5, "source": "MAN D26, §9.4"}
   }
 }

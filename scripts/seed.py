@@ -56,8 +56,9 @@ VEHICLE_CHUNKS = [
 
 def main() -> None:
     settings.ensure_dirs()
-    (settings.knowledge_dir / "norms.json").write_text(
-        json.dumps(NORMS, ensure_ascii=False, indent=2), encoding="utf-8")
+    norms_path = settings.knowledge_dir / "norms.json"
+    if not norms_path.exists():
+        norms_path.write_text(json.dumps(NORMS, ensure_ascii=False, indent=2), encoding="utf-8")
 
     lines = []
     for i, c in enumerate(CHUNKS, start=1):
