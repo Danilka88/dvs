@@ -1370,9 +1370,10 @@ body.is-empty .fleet-summary { display: none; }
 
 /* Длина строки: 68ch на 18 px ≈ 70 знаков. Табличные строки не трогаем. */
 .dx-text, p.sub, .gallery-note, .wiz-sub, .wiz-note, .legend,
-.state-text, .state-foot, .sg-label, .lead-text, p.hint { max-width: 60ch; }
-.consequence { max-width: 50ch; }
-.reader-note, .quote-hit { max-width: 52ch; }
+.state-text, .state-foot, .sg-label, .lead-text, p.hint, .route p, .benefit p { max-width: 34rem; }
+.sg-label { max-width: 32rem; }
+.consequence { max-width: 28rem; }
+.reader-note, .quote-hit { max-width: 32rem; }
 
 /* Ссылка «назад» — один компонент на всех экранах. */
 .back-link { min-height: 44px; }
@@ -1461,4 +1462,14 @@ html { scroll-padding-block-end: calc(var(--act-h) + 16px); }
 
 @media (max-height: 899px) {
   .page--narrow { padding-top: 6px; padding-bottom: 6px; }
+}
+
+/* Тап-цели: бренд-иконка и composer не сжимаются ниже 44 px. */
+.brand { min-width: 44px; }
+@media (max-width: 1100px) {
+  .actions { flex-wrap: wrap; height: auto; padding: 8px 12px; row-gap: 8px; }
+  .actions > .btn { flex: 1 1 100%; }
+  .actions .composer { order: 3; flex: 1 1 100%; }
+  .actions .mic-btn, .actions .expand-btn { order: 4; }
+  .composer .input { min-width: 44px; }
 }
