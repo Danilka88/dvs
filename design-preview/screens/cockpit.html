@@ -444,26 +444,20 @@
           </div>
 
           <section class="src-block src-block--facts">
-            <button class="btn btn--soft facts-toggle" type="button" data-acc="factsBody" aria-expanded="false" aria-controls="factsBody">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
-              <span class="facts-toggle-lines">
-                <span class="facts-toggle-top">
-                  <span class="facts-toggle-head">Что здесь важно</span>
-                  <span class="facts-count">3</span>
-                  <span class="facts-show">Показать</span>
-                  <span class="facts-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+            <button class="acc" type="button" data-acc="factsBody" aria-expanded="false" aria-controls="factsBody">
+              <span class="acc-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg></span>
+              <span class="acc-lines">
+                <span class="acc-top">
+                  <span class="acc-title">Что здесь важно</span>
+                  <span class="acc-count">3</span>
+                  <span class="acc-action">Показать</span>
+                  <span class="acc-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
                 </span>
-                <span class="facts-toggle-text">≤ 0,5 мм · 85 Н·м · не эксплуатировать</span>
+                <span class="acc-sub">≤ 0,5 мм · 85 Н·м · не эксплуатировать</span>
               </span>
             </button>
             <div class="acc-body" id="factsBody" hidden>
-          <aside class="src-card" aria-labelledby="factsTitle">
-            <div class="src-card-head">
-              <span class="ic" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
-              </span>
-              <h3 id="factsTitle">Что здесь важно</h3>
-            </div>
+          <aside class="src-card">
             <p class="src-card-sub">Нормативы из этого фрагмента</p>
             <ul class="facts">
               <li class="fact">
@@ -485,13 +479,17 @@
           </section>
 
           <section class="src-block src-block--acc">
-            <button class="btn btn--soft cases-toggle" type="button" data-acc="casesBody" aria-expanded="false" aria-controls="casesBody">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg>
-              <span class="cases-toggle-lines">
-                <span class="cases-toggle-head">Похожие случаи · 12 машин</span>
-                <span class="cases-toggle-text">Показать похожие случаи</span>
+            <button class="acc" type="button" data-acc="casesBody" aria-expanded="false" aria-controls="casesBody">
+              <span class="acc-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg></span>
+              <span class="acc-lines">
+                <span class="acc-top">
+                  <span class="acc-title">Похожие случаи</span>
+                  <span class="acc-count">12</span>
+                  <span class="acc-action">Показать</span>
+                  <span class="acc-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+                </span>
+                <span class="acc-sub">7× трещина патрубка · 3× подушка</span>
               </span>
-              <span class="facts-chev cases-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
             </button>
             <div class="acc-body" id="casesBody" hidden>
               <ul class="cases">
@@ -1089,10 +1087,8 @@
         x.setAttribute('aria-expanded', 'false');
         var body = byId(x.dataset.acc);
         if (body) body.hidden = true;
-        var casesLbl = x.querySelector('.cases-toggle-text');
-        if (casesLbl) casesLbl.textContent = 'Показать похожие случаи';
-        var factsLbl = x.querySelector('.facts-show');
-        if (factsLbl) factsLbl.textContent = 'Показать';
+        var act = x.querySelector('.acc-action');
+        if (act) act.textContent = 'Показать';
       });
     }
     accRows.forEach(function (r) {
@@ -1103,14 +1099,8 @@
           r.setAttribute('aria-expanded', 'true');
           var body = byId(r.dataset.acc);
           if (body) body.hidden = false;
-          if (r.dataset.acc === 'casesBody') {
-            var casesLbl = r.querySelector('.cases-toggle-text');
-            if (casesLbl) casesLbl.textContent = 'Свернуть похожие случаи';
-          }
-          if (r.dataset.acc === 'factsBody') {
-            var factsLbl = r.querySelector('.facts-show');
-            if (factsLbl) factsLbl.textContent = 'Свернуть';
-          }
+          var act = r.querySelector('.acc-action');
+          if (act) act.textContent = 'Свернуть';
           setQuoteClamped(true);
         }
       });

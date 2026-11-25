@@ -64,7 +64,8 @@
   --c-model-soft: #F3EEFE;
   --c-model-line: #D8CBF7;
 
-  --c-focus: #1D4ED8;     /* контур фокуса 6.7:1 на белом */
+  --c-focus: #1D4ED8;
+  --c-focus-strong: #1D4ED8;     /* контур фокуса 6.7:1 на белом */
   --c-highlight: #FEF3C7; /* подсветка фрагмента цитаты */
   --c-hit-line: #F59E0B;  /* рамка цитируемого абзаца */
 

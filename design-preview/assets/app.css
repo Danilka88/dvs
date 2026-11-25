@@ -593,7 +593,8 @@ button.group-head:focus-visible { outline: 2px solid var(--c-focus); outline-off
 }
 .quote-head h3 { font-size: var(--fs-body); font-weight: 650; line-height: var(--lh-tight); }
 .quote-sub { font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-tight); }
-.quote-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); color: var(--c-ink-3); line-height: 1; }
+.quote-meta { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; font-size: var(--fs-sm); color: var(--c-ink-3); line-height: 1; }
+.quote-meta span + span::before { content: '·'; margin: 0 2px; }
 .quote .src-open { margin-top: 0; }
 .quote-text { line-height: 1.2; }
 .quote-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1297,3 +1298,21 @@ body.is-empty .fleet-summary { display: none; }
   padding: 8px 12px 0;
   border-top: 1px solid var(--c-line-3);
 }
+
+/* Единый список случаев: та же геометрия, что у фактов */
+.cases { gap: 0; }
+.case {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 54px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line-3);
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+  min-width: 0;
+}
+.case:last-child { border-bottom: 0; }
+.case-name { font-size: var(--fs-sm); font-weight: 650; color: var(--c-ink); }
+.cases-more { border-top: 1px solid var(--c-line-3); padding-top: 8px; margin-top: 0; }
