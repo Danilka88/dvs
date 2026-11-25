@@ -68,13 +68,17 @@ def chat(
     if use_cache:
         cached = _cache_path(cache_key)
         try:
-            data = json.load(open(cached, encoding="utf-8"))
+            stored = json.load(open(cached, encoding="utf-8"))
+            data = stored.get("raw") or {}
+            if not data:
+                raise FileNotFoundError
             telemetry.log_call(
                 request_id=request_id, step=step, model=settings.llm_model,
                 provider="cache", usage=data.get("usage", {}), latency_ms=0,
                 cached=True,
             )
             data["cached"] = True
+            data["latency_ms"] = 0
             return data
         except FileNotFoundError:
             pass
@@ -110,8 +114,7 @@ def chat(
     if use_cache:
         try:
             with open(_cache_path(cache_key), "w", encoding="utf-8") as fh:
-                json.dump({"usage": usage, "content": _content(data), "raw": data},
-                          fh, ensure_ascii=False)
+                json.dump({"usage": usage, "raw": data}, fh, ensure_ascii=False)
         except OSError:
             pass
     return data

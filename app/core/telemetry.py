@@ -60,6 +60,7 @@ def log_call(
     details = usage.get("completion_tokens_details") or {}
     reasoning = int(details.get("reasoning_tokens") or 0)
     cached_tokens = int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
+    computed = cost_rub(input_tokens, output_tokens, cached_tokens)
     record = {
         "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "request_id": request_id,
@@ -73,7 +74,8 @@ def log_call(
         "output_tokens": output_tokens,
         "reasoning_tokens": reasoning,
         "latency_ms": latency_ms,
-        "cost_rub": cost_rub(input_tokens, output_tokens, cached_tokens),
+        "cost_rub": 0.0 if cached else computed,
+        "saved_rub": computed if cached else 0.0,
         "tariff_version": _tariffs().get("version", "unknown"),
         "cached_response": cached,
     }
@@ -91,6 +93,7 @@ def summary() -> dict:
     calls = 0
     tin = tout = 0
     total = 0.0
+    saved = 0.0
     by_step: dict[str, dict] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
@@ -101,6 +104,7 @@ def summary() -> dict:
         tin += rec.get("input_tokens", 0)
         tout += rec.get("output_tokens", 0)
         total += rec.get("cost_rub", 0.0)
+        saved += rec.get("saved_rub", 0.0)
         step = rec.get("step", "?")
         bucket = by_step.setdefault(step, {"calls": 0, "cost_rub": 0.0, "ms": 0})
         bucket["calls"] += 1
@@ -111,5 +115,6 @@ def summary() -> dict:
         "input_tokens": tin,
         "output_tokens": tout,
         "cost_rub": round(total, 6),
+        "saved_rub": round(saved, 6),
         "by_step": by_step,
     }

@@ -32,8 +32,18 @@ def new_request_id() -> str:
 
 # ---------------------------------------------------------------- intake
 
+def _normalize(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return round(float(value), 3)
+    if isinstance(value, list):
+        return [_normalize(v) for v in value]
+    return value
+
+
 def intake(payload: dict) -> dict:
-    features = payload.get("features") or {}
+    features = {k: _normalize(v) for k, v in (payload.get("features") or {}).items()}
     flags = []
     for key in ("vibration_mm_s", "oil_pressure_kpa"):
         if features.get(key) is None:
@@ -132,9 +142,9 @@ def explain_with_llm(features: dict, assessment: dict, chunks: list[dict],
         "Верни строго JSON с полями lead (одно предложение) и explain (2-3 предложения)."
     )
     user = (
-        f"Данные осмотра: {json.dumps(features, ensure_ascii=False)}.\n"
-        f"Нормативы: {json.dumps(norms_data, ensure_ascii=False)}.\n"
-        f"Вероятные причины: {json.dumps(assessment['causes'], ensure_ascii=False)}.\n"
+        f"Данные осмотра: {json.dumps(features, ensure_ascii=False, sort_keys=True)}.\n"
+        f"Нормативы: {json.dumps(norms_data, ensure_ascii=False, sort_keys=True)}.\n"
+        f"Вероятные причины: {json.dumps(assessment['causes'], ensure_ascii=False, sort_keys=True)}.\n"
         f"Фрагменты руководства:\n{context}\n"
         "Сформулируй вывод для механика. Числа бери из нормативов и данных осмотра."
     )
@@ -142,7 +152,7 @@ def explain_with_llm(features: dict, assessment: dict, chunks: list[dict],
         data = adapter.chat(
             [{"role": "system", "content": system}, {"role": "user", "content": user}],
             step="diagnose", request_id=request_id, max_tokens=600,
-            response_format={"type": "json_object"},
+            temperature=0.0, response_format={"type": "json_object"},
         )
         content = adapter.content_of(data).strip()
         parsed = json.loads(content)
