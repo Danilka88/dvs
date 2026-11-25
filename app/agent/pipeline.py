@@ -28,7 +28,13 @@ def reset_corpus() -> None:
 
 def norms() -> dict:
     path = settings.knowledge_dir / "norms.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def new_request_id() -> str:
@@ -37,26 +43,55 @@ def new_request_id() -> str:
 
 # ---------------------------------------------------------------- intake
 
+_NUMERIC_FEATURES = ("vibration_mm_s", "oil_pressure_kpa")
+
+
+def _to_float(value) -> float | None:
+    """Число из JSON или строки («7,8» тоже понимается). None — если это не число."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        text = value.strip().replace(" ", "").replace(",", ".")
+        if not text:
+            return None
+        try:
+            return float(text)
+        except ValueError:
+            return None
+    return None
+
+
 def _normalize(value):
     if isinstance(value, bool):
         return value
-    if isinstance(value, (int, float)):
-        return round(float(value), 3)
+    number = _to_float(value)
+    if number is not None:
+        return round(number, 3)
     if isinstance(value, list):
         return [_normalize(v) for v in value]
     return value
 
 
 def intake(payload: dict) -> dict:
-    features = {k: _normalize(v) for k, v in (payload.get("features") or {}).items()}
+    raw = payload.get("features") or {}
+    if not isinstance(raw, dict):
+        raw = {}
+    features = {k: _normalize(v) for k, v in raw.items()}
     flags = []
-    for key in ("vibration_mm_s", "oil_pressure_kpa"):
-        if features.get(key) is None:
+    for key in _NUMERIC_FEATURES:
+        value = features.get(key)
+        if value is None:
             flags.append(f"нет значения {key}")
+        elif not isinstance(value, (int, float)) or isinstance(value, bool):
+            flags.append(f"значение {key} не число")
+            features[key] = None
     compression = features.get("compression_bar")
-    if isinstance(compression, list) and compression:
-        spread = max(compression) - min(compression)
-        features["compression_spread_bar"] = round(spread, 2)
+    if isinstance(compression, list):
+        values = [v for v in compression if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        if values:
+            features["compression_spread_bar"] = round(max(values) - min(values), 2)
     return {"features": features, "flags": flags, "vehicle_id": payload.get("vehicle_id")}
 
 
@@ -64,9 +99,11 @@ def intake(payload: dict) -> dict:
 
 def retrieve(features: dict, vehicle_id: str, top_k: int = 6) -> list[dict]:
     parts = []
-    if features.get("vibration_mm_s", 0) >= 7.1:
+    vibration = _to_float(features.get("vibration_mm_s"))
+    oil_pressure = _to_float(features.get("oil_pressure_kpa"))
+    if vibration is not None and vibration >= 7.1:
         parts.append("вибрация люфт шкива подшипник генератора")
-    if features.get("oil_pressure_kpa", 999) < 250:
+    if oil_pressure is not None and oil_pressure < 250:
         parts.append("давление масла маслоприёмник")
     parts.append("регламент ТО ремень генератора")
     query = " ".join(parts)
