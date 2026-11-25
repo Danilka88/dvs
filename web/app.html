@@ -339,14 +339,6 @@ async function renderCockpit(id){
             </div>`).join(''):'<p class="muted">Похожих случаев по модели пока нет.</p>'}</div>
           </details>
 
-          <div>
-            <p class="sec-label">Внешние источники</p>
-            <div class="src-list">${ext.map(e=>`<div class="doc">
-              <span><span style="font-weight:650">${esc(e.name)}</span>
-                <div class="s">${esc(e.status)} · ${esc(e.when)}</div></span>
-              <span class="badge">${esc(e.kind)}</span></div>`).join('')}</div>
-          </div>
-          <button class="btn soft" onclick="toast('В демо подключены два источника: MCP и Web')">Подключить источники</button>
         ` : `
           <h2>Документы</h2>
           <details class="grp" open>
