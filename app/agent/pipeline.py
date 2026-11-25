@@ -204,13 +204,23 @@ def _last_history(vehicle_id: str) -> dict | None:
     return rows[0] if rows else None
 
 
+def _oil_norms(norms_data: dict) -> tuple[dict, float]:
+    """Секция давления масла и множитель приведения к её единице."""
+    if "oil_pressure_kpa" in norms_data:
+        return norms_data["oil_pressure_kpa"], 1.0
+    if "oil_pressure_bar" in norms_data:
+        return norms_data["oil_pressure_bar"], 0.01
+    return {}, 1.0
+
+
 def assess(intake_data: dict, norms_data: dict, model_key: str = "",
            vehicle_id: str = "") -> dict:
     f = intake_data["features"]
     vib = _to_float(f.get("vibration_mm_s"))
-    oil = _to_float(f.get("oil_pressure_kpa"))
+    oil_raw = _to_float(f.get("oil_pressure_kpa"))
     vib_norm = _section(norms_data, "vibration_mm_s")
-    oil_norm = _section(norms_data, "oil_pressure_kpa")
+    oil_norm, oil_factor = _oil_norms(norms_data) if isinstance(norms_data, dict) else ({}, 1.0)
+    oil = oil_raw * oil_factor if oil_raw is not None else None
     vib_warn = _num(vib_norm.get("warn"), 7.1)
     vib_max = _num(vib_norm.get("norm_max"), 4.5)
     oil_min = _num(oil_norm.get("min"), 250)
@@ -285,7 +295,8 @@ def assess(intake_data: dict, norms_data: dict, model_key: str = "",
         facts.append({"value": f"≤ {vib_max:g}".replace(".", ","), "label": "Вибрация",
                       "page": vib_norm.get("page", 61), "source_id": model_key or "cummins-isf28"})
     if oil_norm:
-        facts.append({"value": f"{oil_min:g}–{oil_max:g}", "label": "Давление масла",
+        oil_unit = oil_norm.get("unit", "кПа")
+        facts.append({"value": f"{oil_min:g}–{oil_max:g}", "label": f"Давление масла, {oil_unit}",
                       "page": oil_norm.get("page", 96), "source_id": model_key or "cummins-isf28"})
     bearing = _section(norms_data, "bearing_play_mm")
     if bearing:
@@ -306,7 +317,9 @@ def _fallback_explain(features: dict, assessment: dict, norms_data: dict) -> dic
     vib = _to_float(features.get("vibration_mm_s"))
     oil = _to_float(features.get("oil_pressure_kpa"))
     vib_section = _section(norms_data, "vibration_mm_s")
-    oil_section = _section(norms_data, "oil_pressure_kpa")
+    oil_section, oil_factor = _oil_norms(norms_data) if isinstance(norms_data, dict) else ({}, 1.0)
+    if oil is not None:
+        oil = oil * oil_factor
     vib_raw = vib_section.get("norm_max")
     oil_raw = oil_section.get("min")
     vib_norm = _num(vib_raw, None) if vib_raw is not None else None
@@ -321,11 +334,14 @@ def _fallback_explain(features: dict, assessment: dict, norms_data: dict) -> dic
         missing.append("вибрации")
     if oil is not None and not oil_section:
         missing.append("давления масла")
-    if missing:
+    has_any_norm = bool(oil_section or vib_norm)
+    if missing and not has_any_norm:
         return {"lead": "Нет норматива для проверки",
                 "explain": f"В таблице нормативов этой модели нет порога для {', '.join(missing)}. "
                            "Сравнивать данные осмотра не с чем — вывод только по документам.",
                 "source": "rules"}
+    missing_note = (f"Не оценивается: нет норматива для {', '.join(missing)}."
+                    if missing else "")
     if vib is None and oil is None:
         return {"lead": "Данные осмотра не загружены",
                 "explain": "Числовых показателей нет: нечего сравнивать с нормативами. "
@@ -337,9 +353,11 @@ def _fallback_explain(features: dict, assessment: dict, norms_data: dict) -> dic
     if oil is not None and oil_norm and oil < oil_norm:
         parts.append(f"Давление масла {oil:g} кПа ниже минимума {oil_norm:g}.")
     if not parts:
+        explain = "Данные осмотра в пределах норм этой модели. Показан плановый осмотр по регламенту."
+        if missing_note:
+            explain += " " + missing_note
         return {"lead": "Отклонений по нормативам не выявлено",
-                "explain": "Данные осмотра в пределах норм этой модели. Показан плановый осмотр по регламенту.",
-                "source": "rules"}
+                "explain": explain, "source": "rules"}
     # Вывод строится из ведущей причины: числа уже посчитаны в assess()
     top = next((c for c in (assessment.get("causes") or [])
                 if "не выявлено" not in c["name"].lower()
@@ -347,7 +365,8 @@ def _fallback_explain(features: dict, assessment: dict, norms_data: dict) -> dic
                 and "нет норматива" not in c["name"].lower()), None)
     lead = (f"Вероятная причина — {top['name'].lower()}." if top
             else "Отклонения по нормативам выявлены.")
-    return {"lead": lead, "explain": " ".join(parts), "source": "rules"}
+    explain_text = " ".join(parts) + ((" " + missing_note) if missing_note else "")
+    return {"lead": lead, "explain": explain_text, "source": "rules"}
 
 
 def explain_with_llm(features: dict, assessment: dict, chunks: list[dict],
@@ -481,11 +500,14 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
     oil = _to_float(intake_data["features"].get("oil_pressure_kpa"))
     belt = _section(norms_data, "belt_deflection_mm")
     bearing = _section(norms_data, "bearing_play_mm")
-    oil_norm = _section(norms_data, "oil_pressure_kpa")
+    oil_norm, oil_factor = _oil_norms(norms_data) if isinstance(norms_data, dict) else ({}, 1.0)
     vib_norm = _section(norms_data, "vibration_mm_s")
+    if oil is not None:
+        oil = oil * oil_factor
     belt_text = f"{_num(belt.get('min'), 8):g}–{_num(belt.get('max'), 10):g} мм"
     bearing_text = f"≤ {_num(bearing.get('max'), 0.5):g} мм".replace(".", ",")
-    oil_text = f"{_num(oil_norm.get('min'), 250):g}–{_num(oil_norm.get('max'), 450):g} кПа"
+    oil_text = (f"{_num(oil_norm.get('min'), 250):g}–{_num(oil_norm.get('max'), 450):g} "
+                f"{oil_norm.get('unit', 'кПа')}")
     if vib is not None and vib_norm and vib > _num(vib_norm.get("norm_max"), 4.5):
         checklist.append({"action": "Натяжение ремня генератора", "detail": "проверить прогиб и трещины",
                           "norm": belt_text, "page": belt.get("page", 138),
