@@ -288,6 +288,36 @@ async def photo(file: UploadFile = File(...)) -> dict:
     }
 
 
+# ------------------------------------------------------------------ chat
+
+class ChatIn(BaseModel):
+    vehicle_id: str = "veh-001"
+    diagnosis_id: str = ""
+    message: str = ""
+
+
+@app.get("/api/chat/{vehicle_id}")
+def chat_history(vehicle_id: str) -> dict:
+    return {"items": db.rows("SELECT role, text, created_at FROM messages WHERE vehicle_id=? ORDER BY created_at", (vehicle_id,))}
+
+
+@app.post("/api/chat")
+def chat(payload: ChatIn) -> dict:
+    if not payload.message.strip():
+        raise HTTPException(400, "пустое сообщение")
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (payload.vehicle_id,)) or {"id": payload.vehicle_id}
+    row = db.get_diagnosis(payload.diagnosis_id) if payload.diagnosis_id else None
+    blocks = row["blocks"] if row else {}
+    use_llm = settings.mode != "demo"
+    reply = pipeline.chat_reply(vehicle, blocks, payload.message, use_llm=use_llm)
+    mid = db.new_id("msg")
+    db.execute("INSERT INTO messages (id,vehicle_id,role,text,created_at) VALUES (?,?,?,?,?)",
+               (mid, payload.vehicle_id, "user", payload.message, db.now()))
+    db.execute("INSERT INTO messages (id,vehicle_id,role,text,created_at) VALUES (?,?,?,?,?)",
+               (db.new_id("msg"), payload.vehicle_id, "agent", reply["text"], db.now()))
+    return {"reply": reply}
+
+
 # ------------------------------------------------------------------ demo
 
 DEMO_FEATURES = {
@@ -314,7 +344,18 @@ def demo_run(vehicle_id: str = "veh-001") -> dict:
     blocks = pipeline.build_blocks({"vehicle_id": vehicle_id, "features": DEMO_FEATURES}, use_llm=False)
     blocks["demo"] = True
     blocks["trace"].append({"stage": "DEMO", "detail": "ответ из подготовленного примера", "ms": 0})
-    return {"diagnosis_id": "demo", "blocks": blocks}
+    diagnosis_id = db.new_id("demo")
+    db.save_diagnosis(diagnosis_id, "demo", vehicle_id, blocks)
+    return {"diagnosis_id": diagnosis_id, "blocks": blocks}
+
+
+@app.get("/api/sources/{source_id}")
+def source_outline(source_id: str) -> dict:
+    chunks = [c for c in pipeline.corpus().chunks if c["source_id"] == source_id]
+    chunks.sort(key=lambda c: c["pdf_page"])
+    pages = [{"page": c["pdf_page"], "section": c["section"]} for c in chunks]
+    title = chunks[0]["title"] if chunks else source_id
+    return {"source_id": source_id, "title": title, "pages": pages, "total": len(pages)}
 
 
 # ------------------------------------------------------------------ economics
@@ -322,6 +363,11 @@ def demo_run(vehicle_id: str = "veh-001") -> dict:
 @app.get("/api/economics")
 def economics() -> dict:
     return telemetry.summary()
+
+
+@app.get("/api/economics/calls")
+def economics_calls(limit: int = 200) -> dict:
+    return {"items": telemetry.calls(limit)}
 
 
 @app.get("/api/economics/export.xlsx")
@@ -342,6 +388,14 @@ def export_xlsx() -> StreamingResponse:
     ws2.append(["Шаг", "Вызовов", "Стоимость, ₽", "Время, мс"])
     for step, bucket in data["by_step"].items():
         ws2.append([step, bucket["calls"], bucket["cost_rub"], bucket["ms"]])
+    ws3 = wb.create_sheet("Вызовы")
+    ws3.append(["Время", "Запрос", "Шаг", "Модель", "Вход", "Выход",
+                "Рассуждение", "Кэш", "Задержка, мс", "Стоимость, ₽"])
+    for c in telemetry.calls(1000):
+        ws3.append([c.get("ts"), c.get("request_id"), c.get("step"), c.get("model"),
+                    c.get("input_tokens"), c.get("output_tokens"), c.get("reasoning_tokens"),
+                    "да" if c.get("cached_response") else "нет",
+                    c.get("latency_ms"), c.get("cost_rub")])
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)

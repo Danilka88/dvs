@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS documents (
   pages INTEGER, scope TEXT, lang TEXT, status TEXT, translated INTEGER DEFAULT 0,
   checked INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, role TEXT, text TEXT, created_at TEXT
+);
 CREATE TABLE IF NOT EXISTS history (
   id TEXT PRIMARY KEY, vehicle_id TEXT, date TEXT, text TEXT
 );

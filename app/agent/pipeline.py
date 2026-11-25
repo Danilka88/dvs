@@ -565,6 +565,52 @@ def enrich(blocks: dict) -> dict:
     return blocks
 
 
+def chat_reply(vehicle: dict, blocks: dict, message: str, use_llm: bool = True) -> dict:
+    """Ответ агента на свободный вопрос. Демо — по блокам, без модели."""
+    diag = blocks.get("diagnosis", {})
+    causes = diag.get("causes", [])
+    checks = blocks.get("checklist", [])
+    cites = blocks.get("citations", [])
+    low = message.lower()
+
+    if not use_llm:
+        if any(word in low for word in ("почему", "причин", "процент", "откуда")):
+            parts = [f"{c['name']} — {round(c['p']*100)}%. {c.get('basis','')}" for c in causes[:3]]
+            text = "Вероятные причины и обоснование: " + " ".join(parts)
+        elif any(word in low for word in ("провер", "чек", "делать", "шаг")):
+            text = "Что проверить: " + "; ".join(f"{c['action']} (норма {c['norm']})" for c in checks)
+        elif any(word in low for word in ("источник", "страниц", "документ")):
+            text = "Источники: " + "; ".join(f"{c['source']}, стр. {c['pdf_page']}" for c in cites[:3])
+        else:
+            text = f"{diag.get('lead','')} {diag.get('explain','')}".strip()
+        return {"text": text, "source": "rules", "demo": True}
+
+    if not settings.llm_enabled:
+        return chat_reply(vehicle, blocks, message, use_llm=False)
+
+    context = json.dumps({
+        "vehicle": f"{vehicle.get('name')} {vehicle.get('plate')} {vehicle.get('engine')}",
+        "diagnosis": diag,
+        "checklist": checks,
+        "citations": [{k: c[k] for k in ("source", "section", "pdf_page", "span")} for c in cites[:3]],
+    }, ensure_ascii=False)
+    system = (
+        "Ты мастер-диагност автопарка. Отвечай коротко (2-4 предложения), по-русски, "
+        "только по данным контекста. Не выдумывай числа. Если данных нет — скажи прямо."
+    )
+    try:
+        data = adapter.chat(
+            [{"role": "system", "content": system},
+             {"role": "user", "content": f"Контекст: {context}\nВопрос механика: {message}"}],
+            step="chat", request_id=new_request_id(), max_tokens=500, temperature=0.2,
+        )
+        text = adapter.content_of(data).strip()
+        return {"text": text or "Не нашёл ответа в документации.", "source": "llm",
+                "usage": data.get("usage", {}), "latency_ms": data.get("latency_ms", 0)}
+    except Exception:
+        return chat_reply(vehicle, blocks, message, use_llm=False)
+
+
 def request_payload(vehicle: dict, blocks: dict) -> dict:
     diag = blocks.get("diagnosis", {})
     return {

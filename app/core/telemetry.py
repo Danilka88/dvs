@@ -107,6 +107,23 @@ def log_call(
     return record
 
 
+def _log_files() -> list[pathlib.Path]:
+    files = [p for p in settings.log_dir.glob("llm_calls*.jsonl") if p.is_file()]
+    return sorted(files, key=lambda p: p.name)
+
+
+def calls(limit: int = 200) -> list[dict]:
+    records: list[dict] = []
+    for path in _log_files():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                records.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    records.sort(key=lambda r: r.get("ts", ""), reverse=True)
+    return records[:limit]
+
+
 def summary() -> dict:
     empty = {"calls": 0, "input_tokens": 0, "output_tokens": 0,
              "cost_rub": 0.0, "saved_rub": 0.0, "by_step": {}}

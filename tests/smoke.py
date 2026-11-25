@@ -103,7 +103,7 @@ def t_vehicles() -> None:
 
 def t_demo_run() -> None:
     data = ok(client.post("/api/demo/run"), label="POST /api/demo/run")
-    check(data.get("diagnosis_id") == "demo", "demo: diagnosis_id должен быть demo")
+    check(str(data.get("diagnosis_id","")).startswith("demo"), "demo: diagnosis_id должен начинаться с demo")
     blocks = data["blocks"]
     check(blocks.get("demo") is True, "demo: нет флага demo")
     check(blocks["diagnosis"].get("risk") == "high", "demo: риск должен быть high")

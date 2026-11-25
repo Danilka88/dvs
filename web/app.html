@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="static/app.css">
 </head>
 <body>
 <div id="app"></div>
@@ -27,6 +30,10 @@ async function api(path, options={}){
 }
 function relTime(iso){ if(!iso) return ''; const d=new Date(iso); return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
 const riskWord = r => ({high:'высокий', medium:'средний', low:'низкий'}[r] || r || '—');
+const rub = v => (Number(v)||0).toFixed(2).replace('.', ',')+' ₽';
+const DEMO_FEATURES = {vibration_mm_s:7.8, oil_pressure_kpa:210,
+  compression_bar:[24.1,23.8,22.9,24.0], coolant_temp_c:96, noise_db:88};
+const num = v => Number(v||0).toLocaleString('ru-RU');
 
 /* ---------------------------------------------------------------- router */
 function go(hash){ location.hash = hash; }
@@ -43,18 +50,23 @@ async function boot(){
 
 function header(active){
   const v = S.vehicle;
+  const modeLabel = S.mode==='demo' ? 'Демо' : 'ИИ';
+  const modeTitle = S.mode==='demo' ? 'Демо: записанные ответы, без сети'
+    : (S.mode==='hosted' ? 'Стенд с ИИ: живая модель' : 'Кабинет с ИИ: локальная модель');
   return `<header class="top">
-    <div class="brand" onclick="go('#/fleet')"><span class="logo">✚</span>Цифровой механик</div>
-    <span class="sep"></span>
-    <button class="btn sm ghost" onclick="go('#/fleet')">← Мои автомобили</button>
-    ${v ? `<span class="sep"></span><div style="display:flex;gap:8px;align-items:center;white-space:nowrap">
-      <b>${esc(v.name)}</b><span class="badge">${esc(v.plate)}</span>
-      <span class="muted">${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км</span></div>` : ''}
+    <a class="brand" href="#/fleet" data-analytics="nav-fleet"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="brand-name">Цифровой механик</span></a>
+    ${active!=='fleet' ? `<span class="sep"></span>
+    <button class="btn sm ghost" onclick="go('#/fleet')">← Мои автомобили</button>` : ''}
+    ${v ? `<span class="sep"></span><div class="vehicle-line" title="${esc(v.name)} · ${esc(v.plate)} · ${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км">
+      <span class="v-name">${esc(v.name)}</span><span class="plate">${esc(v.plate)}</span>
+      <span class="dot">·</span><span class="vl-meta">${esc(v.year)}</span>
+      <span class="dot">·</span><span class="vl-meta vl-engine">${esc(v.engine)}</span>
+      <span class="dot">·</span><span class="vl-meta">${Number(v.mileage).toLocaleString('ru-RU')} км</span></div>` : ''}
     <span class="spacer"></span>
-    <span class="badge ${S.mode==='demo'?'demo':'mode'}">${S.mode==='demo'?'Демо · запись':(S.mode==='hosted'?'Стенд с ИИ':'Кабинет с ИИ')}</span>
-    ${v ? `<span class="chip risk ${esc(S.blocks?.diagnosis?.risk||'')}" id="riskChip">Риск: ${riskWord(S.blocks?.diagnosis?.risk)}</span>
-           <button class="btn sm" onclick="showVehicle()">Подробнее об авто</button>` : ''}
-    <button class="btn sm" onclick="showCaps()">Возможности</button>
+    <span class="badge ${S.mode==='demo'?'demo':'mode'}" title="${esc(modeTitle)}">${modeLabel}</span>
+    ${v && S.blocks?.diagnosis?.risk ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : ''}
+    ${v ? `<button class="btn sm soft" onclick="showVehicle()">Подробнее об авто</button>` : ''}
+    <button class="btn sm ghost icon" onclick="showCaps()" aria-label="Возможности стенда" title="Возможности стенда">ⓘ</button>
   </header>`;
 }
 
@@ -63,7 +75,7 @@ function renderLogin(){
   const c = S.caps || {};
   const full = c.mode === 'local';
   return `<div class="login-wrap"><div class="login">
-    <div class="brand" style="margin-bottom:8px"><span class="logo">✚</span>Цифровой механик</div>
+    <div class="brand" style="margin-bottom:8px"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span>Цифровой механик</div>
     <h1>Выберите кабинет</h1>
     <p class="lead">Один проект, три режима. Судья всегда видит, где живой ИИ, а где подготовленные данные.</p>
     <div class="modes">
@@ -101,10 +113,10 @@ async function renderFleet(){
       <div class="card kpi"><div class="l">Машин в работе</div><div class="n">${data.total}</div></div>
       <div class="card kpi"><div class="l">Требуют внимания</div><div class="n">${data.attention}</div></div>
       <div class="card kpi"><div class="l">Заявок сегодня</div><div class="n">${(await api('/api/requests')).items.filter(r=>r.sent_at).length}</div></div>
-      <div class="card kpi"><div class="l">Стоимость запросов</div><div class="n">${(await api('/api/economics')).cost_rub.toFixed(2)} ₽</div></div>
+      <div class="card kpi"><div class="l">Стоимость запросов</div><div class="n">${rub((await api('/api/economics')).cost_rub)}</div></div>
     </div>
     <div class="toolbar">
-      <input class="input" id="q" placeholder="Поиск по номеру, VIN или модели" oninput="filterFleet()">
+      <input class="input" id="q" aria-label="Поиск по номеру, VIN или модели" placeholder="Поиск по номеру, VIN или модели" oninput="filterFleet()">
       <div class="tabs" id="fleetTabs">
         <button class="tab on" data-f="all" onclick="setFleetFilter('all', this)">Все</button>
         <button class="tab" data-f="attention" onclick="setFleetFilter('attention', this)">Требует внимания</button>
@@ -157,9 +169,9 @@ function fleetRows(items){
     <div class="row">
       <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span></div>
         <div class="s">${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км</div></div>
-      <div class="s">${v.last_diagnosis ? esc(v.last_diagnosis.lead).slice(0,90) : 'Диагноз не проводился'}</div>
+      <div class="s lead-clamp" title="${v.last_diagnosis ? esc(v.last_diagnosis.lead) : ''}">${v.last_diagnosis ? esc(v.last_diagnosis.lead) : 'Диагноз не проводился'}</div>
       <div>${v.last_diagnosis ? `<span class="chip risk ${esc(v.last_diagnosis.risk)}">Риск: ${riskWord(v.last_diagnosis.risk)}</span>` : '<span class="badge">ожидает</span>'}</div>
-      <button class="btn soft" onclick="openVehicle('${v.id}')">Открыть</button>
+      <button class="btn soft sm" data-analytics="vehicle-open" onclick="openVehicle('${v.id}')">Открыть</button>
     </div>`).join('')}</div>`;
 }
 
@@ -180,7 +192,14 @@ async function renderCockpit(id){
   if(!S.blocks){
     if(S.mode==='demo'){
       const demo = await api('/api/demo/run?vehicle_id='+encodeURIComponent(id), {method:'POST'});
-      S.diagnosisId='demo'; S.blocks=demo.blocks;
+      S.diagnosisId=demo.diagnosis_id||'demo'; S.blocks=demo.blocks;
+      // демо-ответ не хранится на сервере: заявка и ответы требуют сохранённый диагноз.
+      // Проводим тот же осмотр с теми же данными, чтобы id был настоящим.
+      try{
+        const insp = await api('/api/inspections', {method:'POST', body: JSON.stringify({
+          vehicle_id:id, features:DEMO_FEATURES})});
+        if(insp && insp.diagnosis_id) S.diagnosisId = insp.diagnosis_id;
+      }catch(e){ /* остаёмся в чистом демо */ }
     }else{
       const insp = await api('/api/inspections', {method:'POST', body: JSON.stringify({
         vehicle_id:id, features:{vibration_mm_s:7.8, oil_pressure_kpa:210,
@@ -189,163 +208,200 @@ async function renderCockpit(id){
     }
   }
   const b=S.blocks, d=b.diagnosis||{};
-  const cites=b.citations||[], q0=cites[0];
+  const cites=b.citations||[];
+  const q0 = cites.find(c=>c.scope==='model') || cites[0];
   const facts=b.facts||[], cases=b.cases||[], ext=b.external||[], sug=b.suggestions||[];
   const docs=(S.vehicle.documents||[]).filter(x=>x.vehicle_id===id || !x.vehicle_id);
   const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
   const modelDocs=docs.filter(x=>(x.scope||'').startsWith('model:'));
   const checks=b.checklist||[];
   const citeFor = c => cites.find(x=>x.id===c.citation_id) || q0;
-  const riskClass = d.risk==='high'?'high':d.risk==='low'?'low':'';
+  const doneCount = 0;
+  const fmtNum = v => String(v).replace(/(\d)\.(\d)/g,'$1,$2');
+  const score = q0 && q0.score!=null ? Number(q0.score).toFixed(2).replace('.',',') : '—';
+  const docsCount = vehDocs.length + modelDocs.length + ext.length;
+  const qCount = (b.questions||[]).length;
+  const citeBtn = (page, sid) => page
+    ? `<button class="ref" onclick="go('#/source/${esc(sid||q0?.source_id||'cummins-isf28')}/${page}')">стр. ${page}</button>`
+    : '<span class="ref muted">без страницы</span>';
 
   return `${header('cockpit')}
-  <div class="cock">
+  <main class="cock">
     <div class="col">
-      <section class="card">
-        <div style="display:flex;gap:8px;align-items:center">
-          <span class="badge">Что найдено</span>
-          ${b.demo?'<span class="badge demo">Демо: ответ из записи</span>':''}
+      <section class="card work" aria-label="Диагноз, проверки и быстрые действия">
+        <div class="diagnosis">
+          <div class="dx-head">
+            <span class="badge">Что найдено</span>
+            ${b.demo?'<span class="badge demo">Демо: ответ из записи</span>':''}
+          </div>
+          <div class="dx-hero"><p class="dx-lead">${esc(d.lead)}</p></div>
+          <p class="dx-text">${mark(fmtNum(d.explain||''))}</p>
+          <div class="dx-causes">
+            <div class="causes-head">
+              <h2>Вероятные причины</h2><span class="sub">оценка модели по осмотру</span>
+            </div>
+            <ol class="causes">${(d.causes||[]).map((c,i)=>`
+              <li class="cause"><span class="rank">${i+1}.</span><span class="name">${esc(c.name)}</span>
+                <span class="pct">${Math.round((c.p||0)*100)}%</span>
+                ${c.check?`<button class="link" onclick="toast('Проверка: ${esc(c.name)}')">Проверить</button>`:'<span></span>'}</li>`).join('')}
+            </ol>
+          </div>
+          ${d.consequence?`<p class="consequence"><span class="ci" aria-hidden="true">⚠</span>
+            <span><b>Если не проверить:</b> ${esc(d.consequence)}</span></p>`:''}
         </div>
-        <div class="hero" style="margin-top:8px"><p>${esc(d.lead)}</p></div>
-        <p class="explain">${mark(d.explain||'')}</p>
-        <div class="checks-head" style="margin-top:10px">
-          <b>Вероятные причины</b><span class="sub">оценка модели по осмотру</span>
-          <span class="spacer"></span>
-          <span class="chip risk ${riskClass}">Риск: ${riskWord(d.risk)}</span>
-        </div>
-        <div class="causes">${(d.causes||[]).map((c,i)=>`
-          <div class="cause"><span class="muted">${i+1}</span><span>${esc(c.name)}</span>
-            <span class="p">${Math.round((c.p||0)*100)}%</span>
-            ${c.check?`<button class="link" onclick="toast('Проверка: ${esc(c.name)}')">Проверить</button>`:'<span></span>'}</div>`).join('')}</div>
-        ${d.consequence?`<div class="consequence">⚠ ${esc(d.consequence)}</div>`:''}
-      </section>
 
-      <nav class="stepper" aria-label="Этапы работы">
-        <div class="st on"><span class="n">1</span> Проверки <span class="progress"><i><b style="width:${checks.length?25:0}%"></b></i><span id="progText">1 из ${checks.length}</span></span></div>
-        <span class="arr">›</span>
-        <div class="st"><span class="n">2</span> Уточнения</div>
-        <span class="arr">›</span>
-        <div class="st"><span class="n">3</span> Заявка</div>
-        <span class="arr">›</span>
-        <div class="st"><span class="n">4</span> Обратная связь</div>
-      </nav>
+        <nav class="stepper" aria-label="Этапы работы">
+          <div class="st on"><span class="n">1</span> Проверки
+            <span class="progress"><i><b style="width:${checks.length?Math.round(doneCount/checks.length*100):0}%"></b></i><span id="progText">${doneCount} из ${checks.length}</span></span></div>
+          <span class="arr" aria-hidden="true">›</span>
+          <button class="st" type="button" onclick="showQuestions()"><span class="n">2</span> Уточнения</button>
+          <span class="arr" aria-hidden="true">›</span>
+          <button class="st" type="button" onclick="createRequest()"><span class="n">3</span> Заявка</button>
+          <span class="arr" aria-hidden="true">›</span>
+          <button class="st" type="button" onclick="showFeedback()"><span class="n">4</span> Обратная связь</button>
+        </nav>
 
-      <section class="card" style="flex:1">
-        <div class="checks-head">
-          <h2 style="margin:0">Что проверить</h2>
-          <span class="badge">${checks.length} шага</span>
-          <span class="spacer"></span>
-          <button class="link" onclick="showTrace()">Как агент это получил</button>
-        </div>
-        <div class="checks" id="checksList">
-          ${checks.map((c,i)=>{ const cite=citeFor(c);
-            return `<div class="check ${i===0?'done':''}" data-i="${i}">
-              <button class="cb ${i===0?'on':''}" onclick="toggleCheck(this)">✓</button>
-              <div><div class="t">${esc(c.action)}</div><div class="s">${esc(c.detail||'')}</div>
-                <div class="nm">Норма: <b>${esc(c.norm)}</b></div></div>
-              <button class="link" onclick="go('#/source/${esc(cite?.source_id||'cummins-isf28')}/${c.page}')">стр. ${c.page}</button>
-              <span></span></div>`; }).join('')}
-        </div>
-        <p class="hint" id="checksHint">Дальше: <b>${esc(checks[1]?.action||'')}</b> — стр. ${checks[1]?.page||''}</p>
-      </section>
+        <div class="bottom-grid">
+          <section class="checks" aria-label="Что проверить">
+            <div class="zone-head">
+              <h2>Что проверить</h2><span class="badge">${checks.length}</span>
+              <button class="link" onclick="showTrace()">Как агент это получил</button>
+            </div>
+            <div class="checklist" id="checksList">
+              ${checks.map((c,i)=>{ const cite=citeFor(c);
+                return `<div class="check" data-i="${i}" data-page="${c.page}">
+                  <button class="cb" type="button" aria-pressed="false" aria-label="${esc(c.action)} — отметить выполненным" data-analytics="check-toggle" onclick="toggleCheck(this)"><span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+                  <div class="what">
+                    <p class="t">${esc(c.action)}</p>
+                    <p class="s">${esc(c.detail||'')}</p>
+                  </div>
+                  <span class="norm"><span>Норма</span><b>${esc(c.norm)}</b></span>
+                  ${citeBtn(c.page, cite?.source_id)}
+                </div>`; }).join('')}
+            </div>
+            <p class="checks-hint" id="checksHint">Дальше: <b>${esc(checks[0]?.action||'')}</b>${checks[0]?.page?' — стр. '+checks[0].page:''}</p>
+          </section>
 
-      <section class="card">
-        <div style="display:flex;align-items:baseline;gap:8px">
-          <h2 style="margin:0">Быстрые действия</h2><span class="muted">агент предлагает — вы решаете</span>
-        </div>
-        <div class="quick" style="margin-top:8px">
-          ${sug.map((x,i)=>`<div class="quick-row">
-            <div style="display:flex;gap:10px;align-items:flex-start">
-              <span class="badge" style="border-radius:50%;width:26px;height:26px;justify-content:center">${i+1}</span>
-              <div><div class="t">${esc(x.title)}</div><div class="w">${esc(x.why||'')}</div></div></div>
-            <button class="btn soft sm" onclick="${x.action==='create_request'?'createRequest()':
-              x.action==='open_act'?`go('#/source/${esc(q0?.source_id||'cummins-isf28')}/2')`:`toast('${esc(x.title)}')`}">
-              ${x.action==='create_request'?'Сделать':'Открыть'}</button></div>`).join('')}
+          <section class="quick" aria-labelledby="quickTitle">
+            <div class="quick-head"><h2 id="quickTitle">Быстрые действия</h2>
+              <span class="sub">агент предлагает — вы решаете</span></div>
+            <div class="quick-list">
+              ${sug.map((x,i)=>`<div class="quick-row">
+                <div class="ln"><span class="qnum">${i+1}</span>
+                  <div><div class="t">${esc(x.title)}</div><div class="w">${esc(x.why||'')}</div></div></div>
+                <button class="btn soft" data-analytics="quick-action" onclick="${x.action==='create_request'?'createRequest()':
+                  x.action==='open_act'?`go('#/source/${esc(q0?.source_id||'cummins-isf28')}/2')`:`toast('${esc(x.title)}')`}">
+                  ${x.action==='create_request'?'Сделать':'Открыть'}</button></div>`).join('')}
+            </div>
+          </section>
         </div>
       </section>
     </div>
 
     <div class="col">
-      <div class="tabs">
-        <button class="tab ${S.tab==='docs'?'on':''}" onclick="S.tab='docs';render()">Документы</button>
-        <button class="tab ${S.tab==='src'?'on':''}" onclick="S.tab='src';render()">Источник</button>
-      </div>
-
-      ${S.tab==='src' ? `<section class="card" style="flex:1;gap:10px">
-        <div class="quote">
-          <h3>Цитата из руководства</h3>
-          <p class="sub">Фрагмент, на который опирается диагноз</p>
-          <p class="meta">${q0?`${esc(q0.source)} · § ${esc(q0.section)} · стр. ${q0.pdf_page} · <span class="badge ${q0.scope==='vehicle'?'car':'model'}">${q0.scope==='vehicle'?'Авто':'Модель'}</span>`:'Источник ещё не готов'}</p>
-          <p class="text">${q0?mark(q0.span):''}</p>
-          <div class="trace"><span>score ${q0?.score??'—'}</span><span>чанк ${q0?.chunk_id?.slice(-2)||'—'}</span></div>
+      <section class="card side" aria-label="Документы и источник">
+        <div class="side-tabs">
+          <div class="tab-group" role="tablist" aria-label="Документы и источник">
+            <button class="tab-line ${S.tab==='docs'?'on':''}" role="tab" aria-selected="${S.tab==='docs'}" data-analytics="tab-docs" onclick="S.tab='docs';render()">Документы <span class="n">${docsCount}</span></button>
+            <button class="tab-line ${S.tab==='src'?'on':''}" role="tab" aria-selected="${S.tab==='src'}" data-analytics="tab-source" onclick="S.tab='src';render()">Источник</button>
+          </div>
         </div>
-        <button class="btn soft" onclick="go('#/source/${esc(q0?.source_id||'cummins-isf28')}/${q0?.pdf_page||1}')">Открыть источник</button>
 
-        <details class="acc" open>
-          <summary>Что здесь важно <span class="badge">${facts.length}</span></summary>
-          <div class="body">${facts.map(f=>`<div class="fact">
-            <span class="v">${esc(f.value)}</span><span>${esc(f.label)}</span>
-            <button class="link" onclick="go('#/source/${esc(q0?.source_id||'cummins-isf28')}/${f.page}')">стр. ${f.page}</button>
-          </div>`).join('')}</div>
-        </details>
+        <div class="tab-panel" role="tabpanel">
+        ${S.tab==='src' ? `
+          <div class="quote">
+            <h3>Цитата из руководства</h3>
+            <p class="sub">Фрагмент, на который опирается диагноз</p>
+            <p class="meta">${q0?`<span>${esc(q0.source)}</span>${q0.section&&q0.section!==q0.source?`<span>§ ${esc(q0.section)}</span>`:''}<span>стр. ${q0.pdf_page}</span>
+              <span class="badge ${q0.scope==='vehicle'?'car':'model'}">${q0.scope==='vehicle'?'Авто':'Модель'}</span>`:'Источник ещё не готов'}</p>
+            <p class="text clamped" id="quoteText">${q0?mark(q0.span):''}</p>
+            <div class="trace">
+              <button class="link qtoggle" onclick="toggleQuote(this)" aria-expanded="false" aria-controls="quoteText">Показать полностью</button>
+              <span class="trace-meta">score ${score} · чанк ${q0?.chunk_id?.slice(-2)||'—'}</span>
+            </div>
+          </div>
+          <button class="btn soft" onclick="go('#/source/${esc(q0?.source_id||'cummins-isf28')}/${q0?.pdf_page||1}')">Открыть источник</button>
 
-        <details class="acc">
-          <summary>Похожие случаи <span class="badge">12 машин</span></summary>
-          <div class="body">${cases.map(c=>`<div class="fact">
-            <span class="v">${c.count}×</span><span>${esc(c.title)}</span><span class="muted">${esc(c.note)}</span>
-          </div>`).join('')}</div>
-        </details>
+          <details class="acc">
+            <summary><span class="acc-title">Что здесь важно</span> <span class="badge">${facts.length}</span>
+              <span class="acc-hint">${facts.slice(0,2).map(f=>esc(f.value)).join(' · ')}</span></summary>
+            <div class="body">${facts.length?facts.map(f=>`<div class="fact">
+              <span class="v">${esc(f.value)}</span><span>${esc(f.label)}</span>
+              <button class="link" onclick="go('#/source/${esc(q0?.source_id||'cummins-isf28')}/${f.page}')">стр. ${f.page}</button>
+            </div>`).join(''):'<p class="muted">Числовых нормативов в этом фрагменте нет.</p>'}</div>
+          </details>
 
-        <div>
-          <p class="muted" style="margin:0 0 6px">Внешние источники</p>
-          <div class="src-list">${ext.map(e=>`<div class="doc">
-            <span><span style="font-weight:650">${esc(e.name)}</span>
-              <div class="s muted">${esc(e.status)} · ${esc(e.when)}</div></span>
-            <span class="badge">${esc(e.kind)}</span></div>`).join('')}</div>
+          <details class="acc">
+            <summary><span class="acc-title">Похожие случаи</span> <span class="badge">${cases.reduce((s,c)=>s+(c.count||0),0)} машин</span>
+              <span class="acc-hint">${cases.slice(0,2).map(c=>c.count+'× '+esc(c.title)).join(' · ')}</span></summary>
+            <div class="body">${cases.length?cases.map(c=>`<div class="fact">
+              <span class="v">${c.count}×</span><span>${esc(c.title)}</span><span class="muted">${esc(c.note)}</span>
+            </div>`).join(''):'<p class="muted">Похожих случаев по модели пока нет.</p>'}</div>
+          </details>
+
+          <div>
+            <p class="sec-label">Внешние источники</p>
+            <div class="src-list">${ext.map(e=>`<div class="doc">
+              <span><span style="font-weight:650">${esc(e.name)}</span>
+                <div class="s">${esc(e.status)} · ${esc(e.when)}</div></span>
+              <span class="badge">${esc(e.kind)}</span></div>`).join('')}</div>
+          </div>
+          <button class="btn soft" onclick="toast('В демо подключены два источника: MCP и Web')">Подключить источники</button>
+        ` : `
+          <h2>Документы</h2>
+          <details class="grp" open>
+            <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
+            <div class="rows">${vehDocs.map(doc=>`<div class="doc">
+              <span><span style="font-weight:650">${esc(doc.title)}</span>
+                <div class="s">${esc(doc.kind)} · ${doc.pages} стр.</div></span>
+              <span class="badge">${esc(doc.status)}</span></div>`).join('') || '<p class="muted">Документов пока нет.</p>'}</div>
+          </details>
+          <details class="grp">
+            <summary>Марка и модель <span class="badge">${modelDocs.length}</span></summary>
+            <div class="rows">${modelDocs.map(doc=>`<div class="doc">
+              <span><span style="font-weight:650">${esc(doc.title)}</span>
+                <div class="s">${esc(doc.kind)} · ${doc.pages} стр.${doc.translated?' · переведено':''}</div></span>
+              <span class="badge ${doc.translated?'':'model'}">${doc.translated?'ZH → RU':'Модель'}</span></div>`).join('')}</div>
+          </details>
+          <details class="grp">
+            <summary>Внешние источники <span class="badge">${ext.length}</span></summary>
+            <div class="rows">${ext.map(e=>`<div class="doc"><span>${esc(e.name)}</span>
+              <span class="badge">${esc(e.kind)}</span></div>`).join('')}</div>
+          </details>
+          <button class="btn soft" onclick="go('#/new')">Загрузить документ</button>
+        `}
         </div>
-        <button class="btn soft" onclick="toast('В демо подключены два источника: MCP и Web')">Подключить источники</button>
-      </section>` : `<section class="card" style="flex:1;gap:10px">
-        <h2 style="margin:0">Документы</h2>
-        <details class="grp" open>
-          <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
-          <div class="rows">${vehDocs.map(doc=>`<div class="doc">
-            <span><span style="font-weight:650">${esc(doc.title)}</span>
-              <div class="s muted">${esc(doc.kind)} · ${doc.pages} стр.</div></span>
-            <span class="badge">${esc(doc.status)}</span></div>`).join('') || '<p class="muted">Документов пока нет.</p>'}</div>
-        </details>
-        <details class="grp">
-          <summary>Марка и модель <span class="badge">${modelDocs.length}</span></summary>
-          <div class="rows">${modelDocs.map(doc=>`<div class="doc">
-            <span><span style="font-weight:650">${esc(doc.title)}</span>
-              <div class="s muted">${esc(doc.kind)} · ${doc.pages} стр.${doc.translated?' · переведено':''}</div></span>
-            <span class="badge ${doc.translated?'':'model'}">${doc.translated?'ZH → RU':'Модель'}</span></div>`).join('')}</div>
-        </details>
-        <details class="grp">
-          <summary>Внешние источники <span class="badge">${ext.length}</span></summary>
-          <div class="rows">${ext.map(e=>`<div class="doc"><span>${esc(e.name)}</span>
-            <span class="badge">${esc(e.kind)}</span></div>`).join('')}</div>
-        </details>
-        <button class="btn soft" onclick="go('#/new')">Загрузить документ</button>
-      </section>`}
+      </section>
     </div>
-  </div>
+  </main>
 
-  <div class="actions">
-    <button class="btn primary" onclick="createRequest()">Сформировать заявку</button>
-    <button class="btn" onclick="showQuestions()">Нужно уточнить ${(b.questions||[]).length?'<span class="badge">'+(b.questions||[]).length+'</span>':''}</button>
+  <footer class="actions">
+    <button class="btn primary" data-analytics="request-create" onclick="createRequest()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Сформировать заявку</button>
+    <button class="btn attn" data-analytics="questions-open" onclick="showQuestions()">Нужно уточнить ${qCount?`<span class="attn-count">${qCount}</span>`:''}</button>
     <div class="composer">
-      <input class="input" placeholder="Написать агенту…" onkeydown="if(event.key==='Enter')toast('Сообщение отправлено агенту')">
-      <button class="mic" onclick="startVoice()" title="Голос">🎙</button>
+      <input class="input" id="composerInput" placeholder="Написать агенту…" aria-label="Написать агенту"
+        onfocus="openChat()" onkeydown="if(event.key==='Enter'){openChat(this.value);this.value=''}">
+      <button class="send" data-analytics="agent-send" onclick="openChat(document.getElementById('composerInput')?.value||'')" aria-label="Отправить сообщение агенту" title="Отправить"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
+      <button class="mic" data-analytics="agent-voice" onclick="startVoice()" aria-label="Голосовой ввод" title="Голос — в перчатках удобнее"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button>
     </div>
-    <span class="spacer"></span><span class="muted">Цикл:</span>
-    <span class="cost">${b.cost?.rub ? b.cost.rub.toFixed(2)+' ₽' : '—'}</span>
+    <span class="spacer"></span>
+    <span class="cost-label">Цикл:</span>
+    <span class="cost" title="Стоимость цикла по телеметрии">${rub(b.cost?.rub)}</span>
     <button class="link" onclick="go('#/economics')">экономика</button>
-  </div>`;
+  </footer>`;
+}
+
+function toggleQuote(btn){
+  const t = $('quoteText'); if(!t) return;
+  const collapsed = t.classList.toggle('clamped');
+  btn.textContent = collapsed ? 'Показать полностью' : 'Свернуть';
+  btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
 }
 
 function toggleCheck(btn){
   const row = btn.closest('.check');
   row.classList.toggle('done'); btn.classList.toggle('on');
+  btn.setAttribute('aria-pressed', row.classList.contains('done') ? 'true' : 'false');
   const rows=[...document.querySelectorAll('.check')];
   const done=rows.filter(r=>r.classList.contains('done')).length;
   const total=rows.length;
@@ -353,50 +409,98 @@ function toggleCheck(btn){
   const bar=document.querySelector('.stepper .progress b'); if(bar) bar.style.width=(total?done/total*100:0)+'%';
   const next=rows.find(r=>!r.classList.contains('done'));
   const hint=$('checksHint');
-  if(hint){ hint.innerHTML = next ? 'Дальше: <b>'+next.querySelector('.t').textContent+'</b>' :
-    'Все проверки выполнены — можно переходить к уточнениям и заявке.'; }
+  if(hint){
+    if(next){
+      const page = next.dataset.page || '';
+      hint.innerHTML = 'Дальше: <b>'+next.querySelector('.t').textContent+'</b>'+(page?' — стр. '+page:'');
+    }else{
+      hint.innerHTML = 'Все проверки выполнены — можно переходить к уточнениям и заявке.';
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- source reader */
 async function renderSource(sourceId, page){
-  let data;
+  let data, outline;
   try{
     data = await api(`/api/sources/${sourceId}/pages/${page}`);
   }catch(e){
     data = {source_id: sourceId, page, chunks: [], missing: true};
   }
+  try{
+    outline = await api(`/api/sources/${sourceId}`);
+  }catch(e){
+    outline = {pages: (S.blocks?.citations||[]).filter(c=>c.source_id===sourceId)
+      .map(c=>({page:c.pdf_page, section:c.section}))};
+  }
+  const pages = [...new Map((outline.pages||[]).map(p=>[p.page,p])).values()]
+    .sort((a,b)=>a.page-b.page);
   const chunks = data.chunks || [];
-  const sections = (S.blocks?.citations||[]).filter(c=>c.source_id===sourceId);
+  const current = pages.find(p=>p.page===page);
+  const norms = (chunks.map(c=>c.text).join(' ').match(/\d+[.,]?\d*\s?(мм\/с|кПа|бар|мм|Н·м|км)/g)||[])
+    .slice(0,6);
   return `${header('source')}
   <div class="reader">
     <aside class="card outline">
-      <p class="muted" style="margin:0 0 6px">Оглавление</p>
-      ${sections.length?sections.map(c=>`<button class="${c.pdf_page==page?'on':''}"
-        onclick="go('#/source/${esc(c.source_id)}/${c.pdf_page}')">стр. ${c.pdf_page} · ${esc(c.section)}</button>`).join(''):
-        `<button class="on">стр. ${page}</button>`}
+      <p class="muted" style="margin:0 0 6px">Оглавление · ${pages.length} стр.</p>
+      ${pages.map(p=>`<button class="${p.page==page?'on':''}" title="${esc(p.section)}"
+        onclick="go('#/source/${esc(sourceId)}/${p.page}')">стр. ${p.page} · ${esc(p.section).slice(0,28)}</button>`).join('')
+        || `<button class="on">стр. ${page}</button>`}
     </aside>
     <section class="docpage">
-      <p class="sec">${esc(chunks[0]?.title||sourceId)} · стр. ${page}</p>
-      ${chunks.length ? chunks.map(c=>`<p>${mark(c.text)}</p>`).join('')
-        : `<p class="muted">Страница ${page} не размечена в индексе. Перейдите к соседней странице или вернитесь к машине.</p>`}
-      <div style="display:flex;gap:10px;margin-top:16px">
-        <button class="btn soft" onclick="go('#/source/${esc(sourceId)}/${Math.max(1,page-1)}')">← стр. ${Math.max(1,page-1)}</button>
-        <button class="btn soft" onclick="go('#/source/${esc(sourceId)}/${page+1}')">стр. ${page+1} →</button>
+      <p class="sec">${esc(outline.title||chunks[0]?.title||sourceId)} · стр. ${page}</p>
+      ${current?`<p class="muted" style="margin:0 0 10px">${esc(current.section)}</p>`:''}
+      ${chunks.length ? `<div id="docText">${chunks.map(c=>`<p>${mark(c.text)}</p>`).join('')}</div>`
+        : `<p class="muted">Страница ${page} не размечена в индексе.</p>`}
+      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+        <button class="btn soft" ${page<=1?'disabled':''} onclick="go('#/source/${esc(sourceId)}/${Math.max(1,page-1)}')">← стр. ${Math.max(1,page-1)}</button>
+        <button class="btn soft" ${page>=pages.length?'disabled':''} onclick="go('#/source/${esc(sourceId)}/${page+1}')">стр. ${page+1} →</button>
+        <button class="btn soft" onclick="toggleFullDoc()">Показать документ целиком</button>
         <span class="spacer"></span>
         <button class="btn primary" onclick="go('#/vehicle/${esc(S.vehicle?.id||'veh-001')}')">Вернуться к машине</button>
       </div>
+      <div id="fullDoc" style="display:none;margin-top:16px"></div>
     </section>
     <aside class="card">
       <h2>Что здесь важно</h2>
-      <p class="muted">Нормативы из этого фрагмента</p>
+      <p class="muted">Числа из этого фрагмента</p>
       <div class="src-list">
-        ${(chunks[0]?.text.match(/\d+[.,]?\d*\s?(мм\/с|кПа|бар|мм|Н·м|км)/g)||[]).slice(0,5)
-          .map(v=>`<div class="doc"><span class="norm">${esc(v)}</span><span class="spacer"></span></div>`).join('')
-          || '<p class="muted">Числовых нормативов на странице нет.</p>'}
+        ${norms.length?norms.map(v=>`<div class="doc"><span class="norm">${esc(v)}</span>
+          <span class="spacer"></span>
+          <button class="link" onclick="addFromSource('${esc(v)}', ${page}, '${esc(sourceId)}')">В чек-лист</button></div>`).join('')
+          : '<p class="muted">Числовых нормативов на странице нет.</p>'}
       </div>
-      <button class="btn soft" style="margin-top:10px" onclick="toast('Добавлено в чек-лист')">Добавить в чек-лист</button>
+      <button class="btn soft" style="margin-top:10px" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Добавить всю страницу в чек-лист</button>
     </aside>
   </div>`;
+}
+
+async function toggleFullDoc(){
+  const box = document.getElementById('fullDoc');
+  if(!box) return;
+  if(box.dataset.open === '1'){ box.style.display='none'; box.dataset.open='0'; return; }
+  const m = location.hash.match(/#\/source\/([^/]+)\/(\d+)/);
+  if(!m) return;
+  const [, sid] = m;
+  const outline = await api(`/api/sources/${sid}`);
+  const parts = [];
+  for(const p of (outline.pages||[])){
+    try{
+      const d = await api(`/api/sources/${sid}/pages/${p.page}`);
+      parts.push(`<h3 style="margin:16px 0 6px">стр. ${p.page} · ${esc(p.section)}</h3>` +
+        (d.chunks||[]).map(c=>`<p>${mark(c.text)}</p>`).join(''));
+    }catch(e){ /* пропускаем пустые */ }
+  }
+  box.innerHTML = parts.join('') || '<p class="muted">Документ пуст.</p>';
+  box.style.display='block'; box.dataset.open='1';
+}
+
+function addFromSource(text, page, sourceId){
+  if(!S.blocks) return toast('Сначала откройте диагноз');
+  S.blocks.checklist = S.blocks.checklist || [];
+  S.blocks.checklist.push({action: text.length>60?text.slice(0,60)+'…':text,
+    detail: 'добавлено из источника, стр. '+page, norm: 'см. источник', page: page, minutes: 5});
+  toast('Добавлено в чек-лист');
 }
 
 /* ---------------------------------------------------------------- wizard */
@@ -416,9 +520,9 @@ function wizard1(){
   return `<section class="card">
     <h2>Поиск или добавление</h2>
     <div class="form">
-      <div class="field"><label>Марка и модель</label>
+      <div class="field"><label for="w_name">Марка и модель</label>
         <input class="input" id="w_name" placeholder="ГАЗель Next" value="${esc(S.wizard.data.name||'')}"></div>
-      <div class="field"><label>Госномер</label>
+      <div class="field"><label for="w_plate">Госномер</label>
         <input class="input" id="w_plate" placeholder="А123ВС77" value="${esc(S.wizard.data.plate||'')}"></div>
     </div>
     ${(S.vehicles||[]).length?`<div style="margin-top:12px">
@@ -426,7 +530,7 @@ function wizard1(){
       <div class="src-list">${S.vehicles.slice(0,3).map(v=>`<div class="doc">
         <span><span style="font-weight:650">${esc(v.name)}</span>
           <div class="s muted">${esc(v.plate)} · ${Number(v.mileage).toLocaleString('ru-RU')} км</div></span>
-        <button class="btn soft sm" onclick="openVehicle('${v.id}')">Открыть</button></div>`).join('')}</div>
+        <button class="btn soft sm" data-analytics="vehicle-open" onclick="openVehicle('${v.id}')">Открыть</button></div>`).join('')}</div>
     </div>`:''}
     <p class="muted" style="margin-top:10px">Нет в списке? Заполните данные и продолжите — система создаст новую карточку.</p>
     <div style="display:flex;gap:10px;margin-top:16px">
@@ -439,11 +543,11 @@ function wizard2(){
   return `<section class="card">
     <h2>Данные автомобиля</h2>
     <div class="form">
-      <div class="field"><label>Год выпуска</label><input class="input" id="w_year" value="${esc(S.wizard.data.year||'')}" placeholder="2021"></div>
-      <div class="field"><label>Двигатель</label><input class="input" id="w_engine" value="${esc(S.wizard.data.engine||'')}" placeholder="Cummins ISF 2.8"></div>
-      <div class="field"><label>Пробег, км</label><input class="input" id="w_mileage" value="${esc(S.wizard.data.mileage||'')}" placeholder="184320"></div>
-      <div class="field"><label>Интервал ТО</label><input class="input" id="w_interval" value="${esc(S.wizard.data.service_interval||'15 000 км')}"></div>
-      <div class="field"><label>Владелец / участок</label><input class="input" id="w_owner" value="${esc(S.wizard.data.owner||'')}" placeholder="Парк «Северный», участок 2"></div>
+      <div class="field"><label for="w_year">Год выпуска</label><input class="input" id="w_year" value="${esc(S.wizard.data.year||'')}" placeholder="2021"></div>
+      <div class="field"><label for="w_engine">Двигатель</label><input class="input" id="w_engine" value="${esc(S.wizard.data.engine||'')}" placeholder="Cummins ISF 2.8"></div>
+      <div class="field"><label for="w_mileage">Пробег, км</label><input class="input" id="w_mileage" value="${esc(S.wizard.data.mileage||'')}" placeholder="184320"></div>
+      <div class="field"><label for="w_interval">Интервал ТО</label><input class="input" id="w_interval" value="${esc(S.wizard.data.service_interval||'15 000 км')}"></div>
+      <div class="field"><label for="w_owner">Владелец / участок</label><input class="input" id="w_owner" value="${esc(S.wizard.data.owner||'')}" placeholder="Парк «Северный», участок 2"></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:16px">
       <button class="btn" onclick="wizBack()">Назад</button>
@@ -458,7 +562,7 @@ function wizard3(){
     <div class="drop">
       <p style="font-size:19px;font-weight:700;margin:0 0 6px">Перетащите файлы или выберите</p>
       <p class="muted" style="margin:0 0 12px">PDF, TXT, MD. Скан распознаётся локально.</p>
-      <input type="file" id="w_files" multiple onchange="wizFiles(this.files)">
+      <input type="file" id="w_files" aria-label="Файлы документов: акты ТО, наряды, сканы" multiple onchange="wizFiles(this.files)">
     </div>
     <div class="files" id="w_fileList">${(S.wizard.files||[]).map(f=>`
       <div class="doc"><span>${esc(f.name)}</span><span class="badge">${f.status||'готов к загрузке'}</span></div>`).join('')}</div>
@@ -525,29 +629,47 @@ async function wizCreate(){
 /* ---------------------------------------------------------------- economics */
 async function renderEconomics(){
   const e = await api('/api/economics');
+  const calls = (await api('/api/economics/calls?limit=300')).items || [];
+  const rows = calls.map(c=>`<div class="trow ${c.cached_response?'cached':''}">
+      <span class="muted">${esc((c.ts||'').replace('T',' ').replace('+00:00',''))}</span>
+      <span>${esc(c.step)}</span>
+      <span class="muted">${esc(c.model)}</span>
+      <span class="num">${num(c.input_tokens)}</span>
+      <span class="num">${num(c.output_tokens)}</span>
+      <span>${c.cached_response?'<span class="cache">кэш</span>':'—'}</span>
+      <span class="num">${num(c.latency_ms)} мс</span>
+      <span class="num">${rub(c.cost_rub)}</span>
+    </div>`).join('');
   return `${header('econ')}
   <div class="page">
     <h1>Экономика запросов</h1>
-    <p class="lead">Считается из телеметрии каждого вызова модели, а не из оценок.</p>
+    <p class="lead">Каждый вызов модели: время, шаг, токены, кэш, задержка и стоимость.</p>
     <div class="kpis">
-      <div class="card kpi"><div class="l">Стоимость</div><div class="n">${e.cost_rub.toFixed(2)} ₽</div></div>
+      <div class="card kpi"><div class="l">Стоимость</div><div class="n">${rub(e.cost_rub)}</div></div>
       <div class="card kpi"><div class="l">Вызовов</div><div class="n">${e.calls}</div></div>
-      <div class="card kpi"><div class="l">Вход / выход</div><div class="n">${e.input_tokens} / ${e.output_tokens}</div></div>
-      <div class="card kpi"><div class="l">Сэкономлено кэшем</div><div class="n">${(e.saved_rub||0).toFixed(2)} ₽</div></div>
+      <div class="card kpi"><div class="l">Вход / выход</div><div class="n">${num(e.input_tokens)} / ${num(e.output_tokens)}</div></div>
+      <div class="card kpi"><div class="l">Сэкономлено кэшем</div><div class="n">${rub(e.saved_rub)}</div></div>
     </div>
     <section class="card">
-      <h2>По шагам</h2>
-      <div class="src-list">${Object.entries(e.by_step||{}).map(([k,v])=>`
-        <div class="doc"><span style="font-weight:650">${esc(k)}</span>
-          <span class="muted">${v.calls} вызовов · ${v.cost_rub.toFixed(2)} ₽ · ${v.ms} мс</span></div>`).join('') || '<p class="muted">Вызовов пока нет.</p>'}</div>
-      <div style="margin-top:12px"><a class="btn primary" href="/api/economics/export.xlsx">Выгрузить xlsx</a></div>
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px">
+        <h2 style="margin:0">Вызовы</h2><span class="badge">${calls.length}</span>
+        <span class="spacer"></span>
+        <a class="btn primary" href="/api/economics/export.xlsx">Выгрузить xlsx</a>
+      </div>
+      <div class="table">
+        <div class="trow head"><span>Время</span><span>Шаг</span><span>Модель</span>
+          <span class="num">Вход</span><span class="num">Выход</span><span>Кэш</span>
+          <span class="num">Задержка</span><span class="num">₽</span></div>
+        ${rows || '<div class="trow"><span class="muted">Вызовов пока нет</span></div>'}
+      </div>
+      <p class="muted" style="margin-top:8px">Стоимость считается по тарифам Yandex AI Studio; кэш не расходует лимит.</p>
     </section>
   </div>`;
 }
 
 /* ---------------------------------------------------------------- dialogs */
 function dialog(title, body, footer){
-  $('dlgRoot').innerHTML = `<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;
+  $('dlgRoot').innerHTML = `<div role="presentation" style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;
     place-items:center;z-index:50" onclick="if(event.target===this)closeDlg()">
     <div style="background:#fff;border-radius:16px;max-width:640px;width:calc(100% - 32px);max-height:88vh;
       display:flex;flex-direction:column;box-shadow:0 30px 60px -20px rgba(15,23,42,.5)">
@@ -567,7 +689,9 @@ function showTrace(){
 function showCaps(){
   const items = S.caps?.items||[];
   dialog('Что работает на этом стенде', items.map(i=>`
-    <div class="field"><label>${i.status==='on'?'✓':'—'} ${esc(i.title)}</label>
+    <div class="field"><div style="display:flex;align-items:center;gap:8px">
+        <span class="badge ${i.status==='on'?'ok':''}">${i.status==='on'?'Есть':'Нет'}</span>
+        <b style="font-size:16px">${esc(i.title)}</b></div>
       <div class="hint">${esc(i.consequence||'')}${i.status!=='on'?' · '+esc(i.reason||''):''}</div></div>`).join(''),
     `<button class="btn primary" onclick="closeDlg()">Продолжить</button>`);
 }
@@ -621,12 +745,26 @@ async function submitAnswers(){
     const on = q.querySelector('.btn.primary'); if(on) answers[q.dataset.q]=on.dataset.v;
   });
   if(!Object.keys(answers).length) return toast('Выберите хотя бы один ответ');
-  const data = await api('/api/diagnosis/'+S.diagnosisId+'/answers',
-    {method:'POST', body:JSON.stringify({answers})});
-  S.blocks = data.blocks; closeDlg(); render(); toast('Ответы учтены, диагноз обновлён');
+  try{
+    const data = await api('/api/diagnosis/'+S.diagnosisId+'/answers',
+      {method:'POST', body:JSON.stringify({answers})});
+    S.blocks = data.blocks; closeDlg(); render(); toast('Ответы учтены, диагноз обновлён');
+  }catch(e){
+    closeDlg(); toast('Не удалось сохранить ответы: '+(e.message||'').slice(0,70));
+  }
 }
 async function createRequest(){
-  const data = await api('/api/requests', {method:'POST', body:JSON.stringify({diagnosis_id:S.diagnosisId})});
+  let data;
+  try{
+    data = await api('/api/requests', {method:'POST', body:JSON.stringify({diagnosis_id:S.diagnosisId})});
+  }catch(e){
+    try{
+      const insp = await api('/api/inspections', {method:'POST', body: JSON.stringify({
+        vehicle_id:S.vehicle?.id||'veh-001', features:DEMO_FEATURES})});
+      S.diagnosisId = insp.diagnosis_id;
+      data = await api('/api/requests', {method:'POST', body:JSON.stringify({diagnosis_id:S.diagnosisId})});
+    }catch(e2){ return toast('Не удалось создать заявку: '+(e2.message||'').slice(0,80)); }
+  }
   window.__rid = data.id;
   dialog('Заявка в 1С:ТОиР', `
     <div class="field"><label>Автомобиль</label><div>${esc(data.payload.vehicle)}</div></div>
@@ -648,8 +786,8 @@ function showFeedback(){
       <div style="display:flex;gap:8px"><button class="btn soft" onclick="fbPick(this,'yes')">Да</button>
       <button class="btn soft" onclick="fbPick(this,'no')">Нет</button>
       <button class="btn soft" onclick="fbPick(this,'other')">Другая</button></div></div>
-    <div class="field"><label>Что сделали</label><input class="input" id="fb_work" placeholder="замена подшипника"></div>
-    <div class="field"><label>Сколько заняло, мин</label><input class="input" id="fb_min" placeholder="90"></div>`,
+    <div class="field"><label for="fb_work">Что сделали</label><input class="input" id="fb_work" placeholder="замена подшипника"></div>
+    <div class="field"><label for="fb_min">Сколько заняло, мин</label><input class="input" id="fb_min" placeholder="90"></div>`,
     `<button class="btn primary" onclick="sendFeedback()">Сохранить</button>`);
 }
 let fbChoice='yes';
@@ -681,6 +819,44 @@ function startVoice(){
   rec.onresult = e=>toast('Распознано: '+e.results[0][0].transcript);
   rec.onerror = ()=>toast('Не удалось распознать');
   rec.start(); toast('Говорите…');
+}
+
+/* ---------------------------------------------------------------- chat */
+S.chat = [];
+
+async function openChat(prefill){
+  if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  renderChat(prefill);
+}
+
+function renderChat(prefill){
+  const list = S.chat.map(m=>`<div class="card ${m.role==='user'?'soft':''}" style="padding:10px 12px">
+    <div class="muted" style="font-size:14px">${m.role==='user'?'Вы':'Агент'}</div>
+    <div>${esc(m.text)}</div></div>`).join('') || '<p class="muted">Спросите про причины, проверки или источник чисел.</p>';
+  const quick = ['Почему подшипник?','Что проверить первым?','Откуда цифры?']
+    .map(q=>`<button class="btn soft sm" onclick="sendChat('${q}')">${q}</button>`).join(' ');
+  dialog('Агент · '+esc(S.vehicle.name||''),
+    `<div id="chatList" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">${list}</div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap">${quick}</div>`,
+    `<input class="input" id="chatInput" style="flex:1" placeholder="Написать агенту…"
+        onkeydown="if(event.key==='Enter')sendChat(this.value)">
+     <button class="btn primary" onclick="sendChat(document.getElementById('chatInput').value)">Отправить</button>`);
+  if(prefill) setTimeout(()=>sendChat(prefill), 50);
+}
+
+async function sendChat(text){
+  text = (text||'').trim();
+  if(!text) return;
+  S.chat.push({role:'user', text});
+  renderChat();
+  try{
+    const r = await api('/api/chat', {method:'POST', body: JSON.stringify({
+      vehicle_id: S.vehicle?.id||'veh-001', diagnosis_id: S.diagnosisId||'', message: text})});
+    S.chat.push({role:'agent', text: r.reply.text});
+  }catch(e){
+    S.chat.push({role:'agent', text: 'Не удалось ответить: '+e.message});
+  }
+  renderChat();
 }
 
 /* ---------------------------------------------------------------- render */
