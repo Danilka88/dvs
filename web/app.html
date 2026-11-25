@@ -58,7 +58,7 @@ function header(active){
     ${active!=='fleet' ? `<span class="sep"></span>
     <button class="btn sm ghost" onclick="go('#/fleet')">← Мои автомобили</button>` : ''}
     ${v ? `<span class="sep"></span><div class="vehicle-line" title="${esc(v.name)} · ${esc(v.plate)} · ${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км">
-      <span class="v-name">${esc(v.name)}</span><span class="plate">${esc(v.plate)}</span>
+      <span class="v-name">${esc(v.name)}</span><span class="plate">${esc(v.plate)}</span>${v.is_demo?'<span class="badge demo">демо-данные</span>':''}
       <span class="dot">·</span><span class="vl-meta">${esc(v.year)}</span>
       <span class="dot">·</span><span class="vl-meta vl-engine">${esc(v.engine)}</span>
       <span class="dot">·</span><span class="vl-meta">${Number(v.mileage).toLocaleString('ru-RU')} км</span></div>` : ''}
@@ -112,7 +112,7 @@ async function renderFleet(){
     <div class="kpis">
       <div class="card kpi"><div class="l">Машин в работе</div><div class="n">${data.total}</div></div>
       <div class="card kpi"><div class="l">Требуют внимания</div><div class="n">${data.attention}</div></div>
-      <div class="card kpi"><div class="l">Заявок сегодня</div><div class="n">${(await api('/api/requests')).items.filter(r=>r.sent_at).length}</div></div>
+      <div class="card kpi"><div class="l">Заявок сегодня</div><div class="n">${data.sent_today ?? 0}</div></div>
       <div class="card kpi"><div class="l">Стоимость запросов</div><div class="n">${rub((await api('/api/economics')).cost_rub)}</div></div>
     </div>
     <div class="toolbar">
@@ -167,7 +167,7 @@ function fleetRows(items){
     <button class="btn primary" onclick="go('#/new')">Добавить автомобиль</button></div>`;
   return `<div class="rows">${items.map(v=>`
     <div class="row">
-      <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span></div>
+      <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span>${v.is_demo?' <span class="badge demo">демо</span>':''}</div>
         <div class="s">${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км</div></div>
       <div class="s lead-clamp" title="${v.last_diagnosis ? esc(v.last_diagnosis.lead) : ''}">${v.last_diagnosis ? esc(v.last_diagnosis.lead) : 'Диагноз не проводился'}</div>
       <div>${v.last_diagnosis ? `<span class="chip risk ${esc(v.last_diagnosis.risk)}">Риск: ${riskWord(v.last_diagnosis.risk)}</span>` : '<span class="badge">ожидает</span>'}</div>
@@ -332,7 +332,7 @@ async function renderCockpit(id){
           </details>
 
           <details class="acc">
-            <summary><span class="acc-title">Похожие случаи</span> <span class="badge">${cases.reduce((s,c)=>s+(c.count||0),0)} машин</span>
+            <summary><span class="acc-title">Похожие случаи</span> <span class="badge">${cases.reduce((s,c)=>s+(c.count||0),0)} машин</span>${S.vehicle?.is_demo?'<span class="badge demo">демо</span>':''}
               <span class="acc-hint">${cases.slice(0,2).map(c=>c.count+'× '+esc(c.title)).join(' · ')}</span></summary>
             <div class="body">${cases.length?cases.map(c=>`<div class="fact">
               <span class="v">${c.count}×</span><span>${esc(c.title)}</span><span class="muted">${esc(c.note)}</span>
@@ -693,7 +693,7 @@ function showVehicle(){
   dialog('Подробнее об авто', `
     <div class="form">
       <div class="card soft"><h3>Идентификация</h3>
-        <div class="field"><label>VIN</label><div>X96A31B1M0…4821</div></div>
+        <div class="field"><label>VIN</label><div>${esc(v.vin||'не указан')}</div></div>
         <div class="field"><label>Номер и год</label><div>${esc(v.plate)} · ${esc(v.year)}</div></div></div>
       <div class="card soft"><h3>Эксплуатация</h3>
         <div class="field"><label>Двигатель</label><div>${esc(v.engine)}</div></div>
@@ -702,11 +702,11 @@ function showVehicle(){
         <div class="field"><label>Владелец</label><div>${esc(v.owner)}</div></div></div>
     </div>
     <div class="card" style="background:var(--risk-mid-soft);border-color:#FDE68A">
-      <h3 style="color:#78350F">Средний риск · 82%</h3>
-      <p class="muted" style="margin:0">Вибрация 7,8 мм/с при норме 4,5 и низкое давление масла. Отказ в рейсе возможен через 2–3 тыс. км.</p>
+      <h3 style="color:#78350F">Риск: ${riskWord(S.blocks?.diagnosis?.risk)} · уверенность ${Math.round((S.blocks?.diagnosis?.confidence||0)*100)}%</h3>
+      <p class="muted" style="margin:0">${esc(S.blocks?.diagnosis?.explain||'Диагноз ещё не проводился.')}</p>
     </div>
     <div>
-      <h3>История <span class="badge">${hist.length} записи</span></h3>
+      <h3>История <span class="badge">${hist.length ? 'записей: '+hist.length : 'нет записей'}</span></h3>
       <div class="src-list">${hist.map(h=>`<div class="doc">
         <span><span class="badge">${esc(h.date)}</span>
           <div style="margin-top:4px">${esc(h.text)}</div></span><span class="badge car">Авто</span></div>`).join('')

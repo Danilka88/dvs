@@ -244,7 +244,7 @@ def assess(intake_data: dict, norms_data: dict, model_key: str = "") -> dict:
                       "page": belt.get("page", 138), "source_id": model_key or "cummins-isf28"})
     return {"severity": severity, "causes": causes, "facts": facts,
             "causes_note": "эвристика по правилам и нормативам, не измерение",
-            "confidence": 0.82 if severity != "low" else 0.55}
+            "confidence": 0.5}
 
 
 # ---------------------------------------------------------------- text
@@ -490,6 +490,20 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
             "questions": questions,
         }
 
+    # уверенность считается из доказательств: число источников, наличие нормативов, тяжесть
+    confidence = 0.45 + min(len(citations), 5) * 0.07
+    if norms_data:
+        confidence += 0.06
+    if assessment["severity"] == "high":
+        confidence += 0.03
+    confidence = round(min(confidence, 0.95), 2)
+    blocks["diagnosis"]["confidence"] = confidence
+    blocks["diagnosis"]["confidence_basis"] = (
+        f"{len(citations)} источников, "
+        f"{'нормативы модели загружены' if norms_data else 'без нормативов'}"
+    )
+    blocks["diagnosis"]["request_id"] = request_id
+
     total_ms = int((time.perf_counter() - started) * 1000)
     trace.append({"stage": "VERIFY", "detail": f"цитат проверено: {len(citations)}", "ms": since(mark)})
     trace.append({"stage": "TOTAL", "detail": "готово", "ms": total_ms})
@@ -500,17 +514,12 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
         "inspection": {
             "features": intake_data["features"],
             "flags": intake_data["flags"],
+            "vehicle_id": payload.get("vehicle_id"),
         },
         "facts": _facts(assessment),
-        "cases": _cases(),
+        "cases": _cases(model_key),
         "external": _external(),
-        "suggestions": [
-            {"action": "create_request", "title": "Сформировать заявку", "why": "по подтверждённым пунктам",
-             "target": "request"},
-            {"action": "check_pipe", "title": "Проверить патрубок интеркулера", "why": "частый случай на этой модели",
-             "target": "source:118"},
-            {"action": "open_act", "title": "Открыть акт ТО 12.03.2025", "why": "история машины", "target": "source:act"},
-        ],
+        "suggestions": _suggestions(model_key, blocks),
         "trace": trace,
         "cost": {"rub": _request_cost(explanation), "request_id": request_id},
     })
@@ -535,19 +544,22 @@ def _facts(assessment: dict) -> list[dict]:
     return f
 
 
-def _cases() -> list[dict]:
-    return [
-        {"count": 7, "title": "трещина патрубка интеркулера", "note": "по модели · 12 машин"},
-        {"count": 3, "title": "износ подушки двигателя", "note": "по модели · 12 машин"},
-        {"count": 2, "title": "растяжение натяжителя ремня", "note": "по модели · 12 машин"},
-    ]
+CASE_MODEL = {"cummins-isf28": "gaz/next", "kamaz-740": "kamaz/5490", "man-d26": "man/tgs"}
+
+
+def _cases(model_key: str) -> list[dict]:
+    from app.storage import db
+    model = CASE_MODEL.get(model_key, "")
+    if not model:
+        return []
+    rows = db.rows("SELECT count, title, note FROM cases WHERE model=? ORDER BY count DESC", (model,))
+    return [{"count": r["count"], "title": r["title"], "note": r["note"]} for r in rows]
 
 
 def _external() -> list[dict]:
-    return [
-        {"name": "Каталог запчастей", "kind": "MCP", "status": "подключено", "when": "09:12"},
-        {"name": "Форум по ремонту", "kind": "Web", "status": "подключено", "when": "вчера"},
-    ]
+    from app.storage import db
+    rows = db.rows("SELECT name, kind, status, last_seen FROM integrations ORDER BY name")
+    return [{"name": r["name"], "kind": r["kind"], "status": r["status"], "when": r["last_seen"]} for r in rows]
 
 
 def enrich(blocks: dict) -> dict:
@@ -559,9 +571,11 @@ def enrich(blocks: dict) -> dict:
             blocks["facts"] = assessment.get("facts", [])
         except Exception:
             blocks["facts"] = []
-    blocks.setdefault("cases", _cases())
-    blocks.setdefault("external", _external())
-    blocks.setdefault("suggestions", [])
+    vehicle_id = (blocks.get("inspection") or {}).get("vehicle_id") or ""
+    model_key = select_norms(vehicle_id)[1] if vehicle_id else ""
+    blocks["cases"] = _cases(model_key)
+    blocks["external"] = _external()
+    blocks["suggestions"] = _suggestions(model_key, blocks)
     return blocks
 
 
@@ -573,16 +587,26 @@ def chat_reply(vehicle: dict, blocks: dict, message: str, use_llm: bool = True) 
     cites = blocks.get("citations", [])
     low = message.lower()
 
+    meaningful = [c for c in causes if "не выявлено" not in c["name"].lower()
+                  and "не загружены" not in c["name"].lower()]
     if not use_llm:
         if any(word in low for word in ("почему", "причин", "процент", "откуда")):
-            parts = [f"{c['name']} — {round(c['p']*100)}%. {c.get('basis','')}" for c in causes[:3]]
-            text = "Вероятные причины и обоснование: " + " ".join(parts)
+            if meaningful:
+                parts = [f"{c['name']} — {round(c['p']*100)}%. {c.get('basis','')}" for c in meaningful[:3]]
+                text = "Вероятные причины и обоснование: " + " ".join(parts)
+            else:
+                text = (diag.get("lead", "Отклонений не выявлено") + ". "
+                        + "Числовых причин нет: данные осмотра в пределах норм этой модели.")
         elif any(word in low for word in ("провер", "чек", "делать", "шаг")):
-            text = "Что проверить: " + "; ".join(f"{c['action']} (норма {c['norm']})" for c in checks)
+            if checks:
+                text = "Что проверить: " + "; ".join(f"{c['action']} (норма {c['norm']})" for c in checks)
+            else:
+                text = "Отдельных проверок не требуется: плановый осмотр по регламенту."
         elif any(word in low for word in ("источник", "страниц", "документ")):
-            text = "Источники: " + "; ".join(f"{c['source']}, стр. {c['pdf_page']}" for c in cites[:3])
+            text = ("Источники: " + "; ".join(f"{c['source']}, стр. {c['pdf_page']}" for c in cites[:3])
+                    if cites else "В документации по этой машине пока нет подходящих разделов.")
         else:
-            text = f"{diag.get('lead','')} {diag.get('explain','')}".strip()
+            text = f"{diag.get('lead','')} {diag.get('explain','')}".strip() or "Данных для ответа пока нет."
         return {"text": text, "source": "rules", "demo": True}
 
     if not settings.llm_enabled:
@@ -609,6 +633,30 @@ def chat_reply(vehicle: dict, blocks: dict, message: str, use_llm: bool = True) 
                 "usage": data.get("usage", {}), "latency_ms": data.get("latency_ms", 0)}
     except Exception:
         return chat_reply(vehicle, blocks, message, use_llm=False)
+
+
+def _suggestions(model_key: str, blocks: dict) -> list[dict]:
+    """Подсказки строятся из данных: кейсы модели, история машины, чек-лист."""
+    from app.storage import db
+    items: list[dict] = []
+    checks = blocks.get("checklist") or []
+    if checks:
+        items.append({"action": "create_request", "title": "Сформировать заявку",
+                      "why": f"по {len(checks)} проверкам", "target": "request"})
+    cases = _cases(model_key)
+    pipe = next((c for c in cases if "патруб" in c["title"].lower()), None)
+    if pipe:
+        items.append({"action": "check_pipe", "title": "Проверить патрубок интеркулера",
+                      "why": f"{pipe['count']} случаев на модели", "target": "source:118"})
+    vehicle_id = (blocks.get("inspection") or {}).get("vehicle_id") or ""
+    history = db.rows("SELECT date, text FROM history WHERE vehicle_id=? ORDER BY date DESC LIMIT 1", (vehicle_id,))
+    if history:
+        items.append({"action": "open_act", "title": f"Открыть запись от {history[0]['date']}",
+                      "why": "история этой машины", "target": "source:act"})
+    if not items and blocks.get("citations"):
+        items.append({"action": "open_source", "title": "Открыть источник",
+                      "why": "проверить цитату", "target": "source"})
+    return items
 
 
 def request_payload(vehicle: dict, blocks: dict) -> dict:

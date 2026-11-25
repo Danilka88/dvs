@@ -16,7 +16,13 @@ DB_PATH = settings.data_dir / "app.db"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vehicles (
   id TEXT PRIMARY KEY, name TEXT, plate TEXT, year INTEGER, engine TEXT,
-  mileage INTEGER, last_service TEXT, service_interval TEXT, owner TEXT
+  mileage INTEGER, last_service TEXT, service_interval TEXT, owner TEXT, vin TEXT
+);
+CREATE TABLE IF NOT EXISTS cases (
+  id TEXT PRIMARY KEY, model TEXT, title TEXT, count INTEGER, note TEXT
+);
+CREATE TABLE IF NOT EXISTS integrations (
+  id TEXT PRIMARY KEY, name TEXT, kind TEXT, status TEXT, last_seen TEXT
 );
 CREATE TABLE IF NOT EXISTS documents (
   id TEXT PRIMARY KEY, vehicle_id TEXT, source_id TEXT, title TEXT, kind TEXT,
@@ -59,6 +65,11 @@ def connect() -> sqlite3.Connection:
 def init() -> None:
     with _lock, closing(connect()) as conn:
         conn.executescript(SCHEMA)
+        columns = [row[1] for row in conn.execute("PRAGMA table_info(vehicles)")]
+        if "vin" not in columns:
+            conn.execute("ALTER TABLE vehicles ADD COLUMN vin TEXT")
+        if "is_demo" not in columns:
+            conn.execute("ALTER TABLE vehicles ADD COLUMN is_demo INTEGER DEFAULT 0")
         conn.commit()
 
 
@@ -84,10 +95,11 @@ def execute(sql: str, params: tuple = ()) -> None:
 
 def save_vehicle(v: dict) -> None:
     execute(
-        "INSERT OR REPLACE INTO vehicles (id,name,plate,year,engine,mileage,last_service,service_interval,owner)"
-        " VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT OR REPLACE INTO vehicles (id,name,plate,year,engine,mileage,last_service,service_interval,owner,vin,is_demo)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (v["id"], v.get("name", ""), v.get("plate", ""), v.get("year"), v.get("engine", ""),
-         v.get("mileage"), v.get("last_service", ""), v.get("service_interval", ""), v.get("owner", "")),
+         v.get("mileage"), v.get("last_service", ""), v.get("service_interval", ""), v.get("owner", ""),
+         v.get("vin", ""), int(v.get("is_demo", 0))),
     )
 
 

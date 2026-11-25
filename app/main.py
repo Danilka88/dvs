@@ -80,7 +80,10 @@ def vehicles() -> dict:
                 "risk": diag_block.get("risk", ""),
                 "updated_at": diag["updated_at"],
             }
+    today = db.now()[:10]
+    sent_today = db.one("SELECT COUNT(*) AS n FROM requests WHERE sent_at LIKE ?", (today + "%",)) or {"n": 0}
     return {"items": items, "total": len(items),
+            "sent_today": sent_today["n"],
             "attention": sum(1 for i in items if (i.get("last_diagnosis") or {}).get("risk") in ("high", "medium"))}
 
 

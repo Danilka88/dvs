@@ -102,6 +102,7 @@ def main() -> None:
         "id": "veh-001", "name": "ГАЗель Next", "plate": "А123ВС77", "year": 2021,
         "engine": "Cummins ISF 2.8", "mileage": 184320, "last_service": "12.03.2025",
         "service_interval": "15 000 км", "owner": "Парк «Северный», участок 2",
+        "vin": "X96A31B1M0482146", "is_demo": 1,
     })
     docs = [
         dict(id="doc-act", vehicle_id="veh-001", source_id="act-2025", title="Акт ТО 12.03.2025", kind="акт", pages=4, scope="vehicle:veh-001", status="в индексе"),
@@ -113,6 +114,19 @@ def main() -> None:
     ]
     for d in docs:
         db.save_document(d)
+    for case_id, model, title, count, note in [
+        ("case-1", "gaz/next", "трещина патрубка интеркулера", 7, "по модели · 12 машин"),
+        ("case-2", "gaz/next", "износ подушки двигателя", 3, "по модели · 12 машин"),
+        ("case-3", "gaz/next", "растяжение натяжителя ремня", 2, "по модели · 12 машин"),
+    ]:
+        db.execute("INSERT OR REPLACE INTO cases (id,model,title,count,note) VALUES (?,?,?,?,?)",
+                   (case_id, model, title, count, note))
+    for iid, name, kind, status, last_seen in [
+        ("int-1", "Каталог запчастей", "MCP", "подключено", "09:12"),
+        ("int-2", "Форум по ремонту", "Web", "подключено", "вчера"),
+    ]:
+        db.execute("INSERT OR REPLACE INTO integrations (id,name,kind,status,last_seen) VALUES (?,?,?,?,?)",
+                   (iid, name, kind, status, last_seen))
     for hid, date, text in [
         ("veh-001-hist-1", "12.03.2025", "Акт ТО: масло, фильтр, осмотр ремня генератора — отмечены трещины"),
         ("veh-001-hist-2", "18.11.2025", "Замена ремня генератора, натяжение 9 мм"),
