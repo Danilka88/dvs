@@ -1316,3 +1316,149 @@ body.is-empty .fleet-summary { display: none; }
 .case:last-child { border-bottom: 0; }
 .case-name { font-size: var(--fs-sm); font-weight: 650; color: var(--c-ink); }
 .cases-more { border-top: 1px solid var(--c-line-3); padding-top: 8px; margin-top: 0; }
+
+/* ==========================================================================
+   Адаптив: планшет в портрете и телефон
+   --------------------------------------------------------------------------
+   Контракт 1366×768 не меняется. При ширине ≤1100 сетки складываются в одну
+   колонку, страница получает вертикальную прокрутку, шапка переносится.
+   ========================================================================== */
+@media (max-width: 1100px) {
+  .shell { height: auto; min-height: 100dvh; grid-template-rows: auto 1fr auto; overflow: visible; }
+  .workspace, .workspace--2 { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .work { overflow: visible; }
+  .topbar { flex-wrap: wrap; min-height: 0; padding: 8px 12px; row-gap: 8px; }
+  .topbar .vehicle-line, .topbar .sep, .topbar .chip, .topbar .spacer { display: none; }
+  .topbar .btn { order: 3; }
+  .topbar .avatar { margin-left: auto; }
+
+  .fleet { height: auto; min-height: calc(100dvh - var(--top-h)); overflow: visible; }
+  .fleet-list { overflow: visible; }
+  .fleet-listhead { display: none; }
+  .fleet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; }
+  .fleet-row .car { flex: 1 1 100%; }
+  .fleet-row .diag { flex: 1 1 100%; order: 3; }
+  .fleet-row .km { order: 4; }
+  .fleet-row .when { order: 5; }
+  .fleet-row > div:nth-child(4) { order: 2; }
+  .fleet-row .open { order: 1; margin-left: auto; }
+
+  .wizard { height: auto; min-height: calc(100dvh - var(--top-h)); overflow: visible; grid-template-rows: auto auto auto; }
+  .wiz-card { align-self: stretch; max-width: none; overflow: visible; }
+  .wiz-cols { grid-template-columns: 1fr; }
+  .wiz-form { grid-template-columns: 1fr; }
+  .wiz-form .span-2 { grid-column: auto; }
+  .wiz-foot { flex-wrap: wrap; }
+
+  .reader-shell { height: auto; min-height: calc(100dvh - var(--top-h)); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; overflow: visible; }
+  .reader-toc { border-right: 0; border-bottom: 1px solid var(--c-line); overflow: visible; }
+  .reader-doc { overflow: visible; padding: 16px; }
+  .reader-aside { border-left: 0; border-top: 1px solid var(--c-line); overflow: visible; }
+  .reader-sheet { padding: 20px; }
+
+  .page { padding: 16px; }
+  .cols, .scen, .kpis, .attn-grid, .login-card { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 560px) {
+  .topbar .brand-name { display: none; }
+  .reader-toc { display: none; }
+  .roles { grid-template-columns: 1fr; }
+  .table { display: block; overflow-x: auto; }
+  .gallery { padding: 16px 12px 48px; }
+}
+
+/* Длина строки: 68ch на 18 px ≈ 70 знаков. Табличные строки не трогаем. */
+.dx-text, p.sub, .gallery-note, .wiz-sub, .wiz-note, .legend,
+.state-text, .state-foot, .sg-label, .lead-text, p.hint { max-width: 60ch; }
+.consequence { max-width: 50ch; }
+.reader-note, .quote-hit { max-width: 52ch; }
+
+/* Ссылка «назад» — один компонент на всех экранах. */
+.back-link { min-height: 44px; }
+
+/* Источник цитаты: видимая строка под текстом, а не мелкая сноска. */
+.quote-source { display: block; margin-top: 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--c-ink-3); }
+
+/* Фокус не уходит под нижнюю панель. */
+html { scroll-padding-block-end: calc(var(--act-h) + 16px); }
+
+/* Телефон: внутренние сетки кокпита тоже складываются, действия переносятся. */
+@media (max-width: 720px) {
+  .actions { flex-wrap: wrap; height: auto; padding: 8px 12px; row-gap: 8px; }
+  .actions > .btn { flex: 1 1 100%; }
+  .actions .composer { order: 3; flex: 1 1 100%; }
+  .actions .mic-btn, .actions .expand-btn { order: 4; }
+
+  .bottom-grid { grid-template-columns: 1fr; }
+  .checks, .quick { padding: 12px; overflow: visible; }
+  .quick { border-left: 0; border-top: 1px solid var(--c-line); }
+  .quick-head h2, .quick-head .sub,
+  .causes-head h2, .causes-head .sub { white-space: normal; overflow: visible; text-overflow: clip; }
+  .quick-card { grid-template-columns: 20px minmax(0, 1fr); }
+  .quick-card .act { grid-column: 1 / -1; justify-self: start; margin-left: 28px; }
+  .check-row { grid-template-columns: 44px minmax(0, 1fr); }
+  .check-row .ref { grid-column: 2; justify-self: start; }
+
+  .topbar .vehicle-id { flex: 1 1 100%; order: 4; min-width: 0; }
+  .vehicle-id .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+  .fleet-filters { flex-wrap: wrap; }
+  .fleet-filters .input { flex: 1 1 100%; max-width: none; }
+  .tabs { max-width: 100%; overflow-x: auto; }
+
+  .reader-bar { flex-wrap: wrap; padding: 8px 12px; }
+  .reader-bar .grow { flex: 1 1 100%; }
+
+  .sg-type, .sg-row { flex-wrap: wrap; }
+  .tab-group { max-width: 100%; overflow-x: auto; }
+  .run { align-items: flex-start; }
+  .table, .trace-table { display: block; overflow-x: auto; }
+}
+
+/* 1366×768: форма обратной связи укладывается без прокрутки на 61 px. */
+@media (max-height: 899px) {
+  .page--narrow { padding-top: 12px; padding-bottom: 12px; }
+  .page--narrow .fb-form { gap: 8px; }
+  .page--narrow .next-step { margin-top: 12px; padding: 10px 14px; }
+}
+
+/* Степпер на телефоне — горизонтальная прокрутка внутри полосы, не страницы. */
+@media (max-width: 720px) {
+  .stepper { overflow-x: auto; }
+  .stepper ol { width: max-content; }
+  .stepper li { flex: none; }
+}
+
+/* Точечные мобильные ограничители: карточка и её содержимое не шире колонки. */
+@media (max-width: 720px) {
+  .card, .state, .cols > *, .voice-demo, .wiz-head, .wiz-top { min-width: 0; }
+  .voice-text, .state-foot { overflow-wrap: anywhere; }
+  .mode-group { display: flex; flex-wrap: wrap; width: 100%; }
+  .mode { flex: 1 1 100%; justify-content: center; }
+  .steps { max-width: 100%; overflow-x: auto; }
+  .step-dot { flex: none; }
+  .card { max-width: 100%; }
+  .table { max-width: 100%; }
+}
+
+@media (max-width: 720px) {
+  .wizard { grid-template-columns: minmax(0, 1fr); }
+  .know-grid, .know-diff { grid-template-columns: 1fr; }
+  .checks-next .row { flex-wrap: wrap; }
+  .checks-next .row .btn { flex: 1 1 100%; white-space: normal; }
+}
+
+@media (max-width: 720px) {
+  .wiz-foot .btn { flex: 1 1 100%; white-space: normal; }
+}
+
+@media (max-height: 899px) {
+  .page--narrow .card { padding: 16px; }
+  .page--narrow .fb-form { gap: 6px; }
+  .page--narrow .next-step { padding: 8px 12px; }
+}
+
+@media (max-height: 899px) {
+  .page--narrow { padding-top: 6px; padding-bottom: 6px; }
+}
