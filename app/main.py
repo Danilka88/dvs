@@ -113,7 +113,7 @@ def get_diagnosis(diagnosis_id: str) -> dict:
     row = db.get_diagnosis(diagnosis_id)
     if not row:
         raise HTTPException(404, "diagnosis not found")
-    return {"diagnosis_id": diagnosis_id, "vehicle_id": row["vehicle_id"], "blocks": row["blocks"]}
+    return {"diagnosis_id": diagnosis_id, "vehicle_id": row["vehicle_id"], "blocks": pipeline.enrich(row["blocks"])}
 
 
 class AnswersIn(BaseModel):
@@ -156,7 +156,7 @@ def latest_diagnosis(vehicle_id: str) -> dict:
     row = db.one("SELECT * FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (vehicle_id,))
     if not row:
         raise HTTPException(404, "diagnosis not found")
-    row["blocks"] = json.loads(row["blocks"])
+    row["blocks"] = pipeline.enrich(json.loads(row["blocks"]))
     return {"diagnosis_id": row["id"], "vehicle_id": vehicle_id, "blocks": row["blocks"]}
 
 
