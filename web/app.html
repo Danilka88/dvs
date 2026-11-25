@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цифровой механик — кабинет</title>
+<style>
+  :root{
+    --ink:#0F172A; --ink2:#35435A; --ink3:#414D64; --line:#E2E8F0; --line2:#CBD5E1;
+    --bg:#F1F5F9; --card:#fff; --soft:#F8FAFC; --accent:#1E40AF; --accent-soft:#EFF4FF;
+    --accent-line:#C7D7F5; --risk-hi:#991B1B; --risk-hi-soft:#FEF2F2;
+    --risk-mid:#8A2B0B; --risk-mid-soft:#FFF7ED; --ok:#065F46; --ok-soft:#ECFDF5;
+    --r:14px; --r2:10px; --r3:6px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.5 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .shell{height:100vh;display:grid;grid-template-rows:64px 1fr 88px;overflow:hidden}
+  header{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--card);
+    border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;white-space:nowrap}
+  .logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;
+    display:grid;place-items:center}
+  .sep{width:1px;height:24px;background:var(--line)}
+  .veh{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+  .veh b{font-size:17px}
+  .plate{border:1px solid var(--line);background:var(--soft);border-radius:6px;padding:1px 7px;
+    font-variant-numeric:tabular-nums}
+  .muted{color:var(--ink3)}
+  .spacer{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:999px;
+    border:1px solid var(--line);background:var(--card);font-weight:600;font-size:16px;white-space:nowrap}
+  .chip.risk{border-color:#FDE68A;background:var(--risk-mid-soft);color:#78350F}
+  .chip.risk.high{border-color:#FECACA;background:var(--risk-hi-soft);color:#7F1D1D}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:56px;padding:0 20px;
+    border-radius:var(--r2);border:1px solid var(--line2);background:var(--card);color:var(--ink);
+    font:inherit;font-weight:650;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:var(--soft)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#1E3A8A}
+  .btn.soft{background:var(--soft)}
+  .btn.small{height:44px;padding:0 14px;font-size:16px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:12px;padding:12px 16px;min-height:0}
+  .col{display:flex;flex-direction:column;gap:12px;min-height:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;
+    display:flex;flex-direction:column;min-height:0}
+  .card.soft{background:var(--soft)}
+  .kicker{font-size:16px;font-weight:600;color:var(--ink3);margin:0 0 4px}
+  h2{font-size:18px;margin:0 0 8px;font-weight:700}
+  .hero{background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:var(--r2);
+    padding:14px 16px}
+  .hero p{margin:0;font-size:22px;line-height:1.35;font-weight:700}
+  .explain{margin:10px 0 0;color:var(--ink2);font-size:16px}
+  mark{background:#FEF3C7;font-weight:700;padding:0 3px;border-radius:3px}
+  .causes{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .cause{display:grid;grid-template-columns:24px 1fr auto auto;gap:8px;align-items:center;
+    padding:6px 0;border-bottom:1px solid var(--line)}
+  .cause:last-child{border-bottom:0}
+  .cause .n{color:var(--ink3)}
+  .cause .p{font-weight:700;font-variant-numeric:tabular-nums}
+  .link{color:var(--accent);font-weight:600;text-decoration:none;font-size:16px;background:none;border:0;
+    cursor:pointer;padding:4px 0}
+  .consequence{margin-top:10px;padding:10px 12px;border-radius:var(--r2);background:var(--risk-mid-soft);
+    color:var(--risk-mid);font-weight:650}
+  .checks{overflow:auto;padding-right:4px}
+  .check{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:10px;align-items:center;
+    padding:8px 4px;border-bottom:1px solid var(--line)}
+  .check:last-child{border-bottom:0}
+  .cb{width:28px;height:28px;border-radius:8px;border:2px solid var(--line2);background:#fff;cursor:pointer;
+    display:grid;place-items:center;color:#fff}
+  .cb.on{background:var(--accent);border-color:var(--accent)}
+  .check .t{font-weight:650}
+  .check .s{color:var(--ink3);font-size:16px}
+  .norm{font-weight:650;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:4px 8px;
+    white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tabs{display:flex;gap:4px;background:#EFF2F6;border:1px solid var(--line);border-radius:var(--r2);padding:4px}
+  .tab{flex:1;height:44px;border:0;border-radius:8px;background:transparent;font:inherit;font-weight:650;
+    color:var(--ink3);cursor:pointer}
+  .tab.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.12)}
+  .quote{border:1px solid var(--line);border-radius:var(--r2);padding:12px;background:#fff}
+  .quote .meta{color:var(--ink3);font-size:16px;margin:0 0 6px}
+  .quote .text{margin:0;font-size:16px}
+  .src-list{display:flex;flex-direction:column;gap:8px;overflow:auto}
+  .src{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border:1px solid var(--line);
+    border-radius:var(--r2);padding:10px 12px;background:#fff;cursor:pointer}
+  .src:hover{border-color:var(--accent-line)}
+  .src .t{font-weight:650}
+  .src .m{color:var(--ink3);font-size:16px}
+  .doc{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:var(--r2);
+    padding:8px 12px;background:#fff}
+  .doc .t{font-weight:650}
+  .doc .m{color:var(--ink3);font-size:16px}
+  footer{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--card);
+    border-top:1px solid var(--line)}
+  .cost{font-weight:700;font-variant-numeric:tabular-nums}
+  .badge{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:8px;
+    background:var(--soft);border:1px solid var(--line);color:var(--ink3);font-size:16px}
+  .badge.off{background:var(--risk-mid-soft);border-color:#FDE68A;color:#78350F}
+  dialog{border:0;border-radius:16px;padding:0;max-width:640px;width:calc(100% - 32px);
+    max-height:88vh;box-shadow:0 30px 60px -20px rgba(15,23,42,.5)}
+  dialog::backdrop{background:rgba(15,23,42,.45)}
+  .dlg-head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .dlg-head h3{margin:0;font-size:20px}
+  .dlg-body{padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .dlg-foot{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:16px;color:var(--ink3);font-weight:600}
+  .field .val{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .q{border:1px solid var(--line);border-radius:var(--r2);padding:12px}
+  .q .qt{font-weight:700;font-size:17px;margin-bottom:4px}
+  .q .qw{color:var(--ink3);font-size:16px;margin-bottom:8px}
+  .opts{display:flex;flex-direction:column;gap:6px}
+  .opt{height:44px;border:1px solid var(--line2);border-radius:8px;background:#fff;font:inherit;
+    text-align:left;padding:0 12px;cursor:pointer}
+  .opt.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
+  .trace{display:flex;flex-direction:column;gap:6px}
+  .trace .row{display:grid;grid-template-columns:110px 1fr auto;gap:8px;font-size:16px;
+    padding:6px 0;border-bottom:1px solid var(--line)}
+  .trace .row b{color:var(--ink2)}
+  .toast{position:fixed;right:16px;bottom:104px;background:#0F172A;color:#fff;padding:10px 14px;
+    border-radius:10px;opacity:0;transition:.2s;pointer-events:none;max-width:360px}
+  .toast.on{opacity:1}
+  .err{background:var(--risk-hi-soft);border:1px solid #FECACA;color:#7F1D1D;padding:12px;border-radius:10px}
+  @media (max-width:1100px){main{grid-template-columns:1fr;overflow:auto}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <a class="brand" href="/design/index.html" title="Прототип"><span class="logo">✚</span>Цифровой механик</a>
+    <span class="sep"></span>
+    <div class="veh" id="vehLine">ГАЗель Next <span class="plate">А123ВС77</span>
+      <span class="muted">2021 · Cummins ISF 2.8 · 184 320 км</span></div>
+    <span class="spacer"></span>
+    <span class="chip risk" id="riskChip">Риск: —</span>
+    <span class="badge" id="modeBadge">режим</span>
+    <button class="btn small" onclick="showVehicle()">Подробнее об авто</button>
+    <button class="btn small" onclick="showCaps()">Возможности</button>
+  </header>
+
+  <main>
+    <div class="col">
+      <section class="card" id="diagCard">
+        <p class="kicker">Что найдено</p>
+        <div class="hero"><p id="lead">Загрузка диагноза…</p></div>
+        <p class="explain" id="explain"></p>
+        <div class="causes" id="causes"></div>
+        <div class="consequence" id="consequence" hidden></div>
+      </section>
+
+      <section class="card" style="flex:1">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <h2 style="margin:0">Что проверить</h2>
+          <span class="badge" id="checksCount">—</span>
+          <span class="spacer"></span>
+          <button class="link" onclick="showTrace()">Как агент это получил</button>
+        </div>
+        <div class="checks" id="checks"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <div class="tabs">
+        <button class="tab" id="tabDocs" onclick="setTab('docs')">Документы</button>
+        <button class="tab on" id="tabSrc" onclick="setTab('src')">Источник</button>
+      </div>
+
+      <section class="card" id="srcPane" style="flex:1">
+        <div class="quote" id="quoteBox">
+          <p class="meta" id="quoteMeta">—</p>
+          <p class="text" id="quoteText">Источник появится после диагноза.</p>
+        </div>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+          <button class="btn soft" id="openSourceBtn" onclick="openSource()">Открыть источник</button>
+        </div>
+        <p class="kicker" style="margin-top:14px">Ещё источники</p>
+        <div class="src-list" id="srcList"></div>
+      </section>
+
+      <section class="card" id="docsPane" style="flex:1;display:none">
+        <h2>Документы</h2>
+        <div class="src-list" id="docsList"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <button class="btn primary" id="reqBtn" onclick="createRequest()">Сформировать заявку</button>
+    <button class="btn" id="qBtn" onclick="showQuestions()">Нужно уточнить <span id="qCount"></span></button>
+    <button class="btn" onclick="startVoice()">Голос</button>
+    <span class="spacer"></span>
+    <span class="muted">Цикл:</span>
+    <span class="cost" id="cost">—</span>
+  </footer>
+</div>
+
+<dialog id="dlg">
+  <div class="dlg-head"><h3 id="dlgTitle">—</h3><span class="spacer"></span>
+    <button class="btn small" onclick="closeDlg()">Закрыть</button></div>
+  <div class="dlg-body" id="dlgBody"></div>
+  <div class="dlg-foot" id="dlgFoot"></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const state = {vehicle:null, diagnosis:null, blocks:null, caps:null, tab:'src'};
+
+function toast(text){ const t=document.getElementById('toast'); t.textContent=text; t.classList.add('on');
+  setTimeout(()=>t.classList.remove('on'), 2600); }
+
+function esc(s){ return String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function markNumbers(text){
+  return esc(text).replace(/(\d+[.,]?\d*)/g, '<mark>$1</mark>');
+}
+
+async function api(path, options={}){
+  const r = await fetch(path, {headers:{'Content-Type':'application/json'}, ...options});
+  if(!r.ok){ const t = await r.text(); throw new Error('HTTP '+r.status+': '+t.slice(0,200)); }
+  return r.json();
+}
+
+async function boot(){
+  try{
+    state.caps = await api('/api/capabilities');
+    renderCaps();
+    state.vehicle = await api('/api/vehicles/veh-001');
+    renderVehicle();
+    const insp = await api('/api/inspections', {method:'POST', body:JSON.stringify({
+      vehicle_id:'veh-001',
+      features:{vibration_mm_s:7.8, oil_pressure_kpa:210,
+                compression_bar:[24.1,23.8,22.9,24.0], coolant_temp_c:96, noise_db:88}
+    })});
+    state.diagnosis = insp.diagnosis_id;
+    render(insp.blocks);
+    loadEcon();
+  }catch(e){
+    document.getElementById('lead').textContent = 'Не удалось получить диагноз';
+    document.getElementById('explain').innerHTML = '<span class="err">'+esc(e.message)+'</span>';
+  }
+}
+
+function renderCaps(){
+  const b = document.getElementById('modeBadge');
+  b.textContent = state.caps.mode;
+  const off = state.caps.items.filter(i=>i.status!=='on');
+  b.title = off.map(i=>i.title+': '+i.status+(i.reason?' — '+i.reason:'')).join('\n');
+}
+
+function renderVehicle(){
+  const v = state.vehicle;
+  document.getElementById('vehLine').innerHTML =
+    esc(v.name)+' <span class="plate">'+esc(v.plate)+'</span> <span class="muted">'+
+    esc(v.year)+' · '+esc(v.engine)+' · '+esc(v.mileage.toLocaleString('ru-RU'))+' км</span>';
+}
+
+function riskWord(r){ return {high:'высокий', medium:'средний', low:'низкий'}[r] || r; }
+
+function render(blocks){
+  state.blocks = blocks;
+  const d = blocks.diagnosis || {};
+  document.getElementById('lead').textContent = d.lead || '';
+  document.getElementById('explain').innerHTML = markNumbers(d.explain || '');
+  const chip = document.getElementById('riskChip');
+  chip.textContent = 'Риск: '+riskWord(d.risk);
+  chip.classList.toggle('high', d.risk==='high');
+
+  const causes = document.getElementById('causes');
+  causes.innerHTML = (d.causes||[]).map((c,i)=>`
+    <div class="cause">
+      <span class="n">${i+1}</span>
+      <span>${esc(c.name)}</span>
+      <span class="p">${Math.round((c.p||0)*100)}%</span>
+      ${c.check?`<button class="link" onclick="toast('Открываю проверку: ${esc(c.name)}')">Проверить</button>`:'<span></span>'}
+    </div>`).join('');
+
+  const cons = document.getElementById('consequence');
+  if(d.consequence){ cons.hidden=false; cons.textContent = d.consequence; } else cons.hidden=true;
+
+  const checks = document.getElementById('checks');
+  checks.innerHTML = (blocks.checklist||[]).map((c,i)=>`
+    <div class="check">
+      <button class="cb" onclick="this.classList.toggle('on')" aria-label="Отметить">✓</button>
+      <div><div class="t">${esc(c.action)}</div><div class="s">${esc(c.detail||'')}</div></div>
+      <span class="norm">Норма: ${esc(c.norm)}</span>
+      <button class="link" onclick="openSourcePage(${c.page})">стр. ${c.page}</button>
+    </div>`).join('') || '<p class="muted">Проверок не требуется.</p>';
+  document.getElementById('checksCount').textContent = (blocks.checklist||[]).length + ' шага';
+
+  renderSources(blocks.citations||[]);
+  const qs = blocks.questions||[];
+  document.getElementById('qCount').textContent = qs.length ? String(qs.length) : '';
+  document.getElementById('qBtn').disabled = !qs.length;
+}
+
+function renderSources(list){
+  const q = list[0];
+  if(q){
+    document.getElementById('quoteMeta').textContent =
+      `${q.source} · § ${q.section} · стр. ${q.pdf_page} · ${q.scope==='vehicle'?'Авто':'Модель'}`;
+    document.getElementById('quoteText').innerHTML = markNumbers(q.span);
+  }
+  const box = document.getElementById('srcList');
+  box.innerHTML = list.map((c,i)=>`
+    <div class="src" onclick="openSourcePage(${c.pdf_page}, '${esc(c.source_id)}')">
+      <div><div class="t">${esc(c.source)} · ${esc(c.section)}</div>
+        <div class="m">стр. ${c.pdf_page} · score ${c.score}</div></div>
+      <span class="badge">${c.scope==='vehicle'?'Авто':'Модель'}</span>
+    </div>`).join('');
+}
+
+function setTab(tab){
+  state.tab = tab;
+  document.getElementById('tabDocs').classList.toggle('on', tab==='docs');
+  document.getElementById('tabSrc').classList.toggle('on', tab==='src');
+  document.getElementById('docsPane').style.display = tab==='docs' ? 'flex' : 'none';
+  document.getElementById('srcPane').style.display = tab==='src' ? 'flex' : 'none';
+  if(tab==='docs') loadDocs();
+}
+
+async function loadDocs(){
+  if(document.getElementById('docsList').dataset.loaded) return;
+  const data = await api('/api/documents');
+  const box = document.getElementById('docsList');
+  box.dataset.loaded='1';
+  box.innerHTML = data.items.map(d=>`
+    <div class="doc"><div><div class="t">${esc(d.title)}</div>
+      <div class="m">${esc(d.kind)} · ${d.pages} стр. · ${esc(d.scope.startsWith('vehicle')?'Авто':'Модель')}</div></div>
+      <span class="spacer"></span><span class="badge">${esc(d.status)}</span></div>`).join('');
+}
+
+function openSource(){
+  const c = (state.blocks?.citations||[])[0];
+  if(!c) return toast('Источник ещё не готов');
+  openSourcePage(c.pdf_page, c.source_id);
+}
+
+async function openSourcePage(page, sourceId){
+  const c = (state.blocks?.citations||[]).find(x=>x.pdf_page===page);
+  const sid = sourceId || c?.source_id || 'cummins-isf28';
+  const data = await api(`/api/sources/${sid}/pages/${page}`);
+  dlg('Источник · страница '+page,
+    data.chunks.map(ch=>`<div class="field"><label>${esc(ch.section)}</label>
+      <div class="val">${markNumbers(ch.text)}</div></div>`).join(''),
+    `<button class="btn primary" onclick="closeDlg()">Вернуться к машине</button>`);
+}
+
+async function showQuestions(){
+  const qs = state.blocks?.questions||[];
+  if(!qs.length) return;
+  const body = qs.map(q=>`
+    <div class="q" data-q="${q.id}">
+      <div class="qt">${esc(q.text)}</div>
+      <div class="qw">${esc(q.why)}</div>
+      <div class="opts">${q.options.map(o=>`
+        <button class="opt" data-v="${esc(o.id)}"
+          onclick="this.parentNode.querySelectorAll('.opt').forEach(b=>b.classList.remove('on'));this.classList.add('on')">
+          ${esc(o.text)}${o.recommended?' · рекомендуем':''}</button>`).join('')}
+      </div>
+    </div>`).join('');
+  dlg('Нужно уточнить', body,
+    `<button class="btn primary" onclick="submitAnswers()">Ответить на все</button>
+     <button class="btn" onclick="closeDlg()">Пропустить</button>`);
+}
+
+async function submitAnswers(){
+  const answers = {};
+  document.querySelectorAll('.q').forEach(q=>{
+    const on = q.querySelector('.opt.on');
+    if(on) answers[q.dataset.q] = on.dataset.v;
+  });
+  if(!Object.keys(answers).length) return toast('Выберите хотя бы один ответ');
+  const data = await api(`/api/diagnosis/${state.diagnosis}/answers`,
+    {method:'POST', body:JSON.stringify({answers})});
+  closeDlg();
+  render(data.blocks);
+  toast('Ответы учтены, диагноз обновлён');
+}
+
+async function createRequest(){
+  const data = await api('/api/requests', {method:'POST',
+    body:JSON.stringify({diagnosis_id:state.diagnosis})});
+  window.__requestId = data.id;
+  dlg('Заявка в 1С:ТОиР',
+    `<div class="field"><label>Автомобиль</label><div class="val">${esc(data.payload.vehicle)}</div></div>
+     <div class="field"><label>Дефект</label><div class="val">${esc(data.payload.defect)}</div></div>
+     <div class="field"><label>Причины</label><div class="val">${
+        data.payload.suspected_causes.map(c=>esc(c.name)+' — '+Math.round(c.p*100)+'%').join(' · ')
+     }</div></div>
+     <div class="field"><label>Источники</label><div class="val">${
+        data.payload.sources.map(s=>esc(s.source)+', стр. '+s.page).join(' · ')
+     }</div></div>`,
+    `<button class="btn primary" onclick="sendRequest()">Отправить в 1С:ТОиР</button>
+     <button class="btn" onclick="closeDlg()">Сохранить черновик</button>`);
+}
+
+async function sendRequest(){
+  const data = await api(`/api/requests/${window.__requestId}/send`, {method:'POST'});
+  dlg('Заявка отправлена',
+    `<div class="field"><label>Номер</label><div class="val">${esc(data.number)}</div></div>
+     <div class="field"><label>Система</label><div class="val">${esc(data.system)}</div></div>`,
+    `<button class="btn primary" onclick="closeDlg();toast('Заявка отправлена в 1С:ТОиР')">Готово</button>`);
+}
+
+function showTrace(){
+  const trace = state.blocks?.trace||[];
+  dlg('Как агент это получил',
+    `<div class="trace">${trace.map(t=>`<div class="row"><b>${esc(t.stage)}</b>
+      <span>${esc(t.detail)}</span><span>${t.ms} мс</span></div>`).join('')}</div>`,
+    `<button class="btn" onclick="closeDlg()">Закрыть</button>`);
+}
+
+async function showVehicle(){
+  const v = state.vehicle;
+  dlg('Подробнее об авто',
+    `<div class="field"><label>VIN</label><div class="val">X96A31B1M0…4821</div></div>
+     <div class="field"><label>Госномер и год</label><div class="val">${esc(v.plate)} · ${esc(v.year)}</div></div>
+     <div class="field"><label>Двигатель</label><div class="val">${esc(v.engine)}</div></div>
+     <div class="field"><label>Пробег</label><div class="val">${esc(String(v.mileage))} км</div></div>
+     <div class="field"><label>Последнее ТО</label><div class="val">${esc(v.last_service)} · интервал ${esc(v.service_interval)}</div></div>
+     <div class="field"><label>Владелец</label><div class="val">${esc(v.owner)}</div></div>`,
+    `<button class="btn primary" onclick="closeDlg()">Закрыть</button>`);
+}
+
+async function showCaps(){
+  const caps = state.caps;
+  const rows = caps.items.map(i=>{
+    const ok = i.status==='on';
+    return `<div class="field"><label>${ok?'✓':'—'} ${esc(i.title)}${ok?'':''}</label>
+      <div class="val">${esc(i.consequence || (ok?'работает':'ограничено'))}${ok?'':' · '+esc(i.status)}</div></div>`;
+  }).join('');
+  dlg('Что работает на этом стенде', rows,
+    `<button class="btn primary" onclick="closeDlg()">Продолжить</button>`);
+}
+
+function startVoice(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR) return toast('Распознавание речи недоступно в этом браузере');
+  const rec = new SR(); rec.lang='ru-RU'; rec.interimResults=false;
+  rec.onresult = e => toast('Распознано: '+e.results[0][0].transcript);
+  rec.onerror = () => toast('Не удалось распознать');
+  rec.start(); toast('Говорите…');
+}
+
+async function loadEcon(){
+  const e = await api('/api/economics');
+  document.getElementById('cost').textContent = e.cost_rub ? e.cost_rub.toFixed(2)+' ₽' : '—';
+}
+
+function dlg(title, body, foot){
+  document.getElementById('dlgTitle').textContent = title;
+  document.getElementById('dlgBody').innerHTML = body;
+  document.getElementById('dlgFoot').innerHTML = foot || '';
+  document.getElementById('dlg').showModal();
+}
+function closeDlg(){ document.getElementById('dlg').close(); }
+
+boot();
+</script>
+</body>
+</html>

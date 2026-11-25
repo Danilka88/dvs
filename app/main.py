@@ -1,0 +1,269 @@
+"""HTTP API «Цифрового механика»."""
+from __future__ import annotations
+
+from typing import Optional
+
+import json
+import pathlib
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from app.agent import pipeline
+from app.core import telemetry
+from app.core.capabilities import capabilities
+from app.core.config import settings
+from app.storage import db
+
+app = FastAPI(title="Цифровой механик", version="0.1.0")
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    db.init()
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok", "mode": settings.mode, "llm": settings.llm_enabled}
+
+
+@app.get("/api/capabilities")
+def api_capabilities() -> dict:
+    return capabilities()
+
+
+# ------------------------------------------------------------------ auth
+
+class LoginIn(BaseModel):
+    login: str = "mechanic"
+    password: str = ""
+    role: str = "mechanic"
+    mode: str = "local"
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginIn) -> dict:
+    return {"ok": True, "user": payload.login, "role": payload.role, "mode": payload.mode}
+
+
+# ------------------------------------------------------------------ vehicles
+
+@app.get("/api/vehicles")
+def vehicles() -> dict:
+    items = db.rows("SELECT * FROM vehicles ORDER BY name")
+    for item in items:
+        diag = db.one("SELECT id, blocks, updated_at FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (item["id"],))
+        item["last_diagnosis"] = None
+        if diag:
+            blocks = json.loads(diag["blocks"])
+            item["last_diagnosis"] = {
+                "id": diag["id"],
+                "lead": blocks.get("diagnosis", {}).get("lead", ""),
+                "risk": blocks.get("diagnosis", {}).get("risk", ""),
+                "updated_at": diag["updated_at"],
+            }
+    return {"items": items, "total": len(items),
+            "attention": sum(1 for i in items if (i.get("last_diagnosis") or {}).get("risk") in ("high", "medium"))}
+
+
+@app.get("/api/vehicles/{vehicle_id}")
+def vehicle(vehicle_id: str) -> dict:
+    item = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+    if not item:
+        raise HTTPException(404, "vehicle not found")
+    item["documents"] = db.rows("SELECT * FROM documents WHERE vehicle_id=? OR vehicle_id=''", (vehicle_id,))
+    return item
+
+
+@app.post("/api/vehicles")
+def create_vehicle(payload: dict) -> dict:
+    vid = payload.get("id") or db.new_id("veh")
+    payload["id"] = vid
+    db.save_vehicle(payload)
+    return {"id": vid}
+
+
+# ------------------------------------------------------------------ inspections / diagnosis
+
+class InspectionIn(BaseModel):
+    vehicle_id: str = "veh-001"
+    features: dict = {}
+
+
+@app.post("/api/inspections")
+def create_inspection(payload: InspectionIn) -> dict:
+    payload_dict = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    inspection_id = db.new_id("insp")
+    db.execute("INSERT INTO inspections (id,vehicle_id,payload,created_at) VALUES (?,?,?,?)",
+               (inspection_id, payload_dict["vehicle_id"], json.dumps(payload_dict), db.now()))
+    blocks = pipeline.build_blocks(payload_dict)
+    diagnosis_id = db.new_id("diag")
+    db.save_diagnosis(diagnosis_id, inspection_id, payload_dict["vehicle_id"], blocks)
+    return {"diagnosis_id": diagnosis_id, "inspection_id": inspection_id, "blocks": blocks}
+
+
+@app.get("/api/diagnosis/{diagnosis_id}")
+def get_diagnosis(diagnosis_id: str) -> dict:
+    row = db.get_diagnosis(diagnosis_id)
+    if not row:
+        raise HTTPException(404, "diagnosis not found")
+    return {"diagnosis_id": diagnosis_id, "vehicle_id": row["vehicle_id"], "blocks": row["blocks"]}
+
+
+class AnswersIn(BaseModel):
+    answers: dict = {}
+
+
+@app.post("/api/diagnosis/{diagnosis_id}/answers")
+def post_answers(diagnosis_id: str, payload: AnswersIn) -> dict:
+    row = db.get_diagnosis(diagnosis_id)
+    if not row:
+        raise HTTPException(404, "diagnosis not found")
+    blocks = row["blocks"]
+    answers = payload.answers
+    diff = []
+    for question in blocks.get("questions", []):
+        if question["id"] in answers:
+            diff.append({"question": question["text"], "answer": answers[question["id"]]})
+            question["answered"] = True
+    if answers:
+        blocks["diagnosis"]["confidence"] = round(min(0.95, blocks["diagnosis"].get("confidence", 0.5) + 0.05), 2)
+        blocks["diff"] = {"changed": True, "items": diff,
+                          "note": "Ответы учтены, уверенность повышена."}
+    db.save_diagnosis(diagnosis_id, row["inspection_id"], row["vehicle_id"], blocks)
+    return {"diagnosis_id": diagnosis_id, "blocks": blocks}
+
+
+# ------------------------------------------------------------------ documents / sources
+
+@app.get("/api/documents")
+def documents(scope: Optional[str] = None) -> dict:
+    if scope:
+        items = db.rows("SELECT * FROM documents WHERE scope=?", (scope,))
+    else:
+        items = db.rows("SELECT * FROM documents")
+    return {"items": items}
+
+
+@app.get("/api/sources/{source_id}/pages/{page}")
+def source_page(source_id: str, page: int) -> dict:
+    chunks = [c for c in pipeline.corpus().chunks
+              if c["source_id"] == source_id and c["pdf_page"] == page]
+    if not chunks:
+        raise HTTPException(404, "page not found")
+    return {"source_id": source_id, "page": page, "chunks": chunks}
+
+
+# ------------------------------------------------------------------ requests / feedback
+
+class RequestIn(BaseModel):
+    diagnosis_id: str
+
+
+@app.post("/api/requests")
+def create_request(payload: RequestIn) -> dict:
+    row = db.get_diagnosis(payload.diagnosis_id)
+    if not row:
+        raise HTTPException(404, "diagnosis not found")
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (row["vehicle_id"],)) or {"id": row["vehicle_id"]}
+    body = pipeline.request_payload(vehicle, row["blocks"])
+    rid = db.new_id("req")
+    db.execute("INSERT INTO requests (id,vehicle_id,diagnosis_id,payload,status,created_at) VALUES (?,?,?,?,?,?)",
+               (rid, row["vehicle_id"], payload.diagnosis_id, json.dumps(body, ensure_ascii=False), "draft", db.now()))
+    return {"id": rid, "status": "draft", "payload": body}
+
+
+@app.post("/api/requests/{request_id}/send")
+def send_request(request_id: str) -> dict:
+    row = db.one("SELECT * FROM requests WHERE id=?", (request_id,))
+    if not row:
+        raise HTTPException(404, "request not found")
+    db.execute("UPDATE requests SET status='sent', sent_at=? WHERE id=?", (db.now(), request_id))
+    return {"id": request_id, "status": "sent", "system": "1С:ТОиР",
+            "number": "ТОиР-" + request_id.split("-")[-1].upper(), "sent_at": db.now()}
+
+
+@app.get("/api/requests")
+def list_requests() -> dict:
+    return {"items": db.rows("SELECT * FROM requests ORDER BY created_at DESC")}
+
+
+class FeedbackIn(BaseModel):
+    diagnosis_id: str = ""
+    vehicle_id: str = "veh-001"
+    confirmed: bool = True
+    cause: str = ""
+    work: str = ""
+    minutes: int = 0
+    comment: str = ""
+
+
+@app.post("/api/feedback")
+def feedback(payload: FeedbackIn) -> dict:
+    fid = db.new_id("fb")
+    body = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    db.execute("INSERT INTO feedback (id,vehicle_id,diagnosis_id,payload,created_at) VALUES (?,?,?,?,?)",
+               (fid, body["vehicle_id"], body["diagnosis_id"], json.dumps(body, ensure_ascii=False), db.now()))
+    return {"id": fid, "saved": True, "added_to_model_clone": bool(body.get("confirmed"))}
+
+
+# ------------------------------------------------------------------ economics
+
+@app.get("/api/economics")
+def economics() -> dict:
+    return telemetry.summary()
+
+
+@app.get("/api/economics/export.xlsx")
+def export_xlsx() -> StreamingResponse:
+    from importlib import import_module
+    import io
+    openpyxl = import_module("openpyxl")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Экономика"
+    ws.append(["Показатель", "Значение"])
+    data = telemetry.summary()
+    ws.append(["Вызовов", data["calls"]])
+    ws.append(["Входных токенов", data["input_tokens"]])
+    ws.append(["Выходных токенов", data["output_tokens"]])
+    ws.append(["Стоимость, ₽", data["cost_rub"]])
+    ws2 = wb.create_sheet("По шагам")
+    ws2.append(["Шаг", "Вызовов", "Стоимость, ₽", "Время, мс"])
+    for step, bucket in data["by_step"].items():
+        ws2.append([step, bucket["calls"], bucket["cost_rub"], bucket["ms"]])
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    headers = {"Content-Disposition": 'attachment; filename="economics.xlsx"'}
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=headers,
+    )
+
+
+# ------------------------------------------------------------------ static / app
+
+WEB = settings.root / "web"
+DESIGN = settings.root / "design-preview"
+
+if (WEB / "static").exists():
+    app.mount("/static", StaticFiles(directory=str(WEB / "static")), name="static")
+
+
+@app.get("/")
+def index() -> RedirectResponse:
+    return RedirectResponse("/app")
+
+
+@app.get("/app")
+def live_app() -> FileResponse:
+    return FileResponse(WEB / "app.html")
+
+
+if DESIGN.exists():
+    app.mount("/design", StaticFiles(directory=str(DESIGN), html=True), name="design")

@@ -1,0 +1,43 @@
+{
+  "vibration_mm_s": {
+    "norm_max": 4.5,
+    "warn": 7.1,
+    "unit": "мм/с",
+    "page": 61,
+    "source": "Руководство Cummins ISF 2.8, §3.2"
+  },
+  "oil_pressure_kpa": {
+    "min": 250,
+    "max": 450,
+    "unit": "кПа",
+    "page": 96,
+    "source": "Руководство Cummins ISF 2.8, §4.4"
+  },
+  "compression_bar": {
+    "min": 22,
+    "max": 26,
+    "spread_max": 2,
+    "unit": "бар",
+    "page": 47,
+    "source": "Руководство Cummins ISF 2.8, §2.1"
+  },
+  "belt_deflection_mm": {
+    "min": 8,
+    "max": 10,
+    "unit": "мм",
+    "page": 138,
+    "source": "Руководство Cummins ISF 2.8, §7.2"
+  },
+  "bearing_play_mm": {
+    "max": 0.5,
+    "unit": "мм",
+    "page": 142,
+    "source": "Руководство Cummins ISF 2.8, §7.4.2"
+  },
+  "torque_nm": {
+    "value": 85,
+    "unit": "Н·м",
+    "page": 142,
+    "source": "Руководство Cummins ISF 2.8, §7.4.2"
+  }
+}

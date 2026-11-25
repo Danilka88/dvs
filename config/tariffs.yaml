@@ -1,0 +1,22 @@
+# Тарифы для расчёта стоимости. Источник: Yandex AI Studio, 24.11.2026.
+# Значения — рубли с НДС за 1000 токенов / за единицу.
+version: "2026-11-24"
+currency: RUB
+vat_included: true
+
+llm:
+  input_per_1k: 0.3
+  output_per_1k: 0.5
+  cached_input_per_1k: 0.075
+
+embeddings:
+  per_1k_tokens: 0.0101
+
+ocr:
+  printed_per_page: 0.1321
+  table_per_page: 1.22
+  handwritten_per_page: 1.52
+  document_per_page: 0.71
+
+storage:
+  index_per_gb_day: 10.6

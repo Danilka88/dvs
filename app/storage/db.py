@@ -1,0 +1,111 @@
+"""SQLite-хранилище: машины, документы, осмотры, диагнозы, заявки, обратная связь."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import uuid
+from datetime import datetime, timezone
+
+from app.core.config import settings
+
+_lock = threading.Lock()
+DB_PATH = settings.data_dir / "app.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS vehicles (
+  id TEXT PRIMARY KEY, name TEXT, plate TEXT, year INTEGER, engine TEXT,
+  mileage INTEGER, last_service TEXT, service_interval TEXT, owner TEXT
+);
+CREATE TABLE IF NOT EXISTS documents (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, source_id TEXT, title TEXT, kind TEXT,
+  pages INTEGER, scope TEXT, lang TEXT, status TEXT, translated INTEGER DEFAULT 0,
+  checked INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS inspections (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, payload TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS diagnoses (
+  id TEXT PRIMARY KEY, inspection_id TEXT, vehicle_id TEXT, blocks TEXT,
+  created_at TEXT, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS requests (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, diagnosis_id TEXT, payload TEXT,
+  status TEXT, created_at TEXT, sent_at TEXT
+);
+CREATE TABLE IF NOT EXISTS feedback (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, diagnosis_id TEXT, payload TEXT, created_at TEXT
+);
+"""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init() -> None:
+    with _lock, connect() as conn:
+        conn.executescript(SCHEMA)
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}-{uuid.uuid4().hex[:8]}"
+
+
+def rows(sql: str, params: tuple = ()) -> list[dict]:
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def one(sql: str, params: tuple = ()) -> dict | None:
+    result = rows(sql, params)
+    return result[0] if result else None
+
+
+def execute(sql: str, params: tuple = ()) -> None:
+    with _lock, connect() as conn:
+        conn.execute(sql, params)
+
+
+def save_vehicle(v: dict) -> None:
+    execute(
+        "INSERT OR REPLACE INTO vehicles (id,name,plate,year,engine,mileage,last_service,service_interval,owner)"
+        " VALUES (?,?,?,?,?,?,?,?,?)",
+        (v["id"], v["name"], v.get("plate", ""), v.get("year"), v.get("engine", ""),
+         v.get("mileage"), v.get("last_service", ""), v.get("service_interval", ""), v.get("owner", "")),
+    )
+
+
+def save_document(d: dict) -> None:
+    execute(
+        "INSERT OR REPLACE INTO documents (id,vehicle_id,source_id,title,kind,pages,scope,lang,status,translated,checked)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (d["id"], d.get("vehicle_id", ""), d.get("source_id", ""), d.get("title", ""),
+         d.get("kind", ""), d.get("pages", 0), d.get("scope", ""), d.get("lang", "RU"),
+         d.get("status", ""), int(d.get("translated", 0)), int(d.get("checked", 0))),
+    )
+
+
+def save_diagnosis(diagnosis_id: str, inspection_id: str, vehicle_id: str, blocks: dict) -> None:
+    ts = now()
+    existing = one("SELECT id FROM diagnoses WHERE id=?", (diagnosis_id,))
+    if existing:
+        execute("UPDATE diagnoses SET blocks=?, updated_at=? WHERE id=?", (json.dumps(blocks, ensure_ascii=False), ts, diagnosis_id))
+    else:
+        execute(
+            "INSERT INTO diagnoses (id,inspection_id,vehicle_id,blocks,created_at,updated_at) VALUES (?,?,?,?,?,?)",
+            (diagnosis_id, inspection_id, vehicle_id, json.dumps(blocks, ensure_ascii=False), ts, ts),
+        )
+
+
+def get_diagnosis(diagnosis_id: str) -> dict | None:
+    row = one("SELECT * FROM diagnoses WHERE id=?", (diagnosis_id,))
+    if row:
+        row["blocks"] = json.loads(row["blocks"])
+    return row
