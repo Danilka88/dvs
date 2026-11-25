@@ -163,9 +163,7 @@
 
 .group-head {
   flex: none;
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  position: static;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -180,6 +178,41 @@
   color: var(--c-ink-2);
   white-space: nowrap;
 }
+button.group-head {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-left: 3px solid var(--c-line-2);
+  border-radius: var(--r-1);
+  background: var(--c-surface-3);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--c-ink-2);
+  text-align: left;
+  cursor: pointer;
+  position: static;
+  margin: 0;
+}
+button.group-head:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+@media (hover: hover) { button.group-head:hover { background: var(--c-surface-2); } }
+.group-head .gchev {
+  margin-left: 8px;
+  width: 28px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid var(--c-line);
+  border-radius: 50%;
+  background: var(--c-surface);
+  color: var(--c-ink-3);
+  transition: transform var(--dur) var(--ease);
+}
+.group-head[aria-expanded="true"] .gchev { transform: rotate(90deg); }
+.doc-group, .trans-wrap { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.doc-list, .trans-docs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.doc-list[hidden] { display: none; }
+
 .group-head.group--car { border-left-color: var(--c-car); }
 .group-head.group--model { border-left-color: var(--c-model); margin-top: 8px; }
 .group-head.group--ext { border-left-color: var(--c-ink-3); margin-top: 8px; }
@@ -257,7 +290,7 @@
 /* --- 1. Диагноз: главный вывод — якорь экрана ----------------------------- */
 
 .diagnosis {
-  padding: 0 16px;
+  padding: 16px 16px 0;
   background: var(--c-surface);
   display: flex; flex-direction: column;
   flex: none;
@@ -281,7 +314,7 @@
 .dx-text { margin-top: 8px; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--c-ink-2); max-width: 900px; }
 .dx-text mark { font-weight: 650; }
 
-.dx-causes { display: flex; flex-direction: column; margin-top: 16px; }
+.dx-causes { display: flex; flex-direction: column; margin-top: 8px; }
 .causes-head { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
 .causes-head h2 { font-size: var(--fs-body); font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; flex: none; }
 .causes-head .sub { font-size: var(--fs-sm); color: var(--c-ink-3); min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -336,14 +369,14 @@
 .checks {
   display: flex; flex-direction: column;
   min-height: 0;
-  padding: 0 12px 0 var(--card-pad);
+  padding: 12px 12px 0 var(--card-pad);
   background: var(--c-zone-1);
 }
 .checklist {
   display: flex; flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  gap: 4px;
+  gap: 2px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--c-line-2) transparent;
@@ -550,14 +583,19 @@
 
 .source { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .quote {
-  padding: 8px 12px;
+  padding: 12px 14px;
   margin: 0;
   border-radius: var(--r-2);
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-line-3);
-  display: flex; flex-direction: column; gap: 4px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line-card);
+  display: flex; flex-direction: column; gap: 8px;
   min-height: 0;
 }
+.quote-head h3 { font-size: var(--fs-body); font-weight: 650; line-height: var(--lh-tight); }
+.quote-sub { font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-tight); }
+.quote-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); color: var(--c-ink-3); }
+.quote .src-open { margin-top: 0; }
+.quote-text { line-height: var(--lh-body); }
 .quote-ref { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--c-ink-3); font-weight: 600; line-height: var(--lh-tight); }
 .quote-text { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--c-ink-2); }
 .quote-text mark { font-weight: 650; }
@@ -624,11 +662,10 @@
 .section-label .meta { margin-left: auto; font-weight: 400; color: var(--c-ink-3); }
 
 .quote-extra { display: none; }
-@media (min-height: 900px) { .quote-extra { display: block; } }
 
 .source-body {
   padding: 0;
-  display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: 4px;
   flex: none;
 }
 .source-foot {
@@ -638,13 +675,14 @@
   grid-template-areas: "trace action" "cost cost";
   align-items: center;
   gap: 0 var(--sp-2);
-  padding: 8px 0 0;
+  padding: 4px 0 0;
   border-top: 1px solid var(--c-line-3);
 }
 .source-foot .trace { grid-area: trace; }
 .source-foot .link-btn { grid-area: action; }
 .source-foot .trace {
   font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
   color: var(--c-ink-3);
   min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1231,7 +1269,7 @@ body.is-empty .fleet-summary { display: none; }
   :root .source-body { gap: 4px; }
   /* компакт: чуть плотнее диагноз, тексты и кегль те же */
   :root .dx-hero { padding: 12px 20px 12px 12px; }
-  :root .consequence { margin: 12px 0; }
+  :root .consequence { margin: 8px 0; }
   :root .cause { min-height: 22px; }
 }
 
@@ -1246,4 +1284,13 @@ body.is-empty .fleet-summary { display: none; }
   .cols { grid-template-columns: 1fr; }
   .scen { grid-template-columns: 1fr; }
   .attn-grid { grid-template-columns: 1fr; }
+}
+
+.docs-pinned {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 0;
+  border-top: 1px solid var(--c-line-3);
 }
