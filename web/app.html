@@ -133,7 +133,15 @@ function filterFleet(){
 }
 function capsBanner(){
   const items = (S.caps?.items||[]).filter(i=>i.status!=='on');
-  if(!items.length) return '';
+  if(!items.length){
+    return `<div class="card" style="background:var(--accent-soft);border-color:var(--accent-line);margin-bottom:12px">
+      <b>Что будет ограничено на хостинге</b>
+      <p class="muted" style="margin:4px 0 8px">Здесь функции доступны, потому что машина локальная. На стенде:</p>
+      <div style="margin:4px 0">— <b>Векторный поиск</b>: нет Ollama, поиск идёт на BM25</div>
+      <div style="margin:4px 0">— <b>Распознавание фото</b>: vision-модель недоступна, ответ из примера</div>
+      <div style="margin:4px 0">— <b>OCR и перевод</b>: выполнены заранее</div>
+    </div>`;
+  }
   return `<div class="card" style="background:var(--accent-soft);border-color:var(--accent-line);margin-bottom:12px">
     <b>Что работает на этом стенде</b>
     <p class="muted" style="margin:4px 0 8px">Часть функций подготовлена заранее — это указано в интерфейсе.</p>
@@ -413,6 +421,13 @@ function wizard1(){
       <div class="field"><label>Госномер</label>
         <input class="input" id="w_plate" placeholder="А123ВС77" value="${esc(S.wizard.data.plate||'')}"></div>
     </div>
+    ${(S.vehicles||[]).length?`<div style="margin-top:12px">
+      <p class="muted" style="margin:0 0 6px">Уже в работе</p>
+      <div class="src-list">${S.vehicles.slice(0,3).map(v=>`<div class="doc">
+        <span><span style="font-weight:650">${esc(v.name)}</span>
+          <div class="s muted">${esc(v.plate)} · ${Number(v.mileage).toLocaleString('ru-RU')} км</div></span>
+        <button class="btn soft sm" onclick="openVehicle('${v.id}')">Открыть</button></div>`).join('')}</div>
+    </div>`:''}
     <p class="muted" style="margin-top:10px">Нет в списке? Заполните данные и продолжите — система создаст новую карточку.</p>
     <div style="display:flex;gap:10px;margin-top:16px">
       <button class="btn primary" onclick="wizNext(1)">Далее</button>

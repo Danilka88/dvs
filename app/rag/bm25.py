@@ -27,12 +27,21 @@ class Corpus:
     def _load(self) -> None:
         if not self.path.exists():
             return
-        for line in self.path.read_text(encoding="utf-8").splitlines():
+        try:
+            content = self.path.read_text(encoding="utf-8")
+        except OSError:
+            return
+        for line in content.splitlines():
             line = line.strip()
             if not line:
                 continue
-            chunk = json.loads(line)
-            chunk["_tokens"] = tokenize(chunk.get("text", ""))
+            try:
+                chunk = json.loads(line)
+            except ValueError:
+                continue  # битая строка индекса не должна ронять весь поиск
+            if not isinstance(chunk, dict) or not chunk.get("chunk_id"):
+                continue
+            chunk["_tokens"] = tokenize(chunk.get("text") or "")
             self.chunks.append(chunk)
             for token in set(chunk["_tokens"]):
                 self.df[token] += 1
@@ -52,6 +61,7 @@ class Corpus:
         if not q_tokens:
             return []
         n = len(self.chunks)
+        avg_len = self.avg_len or 1.0
         k1, b = 1.5, 0.75
         scored = []
         for chunk in self.chunks:
@@ -67,7 +77,7 @@ class Corpus:
                     continue
                 idf = math.log(1 + (n - self.df[token] + 0.5) / (self.df[token] + 0.5))
                 freq = tf[token]
-                denom = freq + k1 * (1 - b + b * len(tokens) / self.avg_len)
+                denom = freq + k1 * (1 - b + b * len(tokens) / avg_len)
                 score += idf * freq * (k1 + 1) / denom
             if score > 0:
                 scored.append((score, chunk))

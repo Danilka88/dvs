@@ -47,7 +47,7 @@ def now() -> str:
 
 
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=5.0)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -80,7 +80,7 @@ def save_vehicle(v: dict) -> None:
     execute(
         "INSERT OR REPLACE INTO vehicles (id,name,plate,year,engine,mileage,last_service,service_interval,owner)"
         " VALUES (?,?,?,?,?,?,?,?,?)",
-        (v["id"], v["name"], v.get("plate", ""), v.get("year"), v.get("engine", ""),
+        (v["id"], v.get("name", ""), v.get("plate", ""), v.get("year"), v.get("engine", ""),
          v.get("mileage"), v.get("last_service", ""), v.get("service_interval", ""), v.get("owner", "")),
     )
 
@@ -109,6 +109,13 @@ def save_diagnosis(diagnosis_id: str, inspection_id: str, vehicle_id: str, block
 
 def get_diagnosis(diagnosis_id: str) -> dict | None:
     row = one("SELECT * FROM diagnoses WHERE id=?", (diagnosis_id,))
-    if row:
-        row["blocks"] = json.loads(row["blocks"])
+    if not row:
+        return None
+    try:
+        blocks = json.loads(row["blocks"] or "{}")
+    except (TypeError, ValueError):
+        return None  # повреждённый блок диагноза бесполезен — лучше 404, чем 500
+    if not isinstance(blocks, dict):
+        return None
+    row["blocks"] = blocks
     return row

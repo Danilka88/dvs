@@ -16,18 +16,24 @@ _MAX_BYTES = 5 * 1024 * 1024
 
 
 def _tariffs() -> dict:
-    with open(settings.tariffs_path, encoding="utf-8") as fh:
-        return yaml.safe_load(fh) or {}
+    try:
+        with open(settings.tariffs_path, encoding="utf-8") as fh:
+            data = yaml.safe_load(fh) or {}
+    except (OSError, yaml.YAMLError):
+        return {}  # тариф может отсутствовать — диагностика не должна падать
+    return data if isinstance(data, dict) else {}
 
 
-def cost_rub(input_tokens: int, output_tokens: int, cached_tokens: int = 0) -> float:
-    t = _tariffs().get("llm", {})
+def cost_rub(input_tokens: int, output_tokens: int, cached_tokens: int = 0,
+             tariffs: dict | None = None) -> float:
+    data = tariffs if isinstance(tariffs, dict) else _tariffs()
+    t = data.get("llm") or {}
     cached = min(cached_tokens, input_tokens)
     fresh = max(input_tokens - cached, 0)
     value = (
-        fresh / 1000 * float(t.get("input_per_1k", 0))
-        + cached / 1000 * float(t.get("cached_input_per_1k", 0))
-        + output_tokens / 1000 * float(t.get("output_per_1k", 0))
+        fresh / 1000 * float(t.get("input_per_1k") or 0)
+        + cached / 1000 * float(t.get("cached_input_per_1k") or 0)
+        + output_tokens / 1000 * float(t.get("output_per_1k") or 0)
     )
     return round(value, 6)
 
@@ -36,11 +42,25 @@ def _log_path() -> pathlib.Path:
     return settings.log_dir / "llm_calls.jsonl"
 
 
+def _log_files() -> list[pathlib.Path]:
+    """Текущий лог и все ротации — иначе сводка теряет историю после ротации."""
+    base = _log_path()
+    files: list[pathlib.Path] = []
+    if base.parent.exists():
+        files.extend(sorted(base.parent.glob("llm_calls.*.jsonl")))
+    files.append(base)
+    return files
+
+
 def rotate_if_needed() -> None:
     p = _log_path()
-    if p.exists() and p.stat().st_size > _MAX_BYTES:
-        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    try:
+        if not p.exists() or p.stat().st_size <= _MAX_BYTES:
+            return
+        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         p.rename(p.with_name(f"llm_calls.{stamp}.jsonl"))
+    except OSError:
+        pass
 
 
 def log_call(
@@ -60,7 +80,8 @@ def log_call(
     details = usage.get("completion_tokens_details") or {}
     reasoning = int(details.get("reasoning_tokens") or 0)
     cached_tokens = int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
-    computed = cost_rub(input_tokens, output_tokens, cached_tokens)
+    tariffs = _tariffs()
+    computed = cost_rub(input_tokens, output_tokens, cached_tokens, tariffs)
     record = {
         "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "request_id": request_id,
@@ -76,7 +97,7 @@ def log_call(
         "latency_ms": latency_ms,
         "cost_rub": 0.0 if cached else computed,
         "saved_rub": computed if cached else 0.0,
-        "tariff_version": _tariffs().get("version", "unknown"),
+        "tariff_version": tariffs.get("version", "unknown"),
         "cached_response": cached,
     }
     with _lock:
@@ -87,29 +108,38 @@ def log_call(
 
 
 def summary() -> dict:
-    path = _log_path()
-    if not path.exists():
-        return {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_rub": 0.0, "by_step": {}}
+    empty = {"calls": 0, "input_tokens": 0, "output_tokens": 0,
+             "cost_rub": 0.0, "saved_rub": 0.0, "by_step": {}}
+    files = [p for p in _log_files() if p.exists()]
+    if not files:
+        return empty
     calls = 0
     tin = tout = 0
     total = 0.0
     saved = 0.0
     by_step: dict[str, dict] = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for file_path in files:
         try:
-            rec = json.loads(line)
-        except json.JSONDecodeError:
+            content = file_path.read_text(encoding="utf-8")
+        except OSError:
             continue
-        calls += 1
-        tin += rec.get("input_tokens", 0)
-        tout += rec.get("output_tokens", 0)
-        total += rec.get("cost_rub", 0.0)
-        saved += rec.get("saved_rub", 0.0)
-        step = rec.get("step", "?")
-        bucket = by_step.setdefault(step, {"calls": 0, "cost_rub": 0.0, "ms": 0})
-        bucket["calls"] += 1
-        bucket["cost_rub"] = round(bucket["cost_rub"] + rec.get("cost_rub", 0.0), 6)
-        bucket["ms"] += rec.get("latency_ms", 0)
+        for line in content.splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict):
+                continue
+            calls += 1
+            tin += rec.get("input_tokens", 0)
+            tout += rec.get("output_tokens", 0)
+            total += rec.get("cost_rub", 0.0)
+            saved += rec.get("saved_rub", 0.0)
+            step = rec.get("step", "?")
+            bucket = by_step.setdefault(step, {"calls": 0, "cost_rub": 0.0, "ms": 0})
+            bucket["calls"] += 1
+            bucket["cost_rub"] = round(bucket["cost_rub"] + rec.get("cost_rub", 0.0), 6)
+            bucket["ms"] += rec.get("latency_ms", 0)
     return {
         "calls": calls,
         "input_tokens": tin,
@@ -118,3 +148,23 @@ def summary() -> dict:
         "saved_rub": round(saved, 6),
         "by_step": by_step,
     }
+
+
+def tokens_today() -> int:
+    """Сколько токенов уже израсходовано за текущие сутки (UTC) — для дневного лимита."""
+    today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    total = 0
+    for file_path in _log_files():
+        try:
+            content = file_path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for line in content.splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict) or not str(rec.get("ts", "")).startswith(today):
+                continue
+            total += int(rec.get("input_tokens") or 0) + int(rec.get("output_tokens") or 0)
+    return total
