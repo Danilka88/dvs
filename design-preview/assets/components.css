@@ -727,25 +727,23 @@ dialog.chat-full::backdrop { background: transparent; }
 
 /* карточка кода неисправности */
 .dtc {
-  padding: 12px 14px;
+  padding: 4px 12px;
   border-radius: var(--r-3);
   border: 1px solid var(--c-line);
   background: var(--c-surface-2);
-  display: flex; flex-direction: column; gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "top top" "mean action" "bind bind";
+  gap: 4px;
+  align-items: center;
 }
-.dtc-top { display: flex; align-items: center; gap: 8px; }
+.dtc-top { grid-area: top; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .dtc-code { font-size: var(--fs-display); font-weight: 700; letter-spacing: -0.01em; line-height: var(--lh-tight); color: var(--c-ink); font-variant-numeric: tabular-nums; }
 .dtc-sev { margin-left: auto; flex: none; }
-.dtc-mean { font-size: var(--fs-body); font-weight: 650; color: var(--c-ink); line-height: var(--lh-snug); }
-.dtc-bind { font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-snug); }
-.dtc-quality { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-snug); }
-.dtc-quality svg { flex: none; margin-top: 3px; }
-.dtc-steps { display: flex; flex-direction: column; gap: 4px; }
-.dtc-step { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-snug); }
-.dtc-step b { color: var(--c-ink); font-weight: 650; min-width: 16px; }
-.dtc-link { align-self: flex-start; margin-top: 2px; }
-
-/* микрофон и голосовой ввод */
+.dtc-mean { grid-area: mean; font-size: var(--fs-sm); font-weight: 600; letter-spacing: -0.02em; color: var(--c-ink); line-height: var(--lh-snug); }
+.dtc-action { grid-area: action; align-self: center; padding: 0 2px; font-size: var(--fs-sm); }
+.dtc-bind { grid-area: bind; display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-tight); }
+.dtc-quality { margin-left: auto; color: var(--c-ink-3); white-space: nowrap; }
 .mic-btn {
   width: 56px; height: 56px; flex: none;
   display: grid; place-items: center;
@@ -1036,10 +1034,9 @@ dialog.chat-full::backdrop { background: transparent; }
 .source-body { padding: 0; gap: 8px; }
 .src-block { flex: none; padding: 0; border-top: 1px solid var(--c-line-3); margin: 0; }
 .facts { display: flex; flex-direction: column; gap: 4px; }
-.fact { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; }
+.fact { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px; min-height: 0; line-height: var(--lh-tight); }
 .fact .fv { font-size: var(--fs-sm); font-weight: 700; color: var(--c-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fact .ft { font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-snug); }
-.fact .btn { padding: 0 12px; }
 .fact--warn .fv { color: var(--c-mid); }
 .reader-pager { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .reader-pager .icon-btn:disabled { opacity: .4; cursor: default; }
@@ -1087,8 +1084,3 @@ dialog.chat-full::backdrop { background: transparent; }
 
 /* карточка кода: шаги и источник — в раскрытии, чтобы панель влезала без прокрутки */
 .dtc-top { display: flex; align-items: center; gap: 8px; }
-.dtc-more { margin-left: 4px; color: var(--c-ink-3); }
-.dtc-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-.dtc-more svg { transition: transform var(--dur) var(--ease); }
-.dtc-details { display: flex; flex-direction: column; gap: 8px; }
-.dtc-details[hidden] { display: none; }

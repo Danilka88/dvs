@@ -388,32 +388,18 @@
             <div class="dtc-top">
               <span class="dtc-code">SPN 100 · FMI 1</span>
               <span class="risk-badge risk-badge--high dtc-sev">Высокая</span>
-              <button class="icon-btn dtc-more" type="button" id="dtcMore" aria-expanded="false" aria-controls="dtcDetails" aria-label="Показать шаги и источник">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
             </div>
             <p class="dtc-mean">Давление масла ниже нормы</p>
-            <p class="dtc-bind">Cummins ISF 2.8 · 2021 · VIN-диапазон</p>
-            <div class="dtc-details" id="dtcDetails" hidden>
-              <div class="dtc-steps">
-                <span class="dtc-step"><b>1.</b> Заглушить, проверить уровень масла</span>
-                <span class="dtc-step"><b>2.</b> Замерить давление после прогрева</span>
-              </div>
-              <p class="dtc-quality">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                Справочник J1939 + руководство · распознано по коду
-              </p>
-              <a class="link-btn link-btn--plain dtc-link" href="source.html?doc=gen&amp;page=96">Коды Cummins · стр. 96</a>
-            </div>
+            <a class="btn btn--compact dtc-action" href="source.html?doc=gen&amp;page=96">Как проверить</a>
+            <p class="dtc-bind">Cummins ISF 2.8 · 2021 · VIN-диапазон <span class="dtc-quality" title="Справочник J1939, распознано по коду">J1939</span></p>
           </div>
 
           <div class="source-body">
             <div class="quote">
               <div class="quote-ref">
                 <span class="quote-name">Руководство · § 7.4.2</span>
-                <span class="quote-page">стр. 142 из 268</span>
+                <span class="quote-page">стр. 142</span>
                 <span class="scope scope--model">Модель</span>
-                <span class="lang-badge" title="Язык документа">RU</span>
               </div>
               <p class="quote-text">Проверьте осевой люфт шкива генератора при снятом ремне. Номинальный люфт не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</p>
               <p class="quote-text quote-extra">Перед проверкой убедитесь, что двигатель остыл, а клемма «массы» отсоединена.</p>
@@ -426,33 +412,21 @@
           </div>
 
           <section class="src-block">
-            <button class="acc-row" type="button" data-acc="factsBody" aria-expanded="false" aria-controls="factsBody">
-              <span class="acc-top">
-                <span class="section-label">Что здесь важно</span>
-                <span class="acc-meta">3</span>
-                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-              <span class="acc-preview">≤ 0,5 мм · 85 Н·м · риск заклинивания</span>
-            </button>
-            <div class="acc-body" id="factsBody" hidden>
-              <ul class="facts">
-                <li class="fact">
-                  <span class="fv">≤ 0,5 мм</span>
-                  <span class="ft">Осевой люфт шкива</span>
-                  <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
-                </li>
-                <li class="fact">
-                  <span class="fv">85 Н·м</span>
-                  <span class="ft">Момент затяжки гайки</span>
-                  <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
-                </li>
-                <li class="fact fact--warn">
-                  <span class="fv">Риск</span>
-                  <span class="ft">Люфт больше нормы — не эксплуатировать</span>
-                  <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
-                </li>
-              </ul>
-            </div>
+            <p class="section-label">Что здесь важно</p>
+            <ul class="facts">
+              <li class="fact">
+                <span class="fv">≤ 0,5 мм</span>
+                <span class="ft">Осевой люфт шкива</span>
+              </li>
+              <li class="fact">
+                <span class="fv">85 Н·м</span>
+                <span class="ft">Момент затяжки гайки</span>
+              </li>
+              <li class="fact fact--warn">
+                <span class="fv">Риск</span>
+                <span class="ft">Не эксплуатировать при люфте</span>
+              </li>
+            </ul>
           </section>
 
           <section class="src-block">
@@ -1041,64 +1015,19 @@
     }
 
     var accRows = Array.prototype.slice.call(document.querySelectorAll('[data-acc]'));
-    var dtcMore = byId('dtcMore');
-    var dtcDetails = byId('dtcDetails');
-    function closeAcc() {
-      accRows.forEach(function (r) {
-        r.setAttribute('aria-expanded', 'false');
-        var body = byId(r.dataset.acc);
-        if (body) body.hidden = true;
-      });
-      if (dtcMore) {
-        dtcMore.setAttribute('aria-expanded', 'false');
-        dtcDetails.hidden = true;
-      }
-    }
     accRows.forEach(function (r) {
       r.addEventListener('click', function () {
         var open = r.getAttribute('aria-expanded') === 'true';
-        closeAcc();
+        accRows.forEach(function (x) {
+          x.setAttribute('aria-expanded', 'false');
+          var body = byId(x.dataset.acc);
+          if (body) body.hidden = true;
+        });
         if (!open) {
           r.setAttribute('aria-expanded', 'true');
           var body = byId(r.dataset.acc);
           if (body) body.hidden = false;
         }
-      });
-    });
-    if (dtcMore) dtcMore.addEventListener('click', function () {
-      var open = dtcMore.getAttribute('aria-expanded') === 'true';
-      closeAcc();
-      if (!open) {
-        dtcMore.setAttribute('aria-expanded', 'true');
-        dtcDetails.hidden = false;
-      }
-    });
-
-    document.querySelectorAll('.fact-add').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var fact = b.closest('.fact');
-        var name = fact ? fact.querySelector('.ft').textContent.trim() : 'Пункт из источника';
-        var val = fact ? fact.querySelector('.fv').textContent.trim() : '';
-        var row = document.createElement('div');
-        row.className = 'check-row';
-        row.innerHTML = '<button class="cbx" type="button" aria-pressed="false" aria-label="Отметить пункт">' +
-          '<span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>' +
-          '<div class="what"><p class="t">' + name + '</p><p class="s">из источника</p>' +
-          (val && val !== 'Риск' ? '<p class="n"><span class="norm">Норма: ' + val + '</span></p>' : '') +
-          '</div><a class="link-btn link-btn--plain ref" href="source.html?doc=gen&amp;page=142">стр. 142</a>';
-        var list = document.querySelector('.checklist');
-        if (list) list.appendChild(row);
-        var cb = row.querySelector('.cbx');
-        rows.push(row);
-        boxes.push(cb);
-        cb.addEventListener('click', function () {
-          cb.setAttribute('aria-pressed', cb.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
-          syncProgress();
-        });
-        b.textContent = 'Добавлено';
-        b.disabled = true;
-        b.classList.add('is-done');
-        syncProgress();
       });
     });
 
