@@ -121,7 +121,8 @@ def add_document(vehicle_id: str, filename: str, data: bytes, title: str = "") -
             "section": f"стр. {page_no}",
             "scope": f"vehicle:{vehicle}",
             "text": text,
-            "bbox": [0.1, 0.15, 0.9, 0.6],
+            # координаты выделения не вычисляются: честнее null, чем прямоугольник-заглушка
+            "bbox": None,
         })
     if rows:
         with open(settings.knowledge_dir / "index.jsonl", "a", encoding="utf-8") as fh:

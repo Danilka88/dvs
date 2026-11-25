@@ -27,6 +27,7 @@ def reset_corpus() -> None:
 
 MODEL_BY_ENGINE = [
     ("cummins", "cummins-isf28"),
+    ("isf", "cummins-isf28"),
     ("кам", "kamaz-740"),
     ("kamaz", "kamaz-740"),
     ("man", "man-d26"),
@@ -53,16 +54,24 @@ def norms() -> dict:
 
 
 def select_norms(vehicle_id: str) -> tuple[dict, str]:
-    """Нормативы конкретной модели по двигателю машины."""
+    """Нормативы конкретной модели по двигателю машины.
+
+    Чужие нормативы не подставляем: если двигатель не опознан, лучше признать,
+    что сравнивать не с чем, чем показать пороги другой марки под видом этой.
+    """
     from app.storage import db
     row = db.one("SELECT engine FROM vehicles WHERE id=?", (vehicle_id,)) or {}
     engine = (row.get("engine") or "").lower()
     data = norms_all()
     for needle, key in MODEL_BY_ENGINE:
-        if needle in engine and isinstance(data.get(key), dict):
+        if needle not in engine:
+            continue
+        if isinstance(data.get(key), dict):
             return data[key], key
-    if "vibration_mm_s" in data or "oil_pressure_kpa" in data:
-        return data, "cummins-isf28"
+        # старый плоский norms.json описывал только Cummins ISF 2.8
+        if key == "cummins-isf28" and isinstance(data.get("vibration_mm_s"), dict):
+            return data, key
+        return {}, ""
     return {}, ""
 
 
@@ -175,7 +184,28 @@ def _num(value, default: float) -> float:
     return default if number is None else number
 
 
-def assess(intake_data: dict, norms_data: dict, model_key: str = "") -> dict:
+def _page_suffix(model_key: str, page: int, prefix: str = " — ") -> str:
+    """Ссылка на страницу имеет смысл только для той модели, чей это мануал."""
+    if model_key not in ("", "cummins-isf28"):
+        return ""
+    return f"{prefix}стр. {page}."
+
+
+def _last_history(vehicle_id: str) -> dict | None:
+    """Последняя запись истории машины: база «факта» вместо выдуманной даты."""
+    if not vehicle_id:
+        return None
+    from app.storage import db
+    rows = db.rows(
+        "SELECT date, text FROM history WHERE vehicle_id=?"
+        " ORDER BY substr(date,7,4)||substr(date,4,2)||substr(date,1,2) DESC LIMIT 1",
+        (vehicle_id,),
+    )
+    return rows[0] if rows else None
+
+
+def assess(intake_data: dict, norms_data: dict, model_key: str = "",
+           vehicle_id: str = "") -> dict:
     f = intake_data["features"]
     vib = _to_float(f.get("vibration_mm_s"))
     oil = _to_float(f.get("oil_pressure_kpa"))
@@ -188,6 +218,12 @@ def assess(intake_data: dict, norms_data: dict, model_key: str = "") -> dict:
 
     causes = []
     severity = "low"
+    history = _last_history(vehicle_id)
+    belt_basis = (
+        f"По истории машины: {history['date']} — {history['text']}."
+        if history else
+        "Натяжение ремня проверяется прогибом: на границе нормы ремень даёт вибрацию."
+    )
     if vib is not None and vib_norm:
         if vib > vib_warn:
             severity = "high"
@@ -195,33 +231,50 @@ def assess(intake_data: dict, norms_data: dict, model_key: str = "") -> dict:
                            "basis": f"Вибрация {vib:g} мм/с выше порога {vib_warn:g}. "
                                     f"В руководстве, стр. 150, гул и стук названы признаками износа подшипника."})
             causes.append({"name": "Засорён маслоприёмник", "p": 0.21, "check": True,
-                           "basis": f"Давление масла {oil if oil is not None else '—'} кПа при минимуме {oil_min:g}. "
-                                    f"Засорение сетки описано на стр. 104."})
+                           "basis": f"Давление масла {oil if oil is not None else '—'} кПа при минимуме {oil_min:g}."
+                                    f"{_page_suffix(model_key, 104, ' Засорение сетки описано на ')}"})
             causes.append({"name": "Натяжение ремня", "p": 0.12, "check": False,
-                           "basis": "По истории машины ремень заменён 18.11.2025 с натяжением 9 мм — на границе нормы 8–10."})
+                           "basis": belt_basis})
             causes.append({"name": "Датчик давления", "p": 0.05, "check": False,
-                           "basis": "Погрешность датчика проверяется сравнением с манометром, стр. 230."})
+                           "basis": "Погрешность датчика проверяется сравнением с манометром."
+                                    + _page_suffix(model_key, 230, " См. ")})
         elif vib > vib_max:
             severity = "medium"
             causes.append({"name": "Натяжение ремня", "p": 0.41, "check": True,
                            "basis": f"Вибрация {vib:g} мм/с выше нормы {vib_max:g}, но ниже порога {vib_warn:g}."})
             causes.append({"name": "Износ подшипника", "p": 0.34, "check": True,
-                           "basis": "Начальный износ подшипника даёт вибрацию в этой зоне, стр. 150."})
+                           "basis": "Начальный износ подшипника даёт вибрацию в этой зоне."
+                                    + _page_suffix(model_key, 150, " См. ")})
             causes.append({"name": "Подушки двигателя", "p": 0.25, "check": False,
-                           "basis": "Износ опор проявляется вибрацией на холостом ходу, стр. 160."})
+                           "basis": "Износ опор проявляется вибрацией на холостом ходу."
+                                    + _page_suffix(model_key, 160, " См. ")})
     if oil is not None and oil_norm and oil < oil_min:
         if severity == "low":
             severity = "medium"
         if not any("маслоприём" in c["name"].lower() for c in causes):
             causes.append({"name": "Засорён маслоприёмник", "p": 0.44, "check": True,
-                           "basis": f"Давление {oil:g} кПа ниже минимума {oil_min:g}, порядок проверки — стр. 104."})
+                           "basis": f"Давление {oil:g} кПа ниже минимума {oil_min:g}."
+                                    + _page_suffix(model_key, 104, " Порядок проверки — ")})
         if not any("датчик" in c["name"].lower() for c in causes):
             causes.append({"name": "Датчик давления", "p": 0.18, "check": False,
-                           "basis": "Перед ремонтом стоит исключить погрешность датчика, стр. 230."})
+                           "basis": "Перед ремонтом стоит исключить погрешность датчика."
+                                    + _page_suffix(model_key, 230, " См. ")})
+    no_norm = []
+    if vib is not None and not vib_norm:
+        no_norm.append("вибрация")
+    if oil is not None and not oil_norm:
+        no_norm.append("давление масла")
     if not causes:
         if not norms_data:
             causes = [{"name": "Нормативы модели не загружены", "p": 0.5, "check": False,
                        "basis": "Для этой машины нет таблицы нормативов: диагноз только по документам."}]
+        elif no_norm:
+            causes = [{"name": f"Норматив не загружен: {', '.join(no_norm)}", "p": 0.5, "check": False,
+                       "basis": "В таблице нормативов этой модели нет порога для этих показателей — "
+                                "сравнивать данные осмотра не с чем."}]
+        elif vib is None and oil is None:
+            causes = [{"name": "Данные осмотра не загружены", "p": 0.5, "check": False,
+                       "basis": "Числовых показателей нет — сравнивать с нормативами нечего."}]
         else:
             causes = [{"name": "Отклонений не выявлено", "p": 0.5, "check": False}]
 
@@ -252,17 +305,33 @@ def assess(intake_data: dict, norms_data: dict, model_key: str = "") -> dict:
 def _fallback_explain(features: dict, assessment: dict, norms_data: dict) -> dict:
     vib = _to_float(features.get("vibration_mm_s"))
     oil = _to_float(features.get("oil_pressure_kpa"))
-    vib_raw = _section(norms_data, "vibration_mm_s").get("norm_max")
-    oil_raw = _section(norms_data, "oil_pressure_kpa").get("min")
+    vib_section = _section(norms_data, "vibration_mm_s")
+    oil_section = _section(norms_data, "oil_pressure_kpa")
+    vib_raw = vib_section.get("norm_max")
+    oil_raw = oil_section.get("min")
     vib_norm = _num(vib_raw, None) if vib_raw is not None else None
     oil_norm = _num(oil_raw, None) if oil_raw is not None else None
-    lead = "Вибрация и низкое давление масла — вероятнее всего, изнашивается подшипник генератора."
-    parts = []
     if not norms_data:
         return {"lead": "Нормативы для этой модели не загружены",
                 "explain": "Сравнивать данные осмотра не с чем: нет таблицы нормативов. "
                            "Вывод строится только по документам машины.",
                 "source": "rules"}
+    missing = []
+    if vib is not None and not vib_section:
+        missing.append("вибрации")
+    if oil is not None and not oil_section:
+        missing.append("давления масла")
+    if missing:
+        return {"lead": "Нет норматива для проверки",
+                "explain": f"В таблице нормативов этой модели нет порога для {', '.join(missing)}. "
+                           "Сравнивать данные осмотра не с чем — вывод только по документам.",
+                "source": "rules"}
+    if vib is None and oil is None:
+        return {"lead": "Данные осмотра не загружены",
+                "explain": "Числовых показателей нет: нечего сравнивать с нормативами. "
+                           "Показан плановый осмотр по регламенту.",
+                "source": "rules"}
+    parts = []
     if vib is not None and vib_norm and vib_norm > 0 and vib > vib_norm:
         parts.append(f"Вибрация {vib:g} мм/с при норме {vib_norm:g} — в {vib / vib_norm:.1f} раза выше.")
     if oil is not None and oil_norm and oil < oil_norm:
@@ -271,7 +340,13 @@ def _fallback_explain(features: dict, assessment: dict, norms_data: dict) -> dic
         return {"lead": "Отклонений по нормативам не выявлено",
                 "explain": "Данные осмотра в пределах норм этой модели. Показан плановый осмотр по регламенту.",
                 "source": "rules"}
-    parts.append("У машин этой модели с износом подшипника картина была такой же.")
+    # Вывод строится из ведущей причины: числа уже посчитаны в assess()
+    top = next((c for c in (assessment.get("causes") or [])
+                if "не выявлено" not in c["name"].lower()
+                and "не загружен" not in c["name"].lower()
+                and "нет норматива" not in c["name"].lower()), None)
+    lead = (f"Вероятная причина — {top['name'].lower()}." if top
+            else "Отклонения по нормативам выявлены.")
     return {"lead": lead, "explain": " ".join(parts), "source": "rules"}
 
 
@@ -330,12 +405,13 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
     trace.append({"stage": "INTAKE", "detail": f"фич: {len(intake_data['features'])}", "ms": since(mark)})
 
     mark = time.perf_counter()
-    norms_data, model_key = select_norms(payload.get("vehicle_id", "veh-001"))
-    chunks = retrieve(intake_data["features"], payload.get("vehicle_id", "veh-001"), model_key=model_key)
+    vehicle_id = payload.get("vehicle_id", "veh-001")
+    norms_data, model_key = select_norms(vehicle_id)
+    chunks = retrieve(intake_data["features"], vehicle_id, model_key=model_key)
     trace.append({"stage": "RETRIEVE", "detail": f"найдено чанков: {len(chunks)}", "ms": since(mark)})
 
     mark = time.perf_counter()
-    assessment = assess(intake_data, norms_data, model_key)
+    assessment = assess(intake_data, norms_data, model_key, vehicle_id=vehicle_id)
     trace.append({"stage": "DIAGNOSE", "detail": f"причин: {len(assessment['causes'])}", "ms": since(mark)})
 
     if use_llm:
@@ -392,7 +468,8 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
                     "id": cid, "chunk_id": chunk["chunk_id"], "source": chunk["title"],
                     "section": chunk["section"], "pdf_page": chunk["pdf_page"],
                     "label_page": chunk["label_page"], "span": chunk["text"][:220],
-                    "scope": "model", "score": 0.0, "bbox": chunk.get("bbox"),
+                    "scope": "vehicle" if chunk.get("scope", "").startswith("vehicle:") else "model",
+                    "score": 0.0, "bbox": chunk.get("bbox"),
                     "source_id": chunk["source_id"],
                 })
                 return cid
@@ -420,9 +497,13 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
         checklist.append({"action": "Давление масла на холостом ходу", "detail": "замер по манометру после прогрева",
                           "norm": oil_text, "page": oil_norm.get("page", 96),
                           "citation_id": ensure_cite(oil_norm.get("page", 96)), "minutes": 10})
-        checklist.append({"action": "Состояние маслоприёмника", "detail": "снять поддон, осмотреть сетку",
-                          "norm": "без отложений", "page": 104,
-                          "citation_id": ensure_cite(104), "minutes": 25})
+        sump = _own_chunk(model_key, vehicle_id, "маслоприём", "поддон")
+        item = {"action": "Состояние маслоприёмника", "detail": "снять поддон, осмотреть сетку",
+                "norm": "без отложений", "minutes": 25}
+        if sump:
+            item["page"] = sump["pdf_page"]
+            item["citation_id"] = ensure_cite(sump["pdf_page"])
+        checklist.append(item)
     if not checklist:
         item = {"action": "Плановый осмотр по регламенту",
                 "detail": "проверить ремень и давление масла",
@@ -433,7 +514,7 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
         checklist.append(item)
 
     questions = []
-    if vib is not None and vib > 4.5:
+    if vib is not None and vib_norm and vib > _num(vib_norm.get("norm_max"), 4.5):
         questions.append({
             "id": "q1",
             "text": "Стук появляется только на холодную?",
@@ -519,10 +600,11 @@ def build_blocks(payload: dict, use_llm: bool = True) -> dict:
         "facts": _facts(assessment),
         "cases": _cases(model_key),
         "external": _external(),
-        "suggestions": _suggestions(model_key, blocks),
         "trace": trace,
         "cost": {"rub": _request_cost(explanation), "request_id": request_id},
     })
+    # Подсказки зависят от inspection (история машины) — считаем после сборки блоков
+    blocks["suggestions"] = _suggestions(model_key, blocks)
     return blocks
 
 
@@ -562,41 +644,72 @@ def _external() -> list[dict]:
     return [{"name": r["name"], "kind": r["kind"], "status": r["status"], "when": r["last_seen"]} for r in rows]
 
 
-def enrich(blocks: dict) -> dict:
+def enrich(blocks: dict, vehicle_id: str = "") -> dict:
     """Дополняет старые диагнозы блоками, появившимися позже, без вызова модели."""
-    features = (blocks.get("inspection") or {}).get("features") or {}
+    inspection = blocks.get("inspection") or {}
+    features = inspection.get("features") or {}
+    vehicle_id = vehicle_id or inspection.get("vehicle_id") or ""
+    if vehicle_id:
+        # возвращаем в блок то, что знает вызывающий: подсказкам нужна история машины
+        inspection = {**inspection, "vehicle_id": vehicle_id}
+        blocks["inspection"] = inspection
+    if vehicle_id:
+        norms_data, model_key = select_norms(vehicle_id)
+    else:
+        # старые блоки не хранили vehicle_id, но помнят модель — используем её
+        model_key = blocks.get("model") or ""
+        all_norms = norms_all()
+        norms_data = all_norms.get(model_key) if isinstance(all_norms.get(model_key), dict) else {}
+        if not norms_data and model_key == "cummins-isf28" and isinstance(all_norms.get("vibration_mm_s"), dict):
+            norms_data = all_norms
     if "facts" not in blocks and features:
         try:
-            assessment = assess(intake({"features": features}), norms())
-            blocks["facts"] = assessment.get("facts", [])
+            assessment = assess(intake({"features": features}), norms_data, model_key,
+                                vehicle_id=vehicle_id)
+            blocks["facts"] = assessment.get("facts", []) if norms_data else []
         except Exception:
-            blocks["facts"] = []
-    vehicle_id = (blocks.get("inspection") or {}).get("vehicle_id") or ""
-    model_key = select_norms(vehicle_id)[1] if vehicle_id else ""
-    blocks["cases"] = _cases(model_key)
-    blocks["external"] = _external()
-    blocks["suggestions"] = _suggestions(model_key, blocks)
+            blocks.setdefault("facts", [])
+    # кейсы модели: если модель известна — пересобираем честно; если нет — не затираем прежние
+    if model_key:
+        blocks["cases"] = _cases(model_key)
+    else:
+        blocks.setdefault("cases", [])
+    external = _external()
+    if external or "external" not in blocks:
+        blocks["external"] = external
+    suggestions = _suggestions(model_key, blocks)
+    # модель известна — пересобранный список авторитетен; неизвестна — не затираем прежний
+    if model_key or suggestions or "suggestions" not in blocks:
+        blocks["suggestions"] = suggestions
     return blocks
 
 
 def chat_reply(vehicle: dict, blocks: dict, message: str, use_llm: bool = True) -> dict:
     """Ответ агента на свободный вопрос. Демо — по блокам, без модели."""
-    diag = blocks.get("diagnosis", {})
+    diag = blocks.get("diagnosis") if isinstance(blocks, dict) else None
+    if not isinstance(diag, dict) or not diag:
+        return {"text": "Диагноза пока нет: сначала выполните осмотр — тогда отвечу по его данным.",
+                "source": "rules", "demo": True}
     causes = diag.get("causes", [])
     checks = blocks.get("checklist", [])
     cites = blocks.get("citations", [])
     low = message.lower()
 
     meaningful = [c for c in causes if "не выявлено" not in c["name"].lower()
-                  and "не загружены" not in c["name"].lower()]
+                  and "не загружен" not in c["name"].lower()
+                  and "нет норматива" not in c["name"].lower()]
     if not use_llm:
         if any(word in low for word in ("почему", "причин", "процент", "откуда")):
             if meaningful:
                 parts = [f"{c['name']} — {round(c['p']*100)}%. {c.get('basis','')}" for c in meaningful[:3]]
                 text = "Вероятные причины и обоснование: " + " ".join(parts)
             else:
-                text = (diag.get("lead", "Отклонений не выявлено") + ". "
-                        + "Числовых причин нет: данные осмотра в пределах норм этой модели.")
+                no_norm = any("нет норматива" in c["name"].lower()
+                              or "не загружен" in c["name"].lower() for c in causes)
+                tail = ("Сравнивать показатели не с чем: в таблице нормативов этой модели "
+                        "нет нужных порогов." if no_norm
+                        else "Числовых причин нет: данные осмотра в пределах норм этой модели.")
+                text = diag.get("lead", "Отклонений не выявлено") + ". " + tail
         elif any(word in low for word in ("провер", "чек", "делать", "шаг")):
             if checks:
                 text = "Что проверить: " + "; ".join(f"{c['action']} (норма {c['norm']})" for c in checks)
@@ -635,6 +748,31 @@ def chat_reply(vehicle: dict, blocks: dict, message: str, use_llm: bool = True) 
         return chat_reply(vehicle, blocks, message, use_llm=False)
 
 
+def _own_chunk(model_key: str, vehicle_id: str, *needles: str) -> dict | None:
+    """Фрагмент из документов этой машины (или её модели), где встречается тема.
+
+    Сначала ищем совпадение в заголовке раздела: страница «Маслоприёмник» важнее
+    страницы, где слово просто упомянуто в перечислении.
+    """
+    def own(chunk: dict) -> bool:
+        scope = chunk.get("scope", "")
+        return bool((vehicle_id and scope.startswith(f"vehicle:{vehicle_id}"))
+                    or (model_key == "cummins-isf28" and scope.startswith("model:")))
+
+    candidates = [c for c in corpus().chunks if own(c)]
+    for field in ("section", "text"):
+        for chunk in candidates:
+            haystack = (chunk.get(field) or "").lower()
+            if any(needle in haystack for needle in needles):
+                return chunk
+    return None
+
+
+def _pipe_chunk(model_key: str, vehicle_id: str) -> dict | None:
+    """Страница про патрубок интеркулера среди документов этой машины или её модели."""
+    return _own_chunk(model_key, vehicle_id, "патруб")
+
+
 def _suggestions(model_key: str, blocks: dict) -> list[dict]:
     """Подсказки строятся из данных: кейсы модели, история машины, чек-лист."""
     from app.storage import db
@@ -643,20 +781,41 @@ def _suggestions(model_key: str, blocks: dict) -> list[dict]:
     if checks:
         items.append({"action": "create_request", "title": "Сформировать заявку",
                       "why": f"по {len(checks)} проверкам", "target": "request"})
+    vehicle_id = (blocks.get("inspection") or {}).get("vehicle_id") or ""
     cases = _cases(model_key)
     pipe = next((c for c in cases if "патруб" in c["title"].lower()), None)
     if pipe:
-        items.append({"action": "check_pipe", "title": "Проверить патрубок интеркулера",
-                      "why": f"{pipe['count']} случаев на модели", "target": "source:118"})
-    vehicle_id = (blocks.get("inspection") or {}).get("vehicle_id") or ""
-    history = db.rows("SELECT date, text FROM history WHERE vehicle_id=? ORDER BY date DESC LIMIT 1", (vehicle_id,))
+        chunk = _pipe_chunk(model_key, vehicle_id)
+        item = {"action": "check_pipe", "title": "Проверить патрубок интеркулера",
+                "why": f"{pipe['count']} случаев на модели", "target": "source"}
+        if chunk:
+            item["source_id"] = chunk["source_id"]
+            item["page"] = chunk["pdf_page"]
+            item["target"] = f"source:{chunk['source_id']}:{chunk['pdf_page']}"
+        items.append(item)
+    history = [] if not vehicle_id else db.rows(
+        "SELECT date, text FROM history WHERE vehicle_id=?"
+        " ORDER BY substr(date,7,4)||substr(date,4,2)||substr(date,1,2) DESC LIMIT 1",
+        (vehicle_id,),
+    )
     if history:
-        items.append({"action": "open_act", "title": f"Открыть запись от {history[0]['date']}",
-                      "why": "история этой машины", "target": "source:act"})
+        doc = None
+        for row in db.rows("SELECT vehicle_id, source_id, title FROM documents WHERE kind='акт' OR title LIKE '%акт%'"):
+            if (row["vehicle_id"] or "") in (vehicle_id, ""):
+                doc = row
+                if row["vehicle_id"] == vehicle_id:
+                    break
+        item = {"action": "open_act", "title": f"Открыть запись от {history[0]['date']}",
+                "why": "история этой машины", "target": "source" if doc else "vehicle"}
+        if doc:
+            item["source_id"] = doc["source_id"]
+            item["target"] = f"source:{doc['source_id']}"
+        items.append(item)
     if not items and blocks.get("citations"):
         items.append({"action": "open_source", "title": "Открыть источник",
                       "why": "проверить цитату", "target": "source"})
     return items
+
 
 
 def request_payload(vehicle: dict, blocks: dict) -> dict:
