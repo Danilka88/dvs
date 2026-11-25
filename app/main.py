@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from app.agent import pipeline
 from app.api import ingest
+from app.llm import vision
 from app.core import telemetry
 from app.core.capabilities import capabilities
 from app.core.config import settings
@@ -228,6 +229,24 @@ def feedback(payload: FeedbackIn) -> dict:
     db.execute("INSERT INTO feedback (id,vehicle_id,diagnosis_id,payload,created_at) VALUES (?,?,?,?,?)",
                (fid, body["vehicle_id"], body["diagnosis_id"], json.dumps(body, ensure_ascii=False), db.now()))
     return {"id": fid, "saved": True, "added_to_model_clone": bool(body.get("confirmed"))}
+
+
+# ------------------------------------------------------------------ photo
+
+@app.post("/api/photo")
+async def photo(file: UploadFile = File(...)) -> dict:
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "пустой файл")
+    description = vision.describe(data)
+    if description:
+        return {"ok": True, "source": "vision", "description": description}
+    return {
+        "ok": True,
+        "source": "demo",
+        "description": "Фото принято. Vision-модель на этом стенде выключена, "
+                       "описание доступно на локальной машине. Проверьте: шкив, ремень, следы износа.",
+    }
 
 
 # ------------------------------------------------------------------ demo

@@ -646,6 +646,19 @@ async function sendFeedback(){
     work: $('fb_work')?.value||'', minutes: Number($('fb_min')?.value||0)})});
   closeDlg(); toast('Спасибо, случай добавлен в базу модели');
 }
+function pickPhoto(){ document.getElementById('photoInput').click(); }
+async function sendPhoto(file){
+  if(!file) return;
+  toast('Отправляю фото на разбор…');
+  const fd = new FormData(); fd.append('file', file);
+  try{
+    const r = await fetch('/api/photo', {method:'POST', body: fd});
+    const d = await r.json();
+    dialog('Фото детали', `<div class="field"><label>${d.source==='vision'?'Разбор vision-модели':'Ограничение стенда'}</label>
+      <div>${esc(d.description)}</div></div>`,
+      `<button class="btn primary" onclick="closeDlg()">Понятно</button>`);
+  }catch(e){ toast('Не удалось разобрать фото'); }
+}
 function startVoice(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR) return toast('Голосовой ввод недоступен в этом браузере');
