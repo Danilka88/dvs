@@ -4,7 +4,8 @@
 
 Токены LLM не тратятся: ключ и адрес провайдера очищаются до импорта приложения,
 эмбеддинги/OCR/vision выключены, Ollama указывает на закрытый порт. Проверяются только
-детерминированные пути: /api/demo/run, правила (rules) и BM25.
+детерминированные пути: /api/demo/run, правила (rules), BM25, чат без модели,
+экономика, источники, миграция старой БД.
 
 Тест поднимает собственные временные DATA_DIR/LOG_DIR и наполняет их scripts/seed.py,
 поэтому не трогает боевую базу, индекс и логи.
@@ -45,6 +46,7 @@ from app.core import telemetry  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.rag.bm25 import Corpus, tokenize  # noqa: E402
+from app.storage import db  # noqa: E402
 from scripts import seed  # noqa: E402
 
 client = TestClient(app, raise_server_exceptions=False)
@@ -87,6 +89,11 @@ def t_capabilities() -> None:
     check(data.get("mode") == "demo", "capabilities: mode должен быть demo из окружения")
     keys = {item.get("key") for item in data["items"]}
     check({"llm", "bm25", "vector"} <= keys, f"capabilities: нет ключей {keys}")
+    by_key = {item["key"]: item for item in data["items"]}
+    check(by_key["ocr"]["status"] == "off",
+          "capabilities: OCR заявлен доступным, хотя распознавание не реализовано")
+    check(by_key["vision"]["status"] == "off",
+          "capabilities: vision заявлен доступным в демо без модели")
 
 
 def t_vehicles() -> None:
@@ -181,6 +188,20 @@ def t_vehicles_create() -> None:
     card = ok(client.get("/api/vehicles/veh-smoke"), label="GET созданной машины")
     check(card.get("year") == 2020 and card.get("mileage") == 1000,
           "vehicles: числовые поля не приведены к int")
+    check(card.get("is_demo") == 1,
+          "vehicles: машина, созданная в демо-режиме, не помечена как демо")
+
+    # Повторное создание с тем же id не должно терять vin/is_demo
+    db.save_vehicle({"id": "veh-keep", "name": "До", "engine": "MAN D26",
+                     "vin": "X9", "is_demo": 1})
+    updated = ok(client.post("/api/vehicles", json={"id": "veh-keep", "name": "После"}),
+                 label="POST /api/vehicles (существующий id)")
+    check(updated.get("updated") is True, "vehicles: повторный id не помечен как обновление")
+    card = ok(client.get("/api/vehicles/veh-keep"), label="GET обновлённой машины")
+    check(card.get("name") == "После", "vehicles: имя не обновилось")
+    check(card.get("vin") == "X9" and card.get("is_demo") == 1,
+          f"vehicles: частичный payload затёр vin/is_demo: {card.get('vin')}, {card.get('is_demo')}")
+    check(card.get("engine") == "MAN D26", "vehicles: частичный payload затёр двигатель")
 
 
 # ---------------------------------------------------------------- HTTP: документы
@@ -195,6 +216,19 @@ def t_upload() -> None:
                    files={"file": ("bad.pdf", b"not a pdf at all", "application/pdf")}),
        400, label="upload битого PDF")
 
+    pdf_path = ROOT / "data" / "test-docs" / "cummins_isf28_ru.pdf"
+    if pdf_path.exists():
+        pdf_bytes = pdf_path.read_bytes()
+        pdf = ok(client.post("/api/vehicles/veh-001/documents",
+                             files={"file": ("cummins_isf28_ru.pdf", pdf_bytes, "application/pdf")}),
+                 label="upload настоящего PDF")
+        check(pdf.get("pages", 0) >= 1 and pdf.get("chunks", 0) >= 1,
+              f"upload: PDF не разобран {pdf}")
+        again_pdf = ok(client.post("/api/vehicles/veh-001/documents",
+                                   files={"file": ("cummins_isf28_ru.pdf", pdf_bytes, "application/pdf")}),
+                       label="повторный upload PDF")
+        check(again_pdf.get("duplicate") is True, "upload: повторный PDF не распознан как дубликат")
+
     body = "Проверка насоса: давление на холостом ходу.\n\nВторой абзац про ремень генератора."
     data = ok(client.post("/api/vehicles/veh-001/documents",
                           files={"file": ("note.txt", body.encode("utf-8"), "text/plain")}),
@@ -207,6 +241,8 @@ def t_upload() -> None:
     check(page["chunks"] and page["chunks"][0]["scope"] == "vehicle:veh-001",
           "источник: чанк не привязан к машине")
     check("Проверка насоса" in page["chunks"][0]["text"], "источник: текст страницы потерян")
+    check(all("_tokens" not in c for c in page["chunks"]),
+          "источник: служебные токены BM25 утекли в API")
 
     # Новый документ становится доступен поиску без перезапуска
     blocks = pipeline.build_blocks({"vehicle_id": "veh-001", "features": {}}, use_llm=False)
@@ -250,6 +286,8 @@ def t_documents_and_requests() -> None:
     check(request["payload"].get("defect"), "requests: пустой дефект в payload")
     sent = ok(client.post(f"/api/requests/{request['id']}/send"), label="POST /api/requests/{id}/send")
     check(sent.get("status") == "sent", "requests: статус не sent")
+    check(sent.get("simulated") is True and sent.get("delivered") is False,
+          "requests: отправка во внешнюю систему выдаёт себя за доставку")
     items = ok(client.get("/api/requests"), label="GET /api/requests")["items"]
     check(any(item["id"] == request["id"] for item in items), "requests: заявка не попала в список")
     ok(client.post("/api/requests", json={"diagnosis_id": "nope"}), 404, label="POST /api/requests (404)")
@@ -257,8 +295,223 @@ def t_documents_and_requests() -> None:
     ok(client.get("/api/demo/scenarios"), label="GET /api/demo/scenarios")
     ok(client.post("/api/photo", files={"file": ("photo.txt", b"text", "text/plain")}),
        400, label="POST /api/photo (не картинка)")
-    ok(client.post("/api/photo", files={"file": ("photo.png", b"\x89PNG\r\n\x1a\n", "image/png")}),
-       label="POST /api/photo (без vision)")
+    photo = ok(client.post("/api/photo", files={"file": ("photo.png", b"\x89PNG\r\n\x1a\n", "image/png")}),
+               label="POST /api/photo (без vision)")
+    check(photo.get("analyzed") is False,
+          "photo: без vision-модели ответ не должен выглядеть как разбор снимка")
+    check("не анализировался" in (photo.get("description") or ""), "photo: нет честного пояснения")
+
+
+def t_sources_api() -> None:
+    outline = ok(client.get("/api/sources/cummins-isf28"), label="GET /api/sources/{id}")
+    check(outline.get("total", 0) >= 1 and outline.get("pages"), "sources: пустое оглавление")
+    check(all({"page", "section"} <= set(p) for p in outline["pages"]), "sources: страница без полей")
+    ok(client.get("/api/sources/nope"), 404, label="GET несуществующего источника")
+    ok(client.get("/api/sources/cummins-isf28/pages/9999"), 404,
+       label="GET несуществующей страницы")
+
+
+def t_chat() -> None:
+    ok(client.post("/api/chat", json={"vehicle_id": "veh-001", "message": "   "}), 400,
+       label="POST /api/chat (пустое сообщение)")
+
+    # Нет диагноза: отвечаем, а не 500
+    data = ok(client.post("/api/chat", json={"vehicle_id": "veh-001", "message": "что проверить?"}),
+              label="POST /api/chat без диагноза")
+    check(bool(data["reply"]["text"].strip()), "chat: пустой ответ без диагноза")
+    check(data["reply"].get("source") == "rules", "chat: в демо ответ должен быть из правил")
+
+    # Несуществующий диагноз — тоже не 500
+    data = ok(client.post("/api/chat", json={"vehicle_id": "veh-001", "diagnosis_id": "nope",
+                                            "message": "почему вибрация?"}),
+              label="POST /api/chat с несуществующим диагнозом")
+    check(bool(data["reply"]["text"].strip()), "chat: пустой ответ при неизвестном диагнозе")
+
+    diag = ok(client.post("/api/demo/run"), label="POST /api/demo/run (для чата)")
+    data = ok(client.post("/api/chat", json={"vehicle_id": "veh-001",
+                                            "diagnosis_id": diag["diagnosis_id"],
+                                            "message": "почему вибрация?"}),
+              label="POST /api/chat по диагнозу")
+    text = data["reply"]["text"]
+    check("Подшипник генератора" in text and "%" in text,
+          f"chat: причины из диагноза не попали в ответ: {text[:120]}")
+
+    history = ok(client.get("/api/chat/veh-001"), label="GET /api/chat/{vehicle_id}")["items"]
+    roles = [m["role"] for m in history]
+    check("user" in roles and "agent" in roles, "chat: сообщения не сохраняются в истории")
+
+
+def t_demo_answers() -> None:
+    """Демо-диагноз сохраняется, а ответы на вопросы меняют уверенность только по делу."""
+    data = ok(client.post("/api/demo/run"), label="POST /api/demo/run (для ответов)")
+    diagnosis_id = data["diagnosis_id"]
+    before = ok(client.get(f"/api/diagnosis/{diagnosis_id}"), label="GET демо-диагноза")
+    check(before["blocks"]["diagnosis"]["lead"] == data["blocks"]["diagnosis"]["lead"],
+          "demo: диагноз не сохранился в БД")
+
+    base = before["blocks"]["diagnosis"]["confidence"]
+    first = ok(client.post(f"/api/diagnosis/{diagnosis_id}/answers", json={"answers": {"q1": "a"}}),
+               label="POST ответов на демо-диагноз")
+    check(first["blocks"]["diff"]["changed"] is True, "answers: ответ на вопрос не учтён")
+    after_first = first["blocks"]["diagnosis"]["confidence"]
+    check(after_first > base, "answers: уверенность не выросла за реальный ответ")
+    check(first["blocks"]["questions"][0].get("answer") == "a", "answers: ответ не сохранён в вопросе")
+
+    again = ok(client.post(f"/api/diagnosis/{diagnosis_id}/answers", json={"answers": {"q1": "a"}}),
+               label="POST повторного ответа")
+    check(again["blocks"]["diagnosis"]["confidence"] == after_first,
+          "answers: повторный тот же ответ снова поднял уверенность")
+    check(again["blocks"]["diff"]["changed"] is False, "answers: повтор помечен как новое изменение")
+
+    bogus = ok(client.post(f"/api/diagnosis/{diagnosis_id}/answers", json={"answers": {"нет-такого": "x"}}),
+               label="POST ответа на несуществующий вопрос")
+    check(bogus["blocks"]["diagnosis"]["confidence"] == after_first,
+          "answers: посторонний ключ поднял уверенность")
+    check(bogus["blocks"]["diff"]["changed"] is False, "answers: посторонний ключ помечен как изменение")
+
+
+def t_economics_calls() -> None:
+    telemetry.log_call(request_id="smoke-calls", step="chat", model="m", provider="llm",
+                       usage={"prompt_tokens": 10, "completion_tokens": 5}, latency_ms=7)
+    data = ok(client.get("/api/economics/calls"), label="GET /api/economics/calls")
+    check(isinstance(data.get("items"), list) and data["items"], "calls: пустой список вызовов")
+    check(data["items"][0].get("step") in ("chat", "diagnose"), "calls: нет шага вызова")
+    clamped = ok(client.get("/api/economics/calls", params={"limit": -5}),
+                 label="GET /api/economics/calls?limit=-5")
+    check(len(clamped["items"]) == 1, "calls: отрицательный limit отрезал историю")
+
+
+def t_login_honest() -> None:
+    data = ok(client.post("/api/auth/login", json={"login": "mechanic", "password": "x",
+                                                  "role": "root", "mode": "local"}),
+              label="POST /api/auth/login")
+    check(data.get("verified") is False, "login: демо-вход выдаёт себя за проверенный")
+    check(data.get("role") == "mechanic", "login: произвольная роль не отфильтрована")
+    check(data.get("mode") == "demo", "login: режим взят из запроса, а не из настроек сервера")
+
+
+def t_model_isolation() -> None:
+    """Чужие нормативы не подставляются: КамАЗ не получает диагноз по Cummins."""
+    kamaz = pipeline.build_blocks({"vehicle_id": "veh-kamaz",
+                                   "features": {"vibration_mm_s": 7.8, "oil_pressure_kpa": 210}},
+                                  use_llm=False)
+    names = [c["name"] for c in kamaz["diagnosis"]["causes"]]
+    check(all("Подшипник" not in n for n in names), f"kamaz: причины Cummins у КамАЗа: {names}")
+    check("Нет норматива" in kamaz["diagnosis"]["lead"], f"kamaz: вывод без норматива: {kamaz['diagnosis']['lead']}")
+    check(all("cummins" not in c["source_id"] for c in kamaz["citations"]), "kamaz: цитаты Cummins")
+    check(all("118" not in (s.get("target") or "") for s in kamaz["suggestions"]),
+          "kamaz: подсказка ссылается на страницу Cummins")
+
+    cummins = pipeline.build_blocks({"vehicle_id": "veh-001",
+                                     "features": {"vibration_mm_s": 7.8, "oil_pressure_kpa": 210}},
+                                    use_llm=False)
+    check(cummins["diagnosis"]["risk"] == "high", "cummins: риск должен остаться high")
+    check(any("Подшипник" in c["name"] for c in cummins["diagnosis"]["causes"]),
+          "cummins: пропала причина по подшипнику")
+
+    # Подсказка ведёт на реальную страницу своего руководства, а не на выдуманный id
+    targets = [s.get("target") for s in cummins["suggestions"]]
+    check(any(str(t).startswith("source:cummins-isf28:") for t in targets),
+          f"cummins: подсказка без реальной страницы: {targets}")
+    acts = [s for s in cummins["suggestions"] if s["action"] == "open_act"]
+    check(bool(acts) and acts[0].get("source_id"),
+          "cummins: подсказка об истории не ссылается на существующий акт")
+    if acts and acts[0].get("source_id"):
+        ok(client.get(f"/api/sources/{acts[0]['source_id']}"),
+           label="GET источника из подсказки open_act")
+
+
+def t_enrich_keeps_data() -> None:
+    """enrich пересобирает блоки, но не затирает сохранённое пустотой."""
+    old = {
+        "diagnosis": {"lead": "старый вывод", "confidence": 0.7, "causes": []},
+        "inspection": {"vehicle_id": "veh-001", "features": DEMO_FEATURES},
+        "cases": [{"count": 9, "title": "устаревший кейс", "note": "x"}],
+        "external": [],
+        "suggestions": [],
+        "citations": [{"source": "x", "pdf_page": 1}],
+    }
+    enriched = pipeline.enrich(json.loads(json.dumps(old)))
+    check(enriched["diagnosis"]["lead"] == "старый вывод", "enrich: переписал диагноз")
+    check(len(enriched["facts"]) >= 1, "enrich: факты не добавлены старому диагнозу")
+    saved_cases = pipeline._cases("cummins-isf28")
+    check(enriched["cases"] == saved_cases and enriched["cases"],
+          "enrich: кейсы модели не пересобраны из БД")
+    check(all(c["title"] != "устаревший кейс" for c in enriched["cases"]),
+          "enrich: устаревший кейс не заменён данными БД")
+
+    # Неизвестная машина: модель не опознана — прежние кейсы и подсказки остаются
+    ghost = {"diagnosis": {"lead": "x"}, "inspection": {"vehicle_id": "veh-ghost", "features": {}},
+             "cases": [{"count": 1, "title": "кейс", "note": ""}],
+             "suggestions": [{"action": "open_act", "title": "подсказка", "why": "", "target": "vehicle"}],
+             "external": []}
+    enriched = pipeline.enrich(ghost)
+    check(enriched["cases"] == [{"count": 1, "title": "кейс", "note": ""}],
+          "enrich: кейсы затёрты при неопознанной модели")
+    check(enriched["suggestions"] == [{"action": "open_act", "title": "подсказка", "why": "", "target": "vehicle"}],
+          "enrich: подсказки затёрты, когда пересобрать не из чего")
+
+    # Старый формат: нет inspection.vehicle_id, но есть model — пересобираем по модели машины
+    legacy = {"diagnosis": {"lead": "старый"}, "model": "man-d26",
+              "inspection": {"features": DEMO_FEATURES},
+              "cases": [{"count": 9, "title": "устаревший кейс", "note": "x"}],
+              "suggestions": [{"action": "check_pipe", "title": "x", "why": "y", "target": "source:118"}],
+              "external": []}
+    enriched = pipeline.enrich(legacy, "veh-man")
+    check(enriched["cases"] == [], f"enrich: кейсы Cummins остались у MAN: {enriched['cases']}")
+    check(all("118" not in (s.get("target") or "") for s in enriched["suggestions"]),
+          f"enrich: старая подсказка на страницу Cummins не заменена: {enriched['suggestions']}")
+    check(all(f.get("source_id") == "man-d26" for f in enriched["facts"]),
+          "enrich: факты взяты не из нормативов MAN")
+
+
+def t_migration_old_db() -> None:
+    """Старая БД без vin/is_demo мигрирует и принимает новые поля."""
+    import sqlite3
+
+    tmp_db = pathlib.Path(_TMP) / "old-schema.db"
+    raw = sqlite3.connect(tmp_db)
+    raw.executescript(
+        "CREATE TABLE vehicles (id TEXT PRIMARY KEY, name TEXT, plate TEXT, year INTEGER,"
+        " engine TEXT, mileage INTEGER, last_service TEXT, service_interval TEXT, owner TEXT);"
+        "INSERT INTO vehicles (id,name,engine) VALUES ('veh-old','Старая','Cummins ISF 2.8');"
+    )
+    raw.commit()
+    raw.close()
+
+    original = db.DB_PATH
+    try:
+        db.DB_PATH = tmp_db
+        db.init()
+        db.init()  # повторный init не должен падать на уже мигрированной схеме
+        columns = [r[1] for r in sqlite3.connect(tmp_db).execute("PRAGMA table_info(vehicles)")]
+        check("vin" in columns and "is_demo" in columns, f"migration: нет колонок {columns}")
+        db.save_vehicle({"id": "veh-old", "name": "Старая", "vin": "X1", "is_demo": 1})
+        row = db.one("SELECT vin, is_demo FROM vehicles WHERE id='veh-old'")
+        check(row == {"vin": "X1", "is_demo": 1}, f"migration: save_vehicle потерял поля: {row}")
+    finally:
+        db.DB_PATH = original
+
+
+def t_capabilities_honest() -> None:
+    """BM25 не может быть «on», если индекс не собран."""
+    from app.core import capabilities as caps_mod
+
+    original = settings.data_dir
+    try:
+        empty = pathlib.Path(_TMP) / "empty-data"
+        empty.mkdir(parents=True, exist_ok=True)
+        settings.data_dir = empty
+        data = caps_mod.capabilities()
+        by_key = {item["key"]: item for item in data["items"]}
+        check(by_key["bm25"]["status"] == "off", "capabilities: bm25 «on» без индекса")
+        check("индекс" in by_key["bm25"]["reason"], "capabilities: нет причины отключения bm25")
+    finally:
+        settings.data_dir = original
+    data = caps_mod.capabilities()
+    by_key = {item["key"]: item for item in data["items"]}
+    check(by_key["bm25"]["status"] == "on", "capabilities: bm25 «off» при собранном индексе")
+
 
 
 # ---------------------------------------------------------------- юнит: нормализация
@@ -341,16 +594,20 @@ def t_telemetry() -> None:
     check(fresh > 0, "стоимость: свежий вызов должен стоить больше нуля")
     check(0 <= cached_only < fresh, "стоимость: кэш должен быть дешевле свежего входа")
 
+    before = telemetry.summary()
     telemetry.log_call(request_id="smoke-fresh", step="diagnose", model="m", provider="llm",
                        usage={"prompt_tokens": 1000, "completion_tokens": 500}, latency_ms=100)
     telemetry.log_call(request_id="smoke-cache", step="diagnose", model="m", provider="cache",
                        usage={"prompt_tokens": 1000, "completion_tokens": 500}, latency_ms=0,
                        cached=True)
     summary = telemetry.summary()
-    check(summary["calls"] == 2, f"summary: ждали 2 вызова, получили {summary['calls']}")
-    check(summary["cost_rub"] == fresh, "summary: стоимость должна считаться только по cost_rub")
-    check(summary["saved_rub"] == fresh, "summary: saved_rub должен копиться отдельно")
-    check(summary["by_step"]["diagnose"]["calls"] == 2, "summary: нет разбивки по шагам")
+    check(summary["calls"] - before["calls"] == 2,
+          f"summary: ждали 2 новых вызова, получили {summary['calls'] - before['calls']}")
+    check(summary["cost_rub"] == round(before["cost_rub"] + fresh, 6),
+          "summary: стоимость должна считаться только по cost_rub")
+    check(summary["saved_rub"] == round(before["saved_rub"] + fresh, 6),
+          "summary: saved_rub должен копиться отдельно")
+    check(summary["by_step"]["diagnose"]["calls"] >= 2, "summary: нет разбивки по шагам")
 
     # Ротация лога не должна терять историю в сводке
     original = telemetry._MAX_BYTES
@@ -483,6 +740,15 @@ TESTS = (
     t_upload,
     t_upload_traversal,
     t_documents_and_requests,
+    t_sources_api,
+    t_chat,
+    t_demo_answers,
+    t_economics_calls,
+    t_login_honest,
+    t_model_isolation,
+    t_enrich_keeps_data,
+    t_migration_old_db,
+    t_capabilities_honest,
     t_normalization,
     t_bm25,
     t_telemetry,
