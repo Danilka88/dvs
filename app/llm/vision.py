@@ -14,7 +14,7 @@ PROMPT = (
 
 
 def describe(image_bytes: bytes) -> str | None:
-    if settings.vision_provider != "ollama":
+    if settings.mode == "hosted" or settings.vision_provider != "ollama":
         return None
     payload = {
         "model": settings.vision_model,

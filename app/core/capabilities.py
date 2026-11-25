@@ -31,6 +31,7 @@ def _has(model: str, names: list[str]) -> bool:
 
 def capabilities() -> dict:
     demo = settings.mode == "demo"
+    hosted = settings.mode == "hosted"
     ollama_ok, names = _ollama_state()
 
     def item(key: str, title: str, status: str, reason: str = "", consequence: str = "") -> dict:
@@ -48,6 +49,8 @@ def capabilities() -> dict:
     vector_reason = "нет Ollama на этой машине"
     if demo:
         vector_reason = "демо-режим"
+    elif hosted:
+        vector_reason = "на стенде нет локальных моделей, поиск на BM25"
     elif ollama_ok and settings.embed_provider == "ollama" and _has(settings.embed_model, names):
         vector_status = "on"
         vector_reason = ""
@@ -56,19 +59,19 @@ def capabilities() -> dict:
         "хуже на формулировках вроде «стук на холодную»" if vector_status == "off" else "гибрид BM25 + вектор",
     ))
     ocr_status = "precomputed"
-    if not demo and ollama_ok and settings.ocr_provider == "ollama" and _has(settings.ocr_model, names):
+    if not demo and not hosted and ollama_ok and settings.ocr_provider == "ollama" and _has(settings.ocr_model, names):
         ocr_status = "on"
     caps.append(item(
         "ocr", "Распознавание сканов", ocr_status,
-        "" if ocr_status == "on" else "модель OCR недоступна",
+        "" if ocr_status == "on" else ("на стенде OCR выполнен заранее" if hosted else "модель OCR недоступна"),
         "" if ocr_status == "on" else "новые сканы обрабатываются только на локальной машине",
     ))
     vis_status = "precomputed"
-    if not demo and ollama_ok and settings.vision_provider == "ollama" and _has(settings.vision_model, names):
+    if not demo and not hosted and ollama_ok and settings.vision_provider == "ollama" and _has(settings.vision_model, names):
         vis_status = "on"
     caps.append(item(
         "vision", "Разбор фото детали", vis_status,
-        "" if vis_status == "on" else "нет vision-модели",
+        "" if vis_status == "on" else ("на стенде vision-модель недоступна" if hosted else "нет vision-модели"),
         "" if vis_status == "on" else "фото принимается, ответ из подготовленного примера",
     ))
     caps.append(item("translate", "Перевод руководств", "precomputed", "перевод выполнен заранее",

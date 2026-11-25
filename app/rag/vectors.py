@@ -54,6 +54,9 @@ def build(chunks: list[dict], force: bool = False) -> int:
 
 
 def search(query: str, chunks: list[dict], top_k: int = 20) -> list[tuple[str, float]]:
+    from app.core.config import settings
+    if settings.mode == "hosted":
+        return []
     vectors = load()
     if not vectors:
         return []
