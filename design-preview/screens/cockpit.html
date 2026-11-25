@@ -553,9 +553,12 @@
 
 <!-- Подробнее об автомобиле -->
 <dialog class="modal" id="vehicleModal" aria-labelledby="vmTitle">
-  <div class="modal-head">
+  <div class="modal-head vm-head">
     <div class="hgroup">
-      <h2 id="vmTitle">ГАЗель Next · А123ВС77</h2>
+      <div class="vm-title-row">
+        <h2 id="vmTitle">ГАЗель Next</h2>
+        <span class="vm-plate">А123ВС77</span>
+      </div>
       <p class="sub">2021 · Cummins ISF 2.8 · дизель · 184 320 км</p>
     </div>
     <button class="icon-btn" type="button" data-close aria-label="Закрыть карточку автомобиля">
@@ -563,38 +566,85 @@
     </button>
   </div>
 
-  <div class="modal-body">
-    <dl class="vd-grid">
-      <div class="vd"><dt>VIN</dt><dd>X96A31B1M0…4821</dd></div>
-      <div class="vd"><dt>Госномер</dt><dd>А123ВС77</dd></div>
-      <div class="vd"><dt>Год выпуска</dt><dd>2021</dd></div>
-      <div class="vd"><dt>Двигатель</dt><dd>Cummins ISF 2.8</dd></div>
-      <div class="vd"><dt>Пробег</dt><dd>184 320 км</dd></div>
-      <div class="vd"><dt>Последнее ТО</dt><dd>12.03.2025</dd></div>
-      <div class="vd"><dt>Интервал ТО</dt><dd>15 000 км</dd></div>
-      <div class="vd"><dt>Владелец</dt><dd>Парк «Северный», участок 2</dd></div>
-    </dl>
+  <div class="modal-body vm-body">
+    <section class="vm-card" aria-labelledby="vmIdTitle">
+      <h3 id="vmIdTitle">Идентификация</h3>
+      <dl class="vm-grid">
+        <div class="vm-field">
+          <dt>VIN</dt>
+          <dd class="mono">X96A31B1M0…4821</dd>
+        </div>
+        <div class="vm-field">
+          <dt>Госномер</dt>
+          <dd>А123ВС77</dd>
+        </div>
+        <div class="vm-field">
+          <dt>Год выпуска</dt>
+          <dd class="num">2021</dd>
+        </div>
+      </dl>
+    </section>
 
-    <div class="risk">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-      <div class="risk-body">
-        <p class="risk-title"><span>Средний риск</span><span class="risk-pct">82%</span></p>
-        <p class="risk-note">Вибрация 7,8 мм/с при норме 4,5 и низкое давление масла. Отказ в рейсе возможен через 2–3 тыс. км.</p>
+    <section class="vm-card" aria-labelledby="vmOpTitle">
+      <h3 id="vmOpTitle">Эксплуатация</h3>
+      <dl class="vm-grid">
+        <div class="vm-field">
+          <dt>Двигатель</dt>
+          <dd>Cummins ISF 2.8</dd>
+        </div>
+        <div class="vm-field">
+          <dt>Пробег</dt>
+          <dd class="num">184 320 км</dd>
+        </div>
+        <div class="vm-field">
+          <dt>Последнее ТО</dt>
+          <dd class="num">12.03.2025</dd>
+        </div>
+        <div class="vm-field">
+          <dt>Интервал ТО</dt>
+          <dd class="num">15 000 км</dd>
+        </div>
+        <div class="vm-field vm-field--wide">
+          <dt>Владелец</dt>
+          <dd>Парк «Северный», участок 2</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="vm-risk" aria-labelledby="vmRiskTitle">
+      <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div class="vm-risk-body">
+        <div class="vm-risk-head">
+          <h3 id="vmRiskTitle">Средний риск</h3>
+          <span class="vm-risk-chip">82%</span>
+        </div>
+        <p class="vm-risk-note">Вибрация <mark>7,8 мм/с</mark> при норме <mark>4,5</mark> и низкое давление масла. Отказ в рейсе возможен через <mark>2–3 тыс. км</mark>.</p>
       </div>
-    </div>
+    </section>
 
-    <div>
-      <p class="section-label">История <span class="meta">2 записи · область «Авто»</span></p>
-      <ul class="hist">
-        <li><span class="when">12.03.2025</span><span>Акт ТО: масло, фильтр, осмотр ремня генератора — отмечены трещины</span></li>
-        <li><span class="when">18.11.2025</span><span>Замена ремня генератора, натяжение 9 мм</span></li>
-      </ul>
-    </div>
+    <section class="vm-history" aria-labelledby="vmHistTitle">
+      <div class="vm-hist-head">
+        <h3 id="vmHistTitle">История</h3>
+        <span class="vm-count">2 записи</span>
+        <span class="scope scope--car">Авто</span>
+      </div>
+      <ol class="vm-timeline">
+        <li class="vm-hist">
+          <span class="vm-date">12.03.2025</span>
+          <p>Акт ТО: масло, фильтр, осмотр ремня генератора — отмечены трещины</p>
+        </li>
+        <li class="vm-hist">
+          <span class="vm-date">18.11.2025</span>
+          <p>Замена ремня генератора, натяжение 9 мм</p>
+        </li>
+      </ol>
+    </section>
   </div>
 
-  <div class="modal-foot">
+  <div class="modal-foot vm-foot">
     <button class="btn btn--primary" type="button" data-open="note">Добавить запись</button>
-    <button class="btn" type="button" data-close>Закрыть</button>
+    <button class="btn btn--soft" type="button" id="openDocsFromVehicle">Открыть документы</button>
+    <button class="link-btn link-btn--plain" type="button" data-close>Закрыть</button>
   </div>
 </dialog>
 
@@ -1431,6 +1481,23 @@
     if (hash === '#feedback') open(byId('feedbackModal'));
     if (hash === '#vehicle') open(byId('vehicleModal'));
     if (hash === '#chat') openChat();
+    var vehicleModal = byId('vehicleModal');
+    var openDocsFromVehicle = byId('openDocsFromVehicle');
+    if (openDocsFromVehicle) openDocsFromVehicle.addEventListener('click', function () {
+      vehicleModal.close();
+      byId('tabDocs').click();
+    });
+    if (vehicleModal) {
+      vehicleModal.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab') return;
+        var f = Array.prototype.slice.call(vehicleModal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+    }
+
     if (hash === '#docs') byId('tabDocs').click();
 
     syncProgress();
