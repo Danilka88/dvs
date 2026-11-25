@@ -204,6 +204,28 @@ def post_answers(diagnosis_id: str, payload: AnswersIn) -> dict:
     return {"diagnosis_id": diagnosis_id, "blocks": blocks}
 
 
+class CheckIn(BaseModel):
+    action: str
+    done: bool = True
+
+
+@app.post("/api/diagnosis/{diagnosis_id}/checks")
+def set_check(diagnosis_id: str, payload: CheckIn) -> dict:
+    row = db.get_diagnosis(diagnosis_id)
+    if not row:
+        raise HTTPException(404, "diagnosis not found")
+    blocks = row["blocks"]
+    updated = False
+    for item in blocks.get("checklist", []):
+        if item.get("action") == payload.action:
+            item["done"] = payload.done
+            updated = True
+    if not updated:
+        raise HTTPException(404, "checklist item not found")
+    db.save_diagnosis(diagnosis_id, row["inspection_id"], row["vehicle_id"], blocks)
+    return {"ok": True, "diagnosis_id": diagnosis_id, "action": payload.action, "done": payload.done}
+
+
 # ------------------------------------------------------------------ documents / sources
 
 @app.post("/api/vehicles/{vehicle_id}/documents")

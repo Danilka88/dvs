@@ -7,20 +7,21 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
-<link rel="stylesheet" href="static/app.css">
+<link rel="stylesheet" href="static/app.css?v=20261125c">
 </head>
 <body>
 <div id="app"></div>
 <div id="dlgRoot"></div>
 <script>
 const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: [], vehicle: null,
-           diagnosisId: null, blocks: null, tab: 'src', wizard: {step:1, data:{}, files:[]}};
+           diagnosisId: null, blocks: null, tab: 'src', done: {}, doneFor: null, extraChecks: [],
+           wizard: {step:1, data:{}, files:[], info:null}};
 
 /* ---------------------------------------------------------------- utils */
 const $ = id => document.getElementById(id);
 function esc(v){ return String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function mark(text){ return esc(text).replace(/(\d+[.,]?\d*)/g, '<mark>$1</mark>'); }
-function toast(t){ const el=document.createElement('div'); el.className='toast'; el.textContent=t;
+function toast(t){ const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.textContent=t;
   el.style.cssText='position:fixed;right:16px;bottom:20px;background:#0F172A;color:#fff;padding:10px 14px;border-radius:10px;z-index:99';
   document.body.appendChild(el); setTimeout(()=>el.remove(), 2600); }
 async function api(path, options={}){
@@ -31,7 +32,10 @@ async function api(path, options={}){
 function relTime(iso){ if(!iso) return ''; const d=new Date(iso); return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
 const riskWord = r => ({high:'высокий', medium:'средний', low:'низкий'}[r] || r || '—');
 const rub = v => (Number(v)||0).toFixed(2).replace('.', ',')+' ₽';
-const DEMO_FEATURES = {vibration_mm_s:7.8, oil_pressure_kpa:210,
+/* Вход ML-диагностики. Отдельного интегратора осмотра в демо нет, поэтому
+   используется записанный пример осмотра; на экран числа приходят из API
+   (blocks.inspection.features → diagnosis/facts/checklist). */
+const RECORDED_INSPECTION = {vibration_mm_s:7.8, oil_pressure_kpa:210,
   compression_bar:[24.1,23.8,22.9,24.0], coolant_temp_c:96, noise_db:88};
 const num = v => Number(v||0).toLocaleString('ru-RU');
 
@@ -52,16 +56,16 @@ function header(active){
   const v = S.vehicle;
   const modeLabel = S.mode==='demo' ? 'Демо' : 'ИИ';
   const modeTitle = S.mode==='demo' ? 'Демо: записанные ответы, без сети'
-    : (S.mode==='hosted' ? 'Стенд с ИИ: живая модель' : 'Кабинет с ИИ: локальная модель');
+    : (S.mode==='hosted' ? 'Стенд с ИИ: живая модель' : 'Полный набор: модель, поиск, OCR, vision, перевод');
   return `<header class="top">
     <a class="brand" href="#/fleet" data-analytics="nav-fleet"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="brand-name">Цифровой механик</span></a>
     ${active!=='fleet' ? `<span class="sep"></span>
     <button class="btn sm ghost" onclick="go('#/fleet')">← Мои автомобили</button>` : ''}
     ${v ? `<span class="sep"></span><div class="vehicle-line" title="${esc(v.name)} · ${esc(v.plate)} · ${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км">
       <span class="v-name">${esc(v.name)}</span><span class="plate">${esc(v.plate)}</span>${v.is_demo?'<span class="badge demo">демо-данные</span>':''}
-      <span class="dot">·</span><span class="vl-meta">${esc(v.year)}</span>
-      <span class="dot">·</span><span class="vl-meta vl-engine">${esc(v.engine)}</span>
-      <span class="dot">·</span><span class="vl-meta">${Number(v.mileage).toLocaleString('ru-RU')} км</span></div>` : ''}
+      <span class="vl-rest"><span class="dot vl-year">·</span><span class="vl-meta vl-year">${esc(v.year)}</span>
+      <span class="dot vl-engine">·</span><span class="vl-meta vl-engine">${esc(v.engine)}</span>
+      <span class="dot">·</span><span class="vl-meta">${Number(v.mileage).toLocaleString('ru-RU')} км</span></span></div>` : ''}
     <span class="spacer"></span>
     <span class="badge ${S.mode==='demo'?'demo':'mode'}" title="${esc(modeTitle)}">${modeLabel}</span>
     ${v && S.blocks?.diagnosis?.risk ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : ''}
@@ -79,9 +83,9 @@ function renderLogin(){
     <h1>Выберите кабинет</h1>
     <p class="lead">Один проект, три режима. Судья всегда видит, где живой ИИ, а где подготовленные данные.</p>
     <div class="modes">
-      <button class="mode ${full?'':'off'}" onclick="enter('local')">
+      <button class="mode ${full?'':'off'}" onclick="enter('local', ${full})" aria-disabled="${full?'false':'true'}">
         <span class="t">Кабинет с ИИ</span>
-        <span class="s">Полный режим: модель, гибридный поиск, OCR, vision, перевод.</span>
+        <span class="s">Диагноз, объяснение и поиск по документам машины и модели.</span>
         <span class="f">${full?'Доступен на этой машине':'Требует локальных моделей'}</span>
       </button>
       <button class="mode" onclick="enter('hosted')">
@@ -97,13 +101,19 @@ function renderLogin(){
     </div>
   </div></div>`;
 }
-function enter(mode){ S.mode = mode; localStorage.setItem('dm_mode', mode); go('#/fleet'); }
+function enter(mode, allowed){
+  if(allowed === false) return toast('Этот кабинет требует локальных моделей — на стенде недоступен');
+  S.mode = mode; localStorage.setItem('dm_mode', mode); go('#/fleet');
+}
+function startNew(){ S.wizard = {step:1, data:{}, files:[], info:null}; go('#/new'); }
 
 /* ---------------------------------------------------------------- fleet */
 async function renderFleet(){
   S.vehicle = null; S.blocks = null;
   const data = await api('/api/vehicles');
   S.vehicles = data.items;
+  let fleetCost = null;
+  try{ fleetCost = (await api('/api/economics')).cost_rub; }catch(e){ fleetCost = null; }
   return `${header('fleet')}
   <div class="page">
     <h1>Мои автомобили</h1>
@@ -113,17 +123,17 @@ async function renderFleet(){
       <div class="card kpi"><div class="l">Машин в работе</div><div class="n">${data.total}</div></div>
       <div class="card kpi"><div class="l">Требуют внимания</div><div class="n">${data.attention}</div></div>
       <div class="card kpi"><div class="l">Заявок сегодня</div><div class="n">${data.sent_today ?? 0}</div></div>
-      <div class="card kpi"><div class="l">Стоимость запросов</div><div class="n">${rub((await api('/api/economics')).cost_rub)}</div></div>
+      <div class="card kpi"><div class="l">Стоимость запросов</div><div class="n">${fleetCost==null?'—':rub(fleetCost)}</div></div>
     </div>
     <div class="toolbar">
       <input class="input" id="q" aria-label="Поиск по номеру, VIN или модели" placeholder="Поиск по номеру, VIN или модели" oninput="filterFleet()">
       <div class="tabs" id="fleetTabs">
         <button class="tab on" data-f="all" onclick="setFleetFilter('all', this)">Все</button>
         <button class="tab" data-f="attention" onclick="setFleetFilter('attention', this)">Требует внимания</button>
-        <button class="tab" data-f="done" onclick="setFleetFilter('done', this)">Готово</button>
+        <button class="tab" data-f="done" onclick="setFleetFilter('done', this)">С диагнозом</button>
       </div>
       <span class="spacer"></span>
-      <button class="btn primary" onclick="go('#/new')">Добавить автомобиль</button>
+      <button class="btn primary" onclick="startNew()">Добавить автомобиль</button>
     </div>
     <div id="fleetRows">${fleetRows(S.vehicles)}</div>
   </div>`;
@@ -147,24 +157,28 @@ function capsBanner(){
   const items = (S.caps?.items||[]).filter(i=>i.status!=='on');
   if(!items.length){
     return `<div class="card" style="background:var(--accent-soft);border-color:var(--accent-line);margin-bottom:12px">
-      <b>Что будет ограничено на хостинге</b>
-      <p class="muted" style="margin:4px 0 8px">Здесь функции доступны, потому что машина локальная. На стенде:</p>
-      <div style="margin:4px 0">— <b>Векторный поиск</b>: нет Ollama, поиск идёт на BM25</div>
-      <div style="margin:4px 0">— <b>Распознавание фото</b>: vision-модель недоступна, ответ из примера</div>
-      <div style="margin:4px 0">— <b>OCR и перевод</b>: выполнены заранее</div>
+      <b>Ограничения стенда не получены</b>
+      <p class="muted" style="margin:4px 0 0">Сервис возможностей не ответил — что именно ограничено, проверить нельзя. Диагноз и поиск работают в обычном режиме.</p>
     </div>`;
   }
   return `<div class="card" style="background:var(--accent-soft);border-color:var(--accent-line);margin-bottom:12px">
-    <b>Что работает на этом стенде</b>
+    <b>Что ограничено на этом стенде</b>
     <p class="muted" style="margin:4px 0 8px">Часть функций подготовлена заранее — это указано в интерфейсе.</p>
-    ${items.map(i=>`<div style="margin:4px 0">— <b>${esc(i.title)}</b>: ${esc(i.reason||i.status)}. ${esc(i.consequence||'')}</div>`).join('')}
+    ${items.map(i=>{ const st = i.status==='precomputed' ? 'подготовлено заранее' : (i.reason||i.status);
+      return `<div style="margin:4px 0">— <b>${esc(i.title)}</b>: ${esc(st)}${i.consequence?'; '+esc(i.consequence):''}.</div>`; }).join('')}
   </div>`;
 }
 
 function fleetRows(items){
-  if(!items.length) return `<div class="empty"><div class="t">Машин нет</div>
-    <p class="muted">Добавьте первый автомобиль — и система подтянет документы модели.</p>
-    <button class="btn primary" onclick="go('#/new')">Добавить автомобиль</button></div>`;
+  if(!items.length){
+    const filtered = fleetFilter!=='all' || ($('q')?.value||'').trim();
+    if(filtered) return `<div class="empty"><div class="t">Ничего не найдено</div>
+      <p class="muted">Под текущий поиск и фильтр машин нет. Это не пустой парк.</p>
+      <button class="btn" onclick="resetFleet()">Сбросить фильтр</button></div>`;
+    return `<div class="empty"><div class="t">Машин нет</div>
+      <p class="muted">Добавьте первый автомобиль — и система подтянет документы модели.</p>
+      <button class="btn primary" onclick="startNew()">Добавить автомобиль</button></div>`;
+  }
   return `<div class="rows">${items.map(v=>`
     <div class="row">
       <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span>${v.is_demo?' <span class="badge demo">демо</span>':''}</div>
@@ -174,55 +188,79 @@ function fleetRows(items){
       <button class="btn soft sm" data-analytics="vehicle-open" onclick="openVehicle('${v.id}')">Открыть</button>
     </div>`).join('')}</div>`;
 }
+function resetFleet(){
+  fleetFilter='all';
+  const q=$('q'); if(q) q.value='';
+  document.querySelectorAll('#fleetTabs .tab').forEach(b=>b.classList.toggle('on', b.dataset.f==='all'));
+  filterFleet();
+}
 
 /* ---------------------------------------------------------------- vehicle / cockpit */
 async function openVehicle(id){
   S.vehicle = await api('/api/vehicles/'+id);
-  try{
-    const d = await api('/api/vehicles/'+id+'/diagnosis');
-    S.diagnosisId = d.diagnosis_id; S.blocks = d.blocks;
-  }catch(e){
-    S.diagnosisId = null; S.blocks = null;
-  }
+  await attachDiagnosis(id);
   go('#/vehicle/'+id);
 }
 
-async function renderCockpit(id){
-  if(!S.vehicle || S.vehicle.id !== id) S.vehicle = await api('/api/vehicles/'+id);
-  if(!S.blocks){
-    if(S.mode==='demo'){
-      const demo = await api('/api/demo/run?vehicle_id='+encodeURIComponent(id), {method:'POST'});
-      S.diagnosisId=demo.diagnosis_id||'demo'; S.blocks=demo.blocks;
-      // демо-ответ не хранится на сервере: заявка и ответы требуют сохранённый диагноз.
-      // Проводим тот же осмотр с теми же данными, чтобы id был настоящим.
-      try{
-        const insp = await api('/api/inspections', {method:'POST', body: JSON.stringify({
-          vehicle_id:id, features:DEMO_FEATURES})});
-        if(insp && insp.diagnosis_id) S.diagnosisId = insp.diagnosis_id;
-      }catch(e){ /* остаёмся в чистом демо */ }
-    }else{
-      const insp = await api('/api/inspections', {method:'POST', body: JSON.stringify({
-        vehicle_id:id, features:{vibration_mm_s:7.8, oil_pressure_kpa:210,
-          compression_bar:[24.1,23.8,22.9,24.0], coolant_temp_c:96, noise_db:88}})});
-      S.diagnosisId=insp.diagnosis_id; S.blocks=insp.blocks;
-    }
+/* Диагноз всегда читается каноническим GET (обогащённые blocks: facts, cases,
+   suggestions). Если его нет — создаётся один раз: в демо из записанного
+   ответа, в кабинете с ИИ — живой разбор того же осмотра. */
+async function attachDiagnosis(id){
+  S.done = {}; S.extraChecks = []; S.doneFor = id;
+  let created = null;
+  try{
+    const d = await api('/api/vehicles/'+id+'/diagnosis');
+    S.diagnosisId = d.diagnosis_id; S.blocks = d.blocks; return;
+  }catch(e){ /* диагноза ещё нет */ }
+  try{
+    created = S.mode==='demo'
+      ? await api('/api/demo/run?vehicle_id='+encodeURIComponent(id), {method:'POST'})
+      : await api('/api/inspections', {method:'POST', body: JSON.stringify({
+          vehicle_id:id, features:RECORDED_INSPECTION})});
+  }catch(e){
+    S.diagnosisId = null; S.blocks = null;
+    toast('Диагноз не построен: '+(e.message||'').slice(0,60));
+    return;
   }
+  S.diagnosisId = created.diagnosis_id; S.blocks = created.blocks;
+  try{
+    const d = await api('/api/vehicles/'+id+'/diagnosis');
+    S.diagnosisId = d.diagnosis_id; S.blocks = d.blocks;
+  }catch(e){ /* остаёмся с тем, что вернул разбор */ }
+}
+
+async function renderCockpit(id){
+  if(!S.vehicle || S.vehicle.id !== id){
+    S.vehicle = await api('/api/vehicles/'+id);
+    S.blocks = null; S.diagnosisId = null;
+  }
+  if(S.doneFor !== id) { S.done = {}; S.extraChecks = []; S.doneFor = id; }
+  if(!S.blocks) await attachDiagnosis(id);
+  if(!S.blocks) return `${header('cockpit')}<div class="page"><div class="empty">
+    <div class="t">Диагноз не построен</div>
+    <p class="muted">Сервис диагностики не ответил. Данные машины сохранены — повторите позже.</p>
+    <button class="btn" onclick="attachDiagnosis('${esc(id)}').then(render)">Повторить</button></div></div>`;
   const b=S.blocks, d=b.diagnosis||{};
   const cites=b.citations||[];
-  const q0 = cites.find(c=>c.scope==='model') || cites[0];
+  const scored = cites.filter(c=>Number(c.score)>0).slice().sort((x,y)=>Number(y.score)-Number(x.score));
+  const q0 = scored.find(c=>c.scope==='model') || scored[0] || cites[0] || null;
   const facts=b.facts||[], cases=b.cases||[], ext=b.external||[], sug=b.suggestions||[];
   const docs=(S.vehicle.documents||[]).filter(x=>x.vehicle_id===id || !x.vehicle_id);
   const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
   const modelDocs=docs.filter(x=>(x.scope||'').startsWith('model:'));
-  const checks=b.checklist||[];
+  const indexed = docs.filter(x=>x.status==='в индексе').length;
+  const causes = (d.causes||[]);
+  const noFindings = causes.length===0 || causes.every(c=>/не выявлен|не загружен/i.test(c.name||''));
+  const checks=[...(b.checklist||[]), ...(S.extraChecks||[])];
   const citeFor = c => cites.find(x=>x.id===c.citation_id) || q0;
-  const doneCount = 0;
+  const doneCount = checks.filter(c=>S.done[c.action] || c.done).length;
   const fmtNum = v => String(v).replace(/(\d)\.(\d)/g,'$1,$2');
   const score = q0 && q0.score!=null ? Number(q0.score).toFixed(2).replace('.',',') : '—';
   const docsCount = vehDocs.length + modelDocs.length + ext.length;
-  const qCount = (b.questions||[]).length;
+  const questions = b.questions||[];
+  const qCount = noFindings ? 0 : questions.filter(q=>!q.answered).length;
   const citeBtn = (page, sid) => page
-    ? `<button class="ref" onclick="go('#/source/${esc(sid||q0?.source_id||'cummins-isf28')}/${page}')">стр. ${page}</button>`
+    ? `<button class="ref" onclick="go('#/source/${esc(sid||modelSource())}/${page}')">стр. ${page}</button>`
     : '<span class="ref muted">без страницы</span>';
 
   return `${header('cockpit')}
@@ -238,23 +276,31 @@ async function renderCockpit(id){
           <p class="dx-text">${mark(fmtNum(d.explain||''))}</p>
           <div class="dx-causes">
             <div class="causes-head">
-              <h2>Вероятные причины</h2><span class="sub">оценка модели по осмотру</span>
+              <h2>${noFindings?'Причины':'Вероятные причины'}</h2>
+              <span class="sub">${noFindings?'ранжировать нечего — отклонений нет':'оценка модели по осмотру'}</span>
+              ${causes.some(c=>c.basis)?`<button class="link" style="margin-left:auto" onclick="showCauseBasis()">Обоснование</button>`:''}
             </div>
-            <ol class="causes">${(d.causes||[]).map((c,i)=>`
-              <li class="cause"><span class="rank">${i+1}.</span><span class="name">${esc(c.name)}</span>
+            ${noFindings
+              ? `<p class="muted" style="margin-top:4px">${causes.length
+                  ? esc(causes[0]?.name||'Причин не выявлено')+' — проценты не показываются, потому что '+(/не загружен/i.test(causes[0]?.name||'')?'нет таблицы нормативов для этой модели':'данные осмотра в пределах норм')+'.'
+                  : 'Причины не рассчитаны: сервис диагностики не вернул список.'}</p>`
+              : `<ol class="causes">${causes.map((c,i)=>`
+              <li class="cause"><span class="rank">${i+1}.</span><span class="name" title="${esc(c.name)}">${esc(c.name)}</span>
                 <span class="pct">${Math.round((c.p||0)*100)}%</span>
-                ${c.check?`<button class="link" onclick="toast('Проверка: ${esc(c.name)}')">Проверить</button>`:'<span></span>'}</li>`).join('')}
-            </ol>
+                ${c.check
+                  ? `<button class="link" onclick="openCause(${i})" title="${esc(c.basis||'')}">Проверить</button>`
+                  : `<button class="link" onclick="openCause(${i})" title="Почему такая оценка" aria-label="Почему: ${esc(c.name)}">Почему</button>`}</li>`).join('')}
+            </ol>`}
           </div>
           ${d.consequence?`<p class="consequence"><span class="ci" aria-hidden="true">⚠</span>
             <span><b>Если не проверить:</b> ${esc(d.consequence)}</span></p>`:''}
         </div>
 
         <nav class="stepper" aria-label="Этапы работы">
-          <div class="st on"><span class="n">1</span> Проверки
+          <div class="st on" aria-current="step"><span class="n">1</span> Проверки
             <span class="progress"><i><b style="width:${checks.length?Math.round(doneCount/checks.length*100):0}%"></b></i><span id="progText">${doneCount} из ${checks.length}</span></span></div>
           <span class="arr" aria-hidden="true">›</span>
-          <button class="st" type="button" onclick="showQuestions()"><span class="n">2</span> Уточнения</button>
+          <button class="st" type="button" onclick="showQuestions()" ${(noFindings||!questions.length)?'disabled title="Уточнений нет"':''}><span class="n">2</span> Уточнения</button>
           <span class="arr" aria-hidden="true">›</span>
           <button class="st" type="button" onclick="createRequest()"><span class="n">3</span> Заявка</button>
           <span class="arr" aria-hidden="true">›</span>
@@ -268,30 +314,34 @@ async function renderCockpit(id){
               <button class="link" onclick="showTrace()">Как агент это получил</button>
             </div>
             <div class="checklist" id="checksList">
-              ${checks.map((c,i)=>{ const cite=citeFor(c);
-                return `<div class="check" data-i="${i}" data-page="${c.page}">
-                  <button class="cb" type="button" aria-pressed="false" aria-label="${esc(c.action)} — отметить выполненным" data-analytics="check-toggle" onclick="toggleCheck(this)"><span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+              ${checks.length ? checks.map((c,i)=>{ const cite=citeFor(c); const checked=!!(S.done[c.action] || c.done);
+                return `<div class="check${checked?' done':''}" data-i="${i}" data-page="${c.page||''}">
+                  <button class="cb${checked?' on':''}" type="button" aria-pressed="${checked}" aria-label="${esc(c.action)} — отметить выполненным" data-analytics="check-toggle" onclick="toggleCheck(this)"><span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
                   <div class="what">
-                    <p class="t">${esc(c.action)}</p>
+                    <p class="t" title="${esc(c.action)}">${esc(c.action)}</p>
                     <p class="s">${esc(c.detail||'')}</p>
                   </div>
                   <span class="norm"><span>Норма</span><b>${esc(c.norm)}</b></span>
-                  ${citeBtn(c.page, cite?.source_id)}
-                </div>`; }).join('')}
+                  ${citeBtn(c.page, (cite&&cite.source_id) || modelSource())}
+                </div>`; }).join('')
+              : '<p class="muted">Проверок нет: для этой машины не нашлось процедуры в документации.</p>'}
             </div>
-            <p class="checks-hint" id="checksHint">Дальше: <b>${esc(checks[0]?.action||'')}</b>${checks[0]?.page?' — стр. '+checks[0].page:''}</p>
+            <p class="checks-hint" id="checksHint">${(()=>{ const next=checks.find(c=>!S.done[c.action]);
+              return next ? `Дальше: <b>${esc(next.action)}</b>${next.page?' — стр. '+next.page:''}`
+                : (checks.length ? 'Все проверки выполнены — можно переходить к уточнениям и заявке.' : 'Проверок нет.'); })()}</p>
           </section>
 
           <section class="quick" aria-labelledby="quickTitle">
             <div class="quick-head"><h2 id="quickTitle">Быстрые действия</h2>
               <span class="sub">агент предлагает — вы решаете</span></div>
             <div class="quick-list">
-              ${sug.map((x,i)=>`<div class="quick-row">
+              ${sug.length ? sug.map((x,i)=>`<div class="quick-row">
                 <div class="ln"><span class="qnum">${i+1}</span>
-                  <div><div class="t">${esc(x.title)}</div><div class="w">${esc(x.why||'')}</div></div></div>
-                <button class="btn soft" data-analytics="quick-action" onclick="${x.action==='create_request'?'createRequest()':
-                  x.action==='open_act'?`go('#/source/${esc(q0?.source_id||'cummins-isf28')}/2')`:`toast('${esc(x.title)}')`}">
-                  ${x.action==='create_request'?'Сделать':'Открыть'}</button></div>`).join('')}
+                  <div><div class="t" title="${esc(x.title)}">${esc(x.title)}</div><div class="w" title="${esc(x.why||'')}">${esc(x.why||'')}</div></div></div>
+                <button class="btn soft" data-analytics="quick-action" onclick="runSuggestion(${i})"
+                  aria-label="${esc(x.title)} · ${x.action==='create_request'?'Сделать':(x.page||/^source:\d+$/.test(String(x.target||''))||x.action==='check_pipe')?'Проверить':'Открыть'}">
+                  ${x.action==='create_request'?'Сделать':(x.page||/^source:\d+$/.test(String(x.target||''))||x.action==='check_pipe')?'Проверить':'Открыть'}</button></div>`).join('')
+              : '<p class="muted">Подсказок нет: для этой машины не нашлось связанных случаев и истории.</p>'}
             </div>
           </section>
         </div>
@@ -302,12 +352,12 @@ async function renderCockpit(id){
       <section class="card side" aria-label="Документы и источник">
         <div class="side-tabs">
           <div class="tab-group" role="tablist" aria-label="Документы и источник">
-            <button class="tab-line ${S.tab==='docs'?'on':''}" role="tab" aria-selected="${S.tab==='docs'}" data-analytics="tab-docs" onclick="S.tab='docs';render()">Документы <span class="n">${docsCount}</span></button>
-            <button class="tab-line ${S.tab==='src'?'on':''}" role="tab" aria-selected="${S.tab==='src'}" data-analytics="tab-source" onclick="S.tab='src';render()">Источник</button>
+            <button class="tab-line ${S.tab==='docs'?'on':''}" id="tabDocs" role="tab" aria-selected="${S.tab==='docs'}" aria-controls="panelTab" data-analytics="tab-docs" onclick="S.tab='docs';render()">Документы <span class="n">${docsCount}</span></button>
+            <button class="tab-line ${S.tab==='src'?'on':''}" id="tabSrc" role="tab" aria-selected="${S.tab==='src'}" aria-controls="panelTab" data-analytics="tab-source" onclick="S.tab='src';render()">Источник</button>
           </div>
         </div>
 
-        <div class="tab-panel" role="tabpanel">
+        <div class="tab-panel" id="panelTab" role="tabpanel" aria-labelledby="${S.tab==='docs'?'tabDocs':'tabSrc'}" tabindex="0">
         ${S.tab==='src' ? `
           <div class="quote">
             <h3>Цитата из руководства</h3>
@@ -315,52 +365,55 @@ async function renderCockpit(id){
             <p class="meta">${q0?`<span>${esc(q0.source)}</span>${q0.section&&q0.section!==q0.source?`<span>§ ${esc(q0.section)}</span>`:''}<span>стр. ${q0.pdf_page}</span>
               <span class="badge ${q0.scope==='vehicle'?'car':'model'}">${q0.scope==='vehicle'?'Авто':'Модель'}</span>`:'Источник ещё не готов'}</p>
             <p class="text clamped" id="quoteText">${q0?mark(q0.span):''}</p>
+            ${!b.model?`<p class="muted" style="font-size:16px">Документ из общего индекса: для этой модели нормативы не загружены, цитата диагноз не подтверждает.</p>`:''}
             <div class="trace">
               <button class="link qtoggle" onclick="toggleQuote(this)" aria-expanded="false" aria-controls="quoteText">Показать полностью</button>
               <span class="trace-meta">score ${score} · чанк ${q0?.chunk_id?.slice(-2)||'—'}</span>
             </div>
           </div>
-          <button class="btn soft" onclick="go('#/source/${esc(q0?.source_id||'cummins-isf28')}/${q0?.pdf_page||1}')">Открыть источник</button>
+          <button class="btn soft" ${q0?`onclick="go('#/source/${esc(q0.source_id)}/${q0.pdf_page}')"`:'disabled title="Источника нет"'}>Открыть источник</button>
 
           <details class="acc">
-            <summary><span class="acc-title">Что здесь важно</span> <span class="badge">${facts.length}</span>
-              <span class="acc-hint">${facts.slice(0,2).map(f=>esc(f.value)).join(' · ')}</span></summary>
+            <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Что здесь важно</span> <span class="badge">${facts.length}</span></span>
+              <span class="acc-hint">${facts.slice(0,2).map(f=>esc(f.value)).join(' · ')}</span></span></summary>
             <div class="body">${facts.length?facts.map(f=>`<div class="fact">
               <span class="v">${esc(f.value)}</span><span>${esc(f.label)}</span>
-              <button class="link" onclick="go('#/source/${esc(q0?.source_id||'cummins-isf28')}/${f.page}')">стр. ${f.page}</button>
+              <button class="link" onclick="go('#/source/${esc(f.source_id||modelSource())}/${f.page}')">стр. ${f.page}</button>
             </div>`).join(''):'<p class="muted">Числовых нормативов в этом фрагменте нет.</p>'}</div>
           </details>
 
           <details class="acc">
-            <summary><span class="acc-title">Похожие случаи</span> <span class="badge">${cases.reduce((s,c)=>s+(c.count||0),0)} машин</span>${S.vehicle?.is_demo?'<span class="badge demo">демо</span>':''}
-              <span class="acc-hint">${cases.slice(0,2).map(c=>c.count+'× '+esc(c.title)).join(' · ')}</span></summary>
+            <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Похожие случаи</span> <span class="badge">${cases.reduce((s,c)=>s+(c.count||0),0)} машин</span>${S.vehicle?.is_demo?'<span class="badge demo">демо</span>':''}</span>
+              <span class="acc-hint">${cases.slice(0,2).map(c=>c.count+'× '+esc(c.title)).join(' · ')}</span></span></summary>
             <div class="body">${cases.length?cases.map(c=>`<div class="fact">
-              <span class="v">${c.count}×</span><span>${esc(c.title)}</span><span class="muted">${esc(c.note)}</span>
+              <span class="v">${c.count}×</span><span>${esc(c.title)}</span><span class="muted">${esc(c.note||'')}</span>
             </div>`).join(''):'<p class="muted">Похожих случаев по модели пока нет.</p>'}</div>
           </details>
 
         ` : `
           <h2>Документы</h2>
+          <p class="docs-status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            ${indexed} из ${docs.length} в индексе</p>
           <details class="grp" open>
             <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
             <div class="rows">${vehDocs.map(doc=>`<div class="doc">
               <span><span style="font-weight:650">${esc(doc.title)}</span>
                 <div class="s">${esc(doc.kind)} · ${doc.pages} стр.</div></span>
-              <span class="badge">${esc(doc.status)}</span></div>`).join('') || '<p class="muted">Документов пока нет.</p>'}</div>
+              <span class="badge">${esc(doc.status)}</span></div>`).join('') || '<p class="muted">Документов этой машины пока нет.</p>'}</div>
           </details>
           <details class="grp">
             <summary>Марка и модель <span class="badge">${modelDocs.length}</span></summary>
             <div class="rows">${modelDocs.map(doc=>`<div class="doc">
               <span><span style="font-weight:650">${esc(doc.title)}</span>
                 <div class="s">${esc(doc.kind)} · ${doc.pages} стр.${doc.translated?' · переведено':''}</div></span>
-              <span class="badge ${doc.translated?'':'model'}">${doc.translated?'ZH → RU':'Модель'}</span></div>`).join('')}</div>
+              <span class="badge model">${doc.translated?'ZH → RU':esc(doc.lang||'—')}</span></div>`).join('') || '<p class="muted">Документов модели нет.</p>'}</div>
           </details>
           <details class="grp">
             <summary>Внешние источники <span class="badge">${ext.length}</span></summary>
             <div class="rows">${ext.map(e=>`<div class="doc"><span>${esc(e.name)}</span>
-              <span class="badge">${esc(e.kind)}</span></div>`).join('')}</div>
+              <span class="badge">${esc(e.kind)}</span></div>`).join('') || '<p class="muted">Внешние источники не подключены.</p>'}</div>
           </details>
-          <button class="btn soft" onclick="go('#/new')">Загрузить документ</button>
+          <button class="btn soft" onclick="uploadDocDialog()">Загрузить документ</button>
         `}
         </div>
       </section>
@@ -369,16 +422,16 @@ async function renderCockpit(id){
 
   <footer class="actions">
     <button class="btn primary" data-analytics="request-create" onclick="createRequest()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Сформировать заявку</button>
-    <button class="btn attn" data-analytics="questions-open" onclick="showQuestions()">Нужно уточнить ${qCount?`<span class="attn-count">${qCount}</span>`:''}</button>
+    <button class="btn attn" data-analytics="questions-open" onclick="showQuestions()" ${noFindings?'disabled title="Уточнений нет"':''}>Нужно уточнить ${qCount?`<span class="attn-count">${qCount}</span>`:''}</button>
     <div class="composer">
       <input class="input" id="composerInput" placeholder="Написать агенту…" aria-label="Написать агенту"
-        onfocus="openChat()" onkeydown="if(event.key==='Enter'){openChat(this.value);this.value=''}">
+        onkeydown="if(event.key==='Enter'){openChat(this.value);this.value=''}">
       <button class="send" data-analytics="agent-send" onclick="openChat(document.getElementById('composerInput')?.value||'')" aria-label="Отправить сообщение агенту" title="Отправить"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
       <button class="mic" data-analytics="agent-voice" onclick="startVoice()" aria-label="Голосовой ввод" title="Голос — в перчатках удобнее"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button>
     </div>
     <span class="spacer"></span>
     <span class="cost-label">Цикл:</span>
-    <span class="cost" title="Стоимость цикла по телеметрии">${rub(b.cost?.rub)}</span>
+    <span class="cost" title="Стоимость цикла по телеметрии">${b.cost && b.cost.rub!=null ? rub(b.cost.rub) : '—'}</span>
     <button class="link" onclick="go('#/economics')">экономика</button>
   </footer>`;
 }
@@ -392,8 +445,15 @@ function toggleQuote(btn){
 
 function toggleCheck(btn){
   const row = btn.closest('.check');
-  row.classList.toggle('done'); btn.classList.toggle('on');
-  btn.setAttribute('aria-pressed', row.classList.contains('done') ? 'true' : 'false');
+  const key = (row.querySelector('.t')?.textContent||'').trim();
+  const on = !row.classList.contains('done');
+  row.classList.toggle('done', on); btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if(on) S.done[key]=true; else delete S.done[key];
+  if(S.diagnosisId){
+    api('/api/diagnosis/'+encodeURIComponent(S.diagnosisId)+'/checks',
+        {method:'POST', body: JSON.stringify({action:key, done:on})}).catch(()=>{});
+  }
   const rows=[...document.querySelectorAll('.check')];
   const done=rows.filter(r=>r.classList.contains('done')).length;
   const total=rows.length;
@@ -406,9 +466,100 @@ function toggleCheck(btn){
       const page = next.dataset.page || '';
       hint.innerHTML = 'Дальше: <b>'+next.querySelector('.t').textContent+'</b>'+(page?' — стр. '+page:'');
     }else{
-      hint.innerHTML = 'Все проверки выполнены — можно переходить к уточнениям и заявке.';
+      hint.innerHTML = total ? 'Все проверки выполнены — можно переходить к уточнениям и заявке.' : 'Проверок нет.';
     }
   }
+}
+
+/* источник для страницы: рук-во модели → документы модели → цитаты → нормативы */
+function modelSource(){
+  const cites=S.blocks?.citations||[];
+  const fromCite=(cites.find(c=>c.scope==='model'&&c.source_id)||{}).source_id;
+  if(fromCite) return fromCite;
+  const modelDoc=((S.vehicle?.documents||[]).find(d=>(d.scope||'').startsWith('model:'))||{}).source_id;
+  if(modelDoc) return modelDoc;
+  return (S.blocks?.facts||[])[0]?.source_id || '';
+}
+function openSourcePage(page, hint){
+  if(!page) return false;
+  const sid = hint || modelSource();
+  if(!sid){ toast('Источник для этой страницы не найден'); return false; }
+  go('#/source/'+sid+'/'+page); return true;
+}
+function openCause(i){
+  const c=(S.blocks?.diagnosis?.causes||[])[i];
+  if(!c) return;
+  const m=String(c.basis||'').match(/стр\.?\s*(\d+)/i);
+  if(m && openSourcePage(Number(m[1]))) return;
+  showCauseBasis(i);
+}
+function showCauseBasis(only){
+  const causes=(S.blocks?.diagnosis?.causes||[]);
+  const list = (only==null ? causes : [causes[only]]).filter(Boolean);
+  const note = S.blocks?.diagnosis?.causes_note || 'проценты — оценка модели по данным осмотра, не измерение';
+  dialog('Обоснование причин', `
+    <p class="muted" style="margin:0">${esc(note)}.</p>
+    ${list.map(c=>`<div class="card" style="padding:12px 14px">
+      <div style="display:flex;align-items:baseline;gap:8px"><b>${esc(c.name)}</b>
+        <span class="spacer"></span><b>${Math.round((c.p||0)*100)}%</b></div>
+      <p class="muted" style="margin-top:4px">${esc(c.basis||'Обоснование не сохранено.')}</p>
+    </div>`).join('')}`, `<button class="btn primary" onclick="closeDlg()">Понятно</button>`);
+}
+
+async function runSuggestion(i){
+  const x = (S.blocks?.suggestions||[])[i];
+  if(!x) return;
+  if(x.action==='create_request') return createRequest();
+  if(x.source_id && x.page) return openSourcePage(Number(x.page), x.source_id);
+  const target = String(x.target||'');
+  const ref = target.startsWith('source:') ? target.slice(7) : '';
+  const parts = ref.split(':');
+  if(parts.length>1 && /^\d+$/.test(parts[parts.length-1])){
+    const page = Number(parts.pop());
+    return openSourcePage(page, parts.join(':') || null);
+  }
+  if(ref && /^\d+$/.test(ref)) return openSourcePage(Number(ref));
+  if(ref){
+    const docs = S.vehicle?.documents||[];
+    const doc = docs.find(d => (d.source_id||'').includes(ref) || (d.kind||'')===ref || (d.id||'').includes(ref));
+    if(doc) return go('#/source/'+doc.source_id+'/1');
+    return toast('Документ для этого действия не найден');
+  }
+  if(x.action==='open_source'){
+    const c=(S.blocks?.citations||[])[0];
+    if(c) return go('#/source/'+c.source_id+'/'+c.pdf_page);
+  }
+  toast('Для этого действия нет открытого источника');
+}
+
+function uploadDocDialog(){
+  if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  dialog('Загрузить документ · '+esc(S.vehicle.name), `
+    <div class="field"><label for="up_files">Файлы</label>
+      <input class="input" type="file" id="up_files" accept=".pdf,.txt,.md" multiple
+        style="height:auto;padding:10px 12px" aria-label="Файлы документов: PDF, TXT, MD"></div>
+    <p class="muted" style="margin:0">PDF, TXT, MD. Файл разбирается и попадает в индекс этой машины.</p>`,
+    `<button class="btn primary" onclick="doUpload()">Загрузить</button>
+     <button class="btn" onclick="closeDlg()">Отмена</button>`);
+}
+async function doUpload(){
+  const input=$('up_files');
+  const files=[...(input?.files||[])];
+  if(!files.length) return toast('Выберите файл');
+  if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  let ok=0, fail=0;
+  for(const f of files){
+    const fd=new FormData(); fd.append('file', f);
+    try{
+      const r=await fetch('/api/vehicles/'+S.vehicle.id+'/documents',{method:'POST',body:fd});
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(res.detail||('HTTP '+r.status));
+      ok++;
+    }catch(e){ fail++; toast(f.name+': '+String(e.message||e).slice(0,60)); }
+  }
+  S.vehicle = await api('/api/vehicles/'+S.vehicle.id);
+  closeDlg(); S.tab='docs'; render();
+  if(ok) toast('Добавлено документов: '+ok+(fail?' · ошибок: '+fail:''));
 }
 
 /* ---------------------------------------------------------------- source reader */
@@ -429,6 +580,8 @@ async function renderSource(sourceId, page){
     .sort((a,b)=>a.page-b.page);
   const chunks = data.chunks || [];
   const current = pages.find(p=>p.page===page);
+  const prev = [...pages].reverse().find(p=>p.page<page);
+  const next = pages.find(p=>p.page>page);
   const norms = (chunks.map(c=>c.text).join(' ').match(/\d+[.,]?\d*\s?(мм\/с|кПа|бар|мм|Н·м|км)/g)||[])
     .slice(0,6);
   return `${header('source')}
@@ -445,11 +598,13 @@ async function renderSource(sourceId, page){
       ${chunks.length ? `<div id="docText">${chunks.map(c=>`<p>${mark(c.text)}</p>`).join('')}</div>`
         : `<p class="muted">Страница ${page} не размечена в индексе.</p>`}
       <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-        <button class="btn soft" ${page<=1?'disabled':''} onclick="go('#/source/${esc(sourceId)}/${Math.max(1,page-1)}')">← стр. ${Math.max(1,page-1)}</button>
-        <button class="btn soft" ${page>=pages.length?'disabled':''} onclick="go('#/source/${esc(sourceId)}/${page+1}')">стр. ${page+1} →</button>
-        <button class="btn soft" onclick="toggleFullDoc()">Показать документ целиком</button>
+        <button class="btn soft" ${prev?'':'disabled'} ${prev?`onclick="go('#/source/${esc(sourceId)}/${prev.page}')"`:'title="Предыдущей размеченной страницы нет"'}>← стр. ${prev?prev.page:'—'}</button>
+        <button class="btn soft" ${next?'':'disabled'} ${next?`onclick="go('#/source/${esc(sourceId)}/${next.page}')"`:'title="Следующей размеченной страницы нет"'}>стр. ${next?next.page:'—'} →</button>
+        <button class="btn soft" id="fullDocBtn" aria-expanded="false" aria-controls="fullDoc" onclick="toggleFullDoc(this)">Показать документ целиком</button>
         <span class="spacer"></span>
-        <button class="btn primary" onclick="go('#/vehicle/${esc(S.vehicle?.id||'veh-001')}')">Вернуться к машине</button>
+        ${S.vehicle
+          ? `<button class="btn primary" onclick="go('#/vehicle/${esc(S.vehicle.id)}')">Вернуться к машине</button>`
+          : `<button class="btn primary" onclick="go('#/fleet')">К списку машин</button>`}
       </div>
       <div id="fullDoc" style="display:none;margin-top:16px"></div>
     </section>
@@ -458,19 +613,19 @@ async function renderSource(sourceId, page){
       <p class="muted">Числа из этого фрагмента</p>
       <div class="src-list">
         ${norms.length?norms.map(v=>`<div class="doc"><span class="norm">${esc(v)}</span>
-          <span class="spacer"></span>
-          <button class="link" onclick="addFromSource('${esc(v)}', ${page}, '${esc(sourceId)}')">В чек-лист</button></div>`).join('')
+          <button class="link" onclick="addFromSource(this.dataset.v, ${page}, '${esc(sourceId)}')" data-v="${esc(v)}">В чек-лист</button></div>`).join('')
           : '<p class="muted">Числовых нормативов на странице нет.</p>'}
       </div>
-      <button class="btn soft" style="margin-top:10px" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Добавить всю страницу в чек-лист</button>
+      <button class="btn soft" style="margin-top:10px" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Всю страницу в чек-лист</button>
     </aside>
   </div>`;
 }
 
-async function toggleFullDoc(){
+async function toggleFullDoc(btn){
   const box = document.getElementById('fullDoc');
   if(!box) return;
-  if(box.dataset.open === '1'){ box.style.display='none'; box.dataset.open='0'; return; }
+  if(box.dataset.open === '1'){ box.style.display='none'; box.dataset.open='0';
+    if(btn){ btn.textContent='Показать документ целиком'; btn.setAttribute('aria-expanded','false'); } return; }
   const m = location.hash.match(/#\/source\/([^/]+)\/(\d+)/);
   if(!m) return;
   const [, sid] = m;
@@ -485,12 +640,13 @@ async function toggleFullDoc(){
   }
   box.innerHTML = parts.join('') || '<p class="muted">Документ пуст.</p>';
   box.style.display='block'; box.dataset.open='1';
+  if(btn){ btn.textContent='Скрыть документ'; btn.setAttribute('aria-expanded','true'); }
 }
 
 function addFromSource(text, page, sourceId){
   if(!S.blocks) return toast('Сначала откройте диагноз');
-  S.blocks.checklist = S.blocks.checklist || [];
-  S.blocks.checklist.push({action: text.length>60?text.slice(0,60)+'…':text,
+  const action = text.length>60?text.slice(0,60)+'…':text;
+  (S.extraChecks = S.extraChecks||[]).push({action,
     detail: 'добавлено из источника, стр. '+page, norm: 'см. источник', page: page, minutes: 5});
   toast('Добавлено в чек-лист');
 }
@@ -538,7 +694,7 @@ function wizard2(){
       <div class="field"><label for="w_year">Год выпуска</label><input class="input" id="w_year" value="${esc(S.wizard.data.year||'')}" placeholder="2021"></div>
       <div class="field"><label for="w_engine">Двигатель</label><input class="input" id="w_engine" value="${esc(S.wizard.data.engine||'')}" placeholder="Cummins ISF 2.8"></div>
       <div class="field"><label for="w_mileage">Пробег, км</label><input class="input" id="w_mileage" value="${esc(S.wizard.data.mileage||'')}" placeholder="184320"></div>
-      <div class="field"><label for="w_interval">Интервал ТО</label><input class="input" id="w_interval" value="${esc(S.wizard.data.service_interval||'15 000 км')}"></div>
+      <div class="field"><label for="w_interval">Интервал ТО</label><input class="input" id="w_interval" value="${esc(S.wizard.data.service_interval||'')}" placeholder="15 000 км"></div>
       <div class="field"><label for="w_owner">Владелец / участок</label><input class="input" id="w_owner" value="${esc(S.wizard.data.owner||'')}" placeholder="Парк «Северный», участок 2"></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:16px">
@@ -548,34 +704,41 @@ function wizard2(){
   </section>`;
 }
 function wizard3(){
+  const ocr = (S.caps?.items||[]).find(i=>i.key==='ocr');
+  const ocrNote = ocr && ocr.status!=='on'
+    ? (ocr.consequence || ocr.reason || 'Сканы не распознаются — индексируется только текстовый слой PDF.')
+    : 'Скан распознаётся локально.';
   return `<section class="card">
     <h2>История и документы</h2>
     <p class="muted">Загрузите акты ТО, наряды, сканы и фото. Без этого система знает только общие данные модели, но не историю конкретной машины.</p>
-    <div class="drop">
+    <div class="drop" id="dropZone">
       <p style="font-size:19px;font-weight:700;margin:0 0 6px">Перетащите файлы или выберите</p>
-      <p class="muted" style="margin:0 0 12px">PDF, TXT, MD. Скан распознаётся локально.</p>
+      <p class="muted" style="margin:0 0 12px">PDF, TXT, MD. ${esc(ocrNote)}</p>
       <input type="file" id="w_files" aria-label="Файлы документов: акты ТО, наряды, сканы" multiple onchange="wizFiles(this.files)">
     </div>
     <div class="files" id="w_fileList">${(S.wizard.files||[]).map(f=>`
-      <div class="doc"><span>${esc(f.name)}</span><span class="badge">${f.status||'готов к загрузке'}</span></div>`).join('')}</div>
+      <div class="doc"><span>${esc(f.name)}</span><span class="badge">${esc(f.status||'готов к загрузке')}</span></div>`).join('')}</div>
     <div style="display:flex;gap:10px;margin-top:16px">
       <button class="btn" onclick="wizBack()">Назад</button>
       <button class="btn primary" onclick="wizCreate()">Создать автомобиль</button>
-      <button class="btn" onclick="S.wizard.step=4;render()">Пропустить</button>
+      <button class="btn" onclick="wizCreate()">Создать без документов</button>
     </div>
-    <p class="muted" style="margin-top:10px">Можно пропустить — добавите позже.</p>
+    <p class="muted" style="margin-top:10px">Документы можно добавить позже — в карточке машины.</p>
   </section>`;
 }
 function wizard4(){
-  const v = S.vehicle;
+  const v = S.vehicle, info = S.wizard.info;
   return `<section class="card">
     <h2>Готово</h2>
     <div class="form">
-      <div class="card soft"><h3>Знаем про модель</h3><p class="muted">Руководство Cummins ISF 2.8, 268 стр.<br>Типовые случаи: 12</p></div>
-      <div class="card soft"><h3>Знаем про эту машину</h3><p class="muted">${v?esc(v.name)+' · '+esc(v.plate):'карточка создана'}<br>Документов: ${v? (v.documents||[]).length : 0}</p></div>
+      <div class="card soft"><h3>Каталог модели</h3><p class="muted">${info && info.manuals
+        ? `Руководств и переводов: ${info.manuals}<br>Страниц: ${num(info.manualPages)}`
+        : 'Документы модели в индексе не найдены.'}</p></div>
+      <div class="card soft"><h3>Знаем про эту машину</h3><p class="muted">${v?esc(v.name)+' · '+esc(v.plate):'карточка создана'}<br>Документов этой машины: ${info?info.docsThis:0}</p></div>
     </div>
+    <p class="muted" style="margin-top:10px">Типовые случаи и проверки появятся после первого диагноза этой машины.</p>
     <div style="display:flex;gap:10px;margin-top:16px">
-      <button class="btn primary" onclick="openVehicle('${v?.id||'veh-001'}')">Перейти к диагностике</button>
+      <button class="btn primary" ${v?`onclick="openVehicle('${v.id}')"`:'disabled'}>Перейти к диагностике</button>
       <button class="btn" onclick="go('#/fleet')">К списку машин</button>
     </div>
   </section>`;
@@ -587,9 +750,14 @@ function wizNext(step){
     if(!S.wizard.data.name) return toast('Укажите марку и модель');
   }
   if(step===2){
-    S.wizard.data.year = Number($('w_year').value||0);
+    const years = $('w_year').value.trim();
+    const kms = $('w_mileage').value.trim().replace(/\s/g,'');
+    const year = Number(years), mileage = Number(kms);
+    if(!years || !Number.isFinite(year) || year<1950 || year>2100) return toast('Укажите год выпуска (1950–2100)');
+    if(!kms || !Number.isFinite(mileage) || mileage<0) return toast('Укажите пробег в километрах');
+    S.wizard.data.year = year;
     S.wizard.data.engine = $('w_engine').value.trim();
-    S.wizard.data.mileage = Number($('w_mileage').value||0);
+    S.wizard.data.mileage = mileage;
     S.wizard.data.service_interval = $('w_interval').value.trim();
     S.wizard.data.owner = $('w_owner').value.trim();
     if(!S.wizard.data.engine) return toast('Укажите двигатель');
@@ -601,19 +769,43 @@ function wizFiles(files){
   S.wizard.files = Array.from(files).map(f=>({file:f, name:f.name, status:'готов к загрузке'}));
   render();
 }
+function wireNew(){
+  const zone = $('dropZone');
+  if(!zone) return;
+  zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.style.borderColor='var(--accent)'; });
+  zone.addEventListener('dragleave', ()=>{ zone.style.borderColor=''; });
+  zone.addEventListener('drop', e=>{
+    e.preventDefault(); zone.style.borderColor='';
+    const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+    if(files.length) wizFiles(files);
+  });
+}
 async function wizCreate(){
   const d = S.wizard.data;
-  const created = await api('/api/vehicles', {method:'POST', body: JSON.stringify(d)});
+  let created;
+  try{
+    created = await api('/api/vehicles', {method:'POST', body: JSON.stringify(d)});
+  }catch(e){
+    return toast('Не удалось создать карточку: '+(e.message||'').slice(0,70));
+  }
   const statuses = [];
   for(const item of (S.wizard.files||[])){
     const fd = new FormData(); fd.append('file', item.file);
     try{
       const r = await fetch('/api/vehicles/'+created.id+'/documents', {method:'POST', body:fd});
       const res = await r.json();
+      if(!r.ok) throw new Error(res.detail||('HTTP '+r.status));
       statuses.push({name:item.name, status: res.status+' · '+res.pages+' стр.'});
-    }catch(e){ statuses.push({name:item.name, status:'ошибка'}); }
+    }catch(e){ statuses.push({name:item.name, status:'ошибка: '+String(e.message||e).slice(0,40)}); }
   }
-  S.wizard = {step:4, data:{}, files:statuses};
+  let all=[];
+  try{ all = (await api('/api/documents')).items || []; }catch(e){ all=[]; }
+  const mine = all.filter(x=>x.scope==='vehicle:'+created.id);
+  const manuals = all.filter(x=>(x.scope||'').startsWith('model:'));
+  S.wizard = {step:4, data:{}, files:statuses, info:{
+    docsThis: mine.length,
+    manuals: manuals.length,
+    manualPages: manuals.reduce((s,x)=>s+(Number(x.pages)||0),0)}};
   S.vehicle = await api('/api/vehicles/'+created.id);
   render();
 }
@@ -622,8 +814,11 @@ async function wizCreate(){
 async function renderEconomics(){
   const e = await api('/api/economics');
   const calls = (await api('/api/economics/calls?limit=300')).items || [];
+  const fmtTs = ts => { if(!ts) return '—'; const d=new Date(ts);
+    return isNaN(d) ? String(ts).slice(0,16).replace('T',' ')
+      : d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); };
   const rows = calls.map(c=>`<div class="trow ${c.cached_response?'cached':''}">
-      <span class="muted">${esc((c.ts||'').replace('T',' ').replace('+00:00',''))}</span>
+      <span class="muted">${esc(fmtTs(c.ts))}</span>
       <span>${esc(c.step)}</span>
       <span class="muted">${esc(c.model)}</span>
       <span class="num">${num(c.input_tokens)}</span>
@@ -660,19 +855,39 @@ async function renderEconomics(){
 }
 
 /* ---------------------------------------------------------------- dialogs */
+let dlgPrev = null;
 function dialog(title, body, footer){
+  dlgPrev = document.activeElement;
   $('dlgRoot').innerHTML = `<div role="presentation" style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;
     place-items:center;z-index:50" onclick="if(event.target===this)closeDlg()">
-    <div style="background:#fff;border-radius:16px;max-width:640px;width:calc(100% - 32px);max-height:88vh;
+    <div role="dialog" aria-modal="true" aria-labelledby="dlgTitle" style="background:#fff;border-radius:16px;max-width:640px;width:calc(100% - 32px);max-height:88vh;
       display:flex;flex-direction:column;box-shadow:0 30px 60px -20px rgba(15,23,42,.5)">
       <div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)">
-        <h3 style="margin:0;font-size:20px">${esc(title)}</h3><span class="spacer"></span>
+        <h3 id="dlgTitle" style="margin:0;font-size:20px">${esc(title)}</h3><span class="spacer"></span>
         <button class="btn sm" onclick="closeDlg()">Закрыть</button></div>
       <div style="padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:12px">${body}</div>
       <div style="padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap">${footer||''}</div>
     </div></div>`;
+  const first = $('dlgRoot').querySelector('input,textarea,select,button');
+  if(first) setTimeout(()=>{ try{ first.focus(); }catch(e){} }, 0);
 }
-function closeDlg(){ $('dlgRoot').innerHTML=''; }
+function closeDlg(){
+  $('dlgRoot').innerHTML='';
+  if(dlgPrev && typeof dlgPrev.focus==='function'){ try{ dlgPrev.focus(); }catch(e){} }
+  dlgPrev=null;
+}
+document.addEventListener('keydown', e=>{
+  if(!$('dlgRoot')?.innerHTML) return;
+  if(e.key==='Escape'){ e.preventDefault(); closeDlg(); return; }
+  if(e.key==='Tab'){
+    const f=[...$('dlgRoot').querySelectorAll('button,input,textarea,select,a[href],[tabindex="0"]')]
+      .filter(x=>!x.disabled && x.offsetParent!==null);
+    if(!f.length) return;
+    const first=f[0], last=f[f.length-1];
+    if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+  }
+});
 function showTrace(){
   const t = S.blocks?.trace||[];
   dialog('Как агент это получил', t.map(x=>`<div class="doc"><b>${esc(x.stage)}</b>
@@ -682,28 +897,37 @@ function showCaps(){
   const items = S.caps?.items||[];
   dialog('Что работает на этом стенде', items.map(i=>`
     <div class="field"><div style="display:flex;align-items:center;gap:8px">
-        <span class="badge ${i.status==='on'?'ok':''}">${i.status==='on'?'Есть':'Нет'}</span>
+        <span class="badge ${i.status==='on'?'ok':i.status==='precomputed'?'demo':''}">${i.status==='on'?'Есть':i.status==='precomputed'?'Заранее':'Нет'}</span>
         <b style="font-size:16px">${esc(i.title)}</b></div>
-      <div class="hint">${esc(i.consequence||'')}${i.status!=='on'?' · '+esc(i.reason||''):''}</div></div>`).join(''),
+      <div class="hint">${esc(i.consequence||'')}${i.status!=='on'?' · '+esc(i.reason||''):''}</div></div>`).join('')
+      || '<p class="muted">Сервис возможностей не ответил.</p>',
     `<button class="btn primary" onclick="closeDlg()">Продолжить</button>`);
 }
 function showVehicle(){
   const v = S.vehicle||{};
   const hist = v.history||[];
+  const dg = S.blocks?.diagnosis;
+  const rk = dg?.risk;
+  const rkStyle = rk==='high' ? 'background:var(--risk-hi-soft);border-color:var(--risk-hi-line)'
+    : rk==='medium' ? 'background:var(--risk-mid-soft);border-color:var(--risk-mid-line)'
+    : rk ? 'background:var(--ok-soft);border-color:var(--ok-line)' : 'background:var(--surface2);border-color:var(--line)';
+  const rkInk = rk==='high' ? 'var(--risk-hi)' : rk==='medium' ? 'var(--risk-mid)' : 'var(--ok)';
   dialog('Подробнее об авто', `
     <div class="form">
       <div class="card soft"><h3>Идентификация</h3>
-        <div class="field"><label>VIN</label><div>${esc(v.vin||'не указан')}</div></div>
-        <div class="field"><label>Номер и год</label><div>${esc(v.plate)} · ${esc(v.year)}</div></div></div>
+        <div class="field"><label>VIN</label><div>${v.vin?esc(v.vin):'не указан'}</div></div>
+        <div class="field"><label>Номер и год</label><div>${esc(v.plate||'—')} · ${esc(v.year||'—')}</div></div></div>
       <div class="card soft"><h3>Эксплуатация</h3>
-        <div class="field"><label>Двигатель</label><div>${esc(v.engine)}</div></div>
-        <div class="field"><label>Пробег</label><div>${Number(v.mileage||0).toLocaleString('ru-RU')} км</div></div>
-        <div class="field"><label>Последнее ТО</label><div>${esc(v.last_service)} · интервал ${esc(v.service_interval)}</div></div>
-        <div class="field"><label>Владелец</label><div>${esc(v.owner)}</div></div></div>
+        <div class="field"><label>Двигатель</label><div>${esc(v.engine||'—')}</div></div>
+        <div class="field"><label>Пробег</label><div>${num(v.mileage)} км</div></div>
+        <div class="field"><label>Последнее ТО</label><div>${v.last_service?esc(v.last_service)+(v.service_interval?' · интервал '+esc(v.service_interval):''):'не указано'}</div></div>
+        <div class="field"><label>Владелец</label><div>${esc(v.owner||'—')}</div></div></div>
     </div>
-    <div class="card" style="background:var(--risk-mid-soft);border-color:#FDE68A">
-      <h3 style="color:#78350F">Риск: ${riskWord(S.blocks?.diagnosis?.risk)} · уверенность ${Math.round((S.blocks?.diagnosis?.confidence||0)*100)}%</h3>
-      <p class="muted" style="margin:0">${esc(S.blocks?.diagnosis?.explain||'Диагноз ещё не проводился.')}</p>
+    <div class="card" style="${rkStyle}">
+      ${dg ? `<h3 style="color:${rkInk}">Риск: ${riskWord(rk)} · уверенность ${Math.round((dg.confidence||0)*100)}%</h3>
+      <p class="muted" style="margin:0">${esc(dg.explain||'')}</p>
+      ${dg.confidence_basis?`<p class="muted" style="margin:4px 0 0">${esc(dg.confidence_basis)}</p>`:''}`
+      : `<h3>Диагноз ещё не проводился</h3><p class="muted" style="margin:0">Риск и уверенность появятся после разбора осмотра.</p>`}
     </div>
     <div>
       <h3>История <span class="badge">${hist.length ? 'записей: '+hist.length : 'нет записей'}</span></h3>
@@ -717,11 +941,15 @@ function showVehicle(){
 }
 function showQuestions(){
   const qs = S.blocks?.questions||[];
+  const causes = S.blocks?.diagnosis?.causes||[];
+  const noFindings = causes.length && causes.every(c=>/не выявлен|не загружен/i.test(c.name||''));
+  if(noFindings) return toast('Уточнять нечего: причин не выявлено');
   if(!qs.length) return toast('Уточнений не требуется');
   dialog('Нужно уточнить', qs.map(q=>`
     <div class="card" data-q="${esc(q.id)}">
       <div style="font-weight:700;font-size:17px">${esc(q.text)}</div>
       <div class="muted" style="margin:4px 0 8px">${esc(q.why)}</div>
+      ${q.answered?'<div class="badge ok" style="margin-bottom:6px">ответ уже записан</div>':''}
       <div style="display:flex;flex-direction:column;gap:6px">
         ${q.options.map(o=>`<button class="btn soft" data-v="${esc(o.id)}"
           onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('primary'));this.classList.add('primary')">
@@ -746,24 +974,27 @@ async function submitAnswers(){
   }
 }
 async function createRequest(){
+  if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  if(!S.diagnosisId) await attachDiagnosis(S.vehicle.id);
+  if(!S.diagnosisId) return toast('Нет сохранённого диагноза для заявки');
   let data;
   try{
     data = await api('/api/requests', {method:'POST', body:JSON.stringify({diagnosis_id:S.diagnosisId})});
   }catch(e){
-    try{
-      const insp = await api('/api/inspections', {method:'POST', body: JSON.stringify({
-        vehicle_id:S.vehicle?.id||'veh-001', features:DEMO_FEATURES})});
-      S.diagnosisId = insp.diagnosis_id;
-      data = await api('/api/requests', {method:'POST', body:JSON.stringify({diagnosis_id:S.diagnosisId})});
-    }catch(e2){ return toast('Не удалось создать заявку: '+(e2.message||'').slice(0,80)); }
+    return toast('Не удалось создать заявку: '+(e.message||'').slice(0,80));
   }
   window.__rid = data.id;
-  dialog('Заявка в 1С:ТОиР', `
+  const reqCauses = (data.payload.suspected_causes||[]).filter(c=>!/не выявлен|не загружен/i.test(c.name||''));
+  dialog('Заявка на дефектовку', `
     <div class="field"><label>Автомобиль</label><div>${esc(data.payload.vehicle)}</div></div>
     <div class="field"><label>Дефект</label><div>${esc(data.payload.defect)}</div></div>
-    <div class="field"><label>Причины</label><div>${data.payload.suspected_causes.map(c=>esc(c.name)+' — '+Math.round(c.p*100)+'%').join(' · ')}</div></div>
-    <div class="field"><label>Источники</label><div>${data.payload.sources.map(s=>esc(s.source)+', стр. '+s.page).join(' · ')}</div></div>`,
-    `<button class="btn primary" onclick="sendRequest()">Отправить в 1С:ТОиР</button>
+    <div class="field"><label>Причины</label><div>${reqCauses.length
+      ? reqCauses.map(c=>esc(c.name)+' — '+Math.round(c.p*100)+'%').join(' · ')
+      : 'причины не ранжировались'}</div></div>
+    <div class="field"><label>Источники</label><div>${(data.payload.sources||[]).length
+      ? data.payload.sources.map(s=>esc(s.source)+', стр. '+s.page).join(' · ')
+      : 'источников нет'}</div></div>`,
+    `<button class="btn primary" onclick="sendRequest()">Отправить заявку</button>
      <button class="btn" onclick="closeDlg()">Черновик</button>`);
 }
 async function sendRequest(){
@@ -773,23 +1004,32 @@ async function sendRequest(){
     `<button class="btn primary" onclick="closeDlg();showFeedback()">Оставить обратную связь</button>`);
 }
 function showFeedback(){
+  fbChoice='yes';
   dialog('Обратная связь после ремонта', `
     <div class="field"><label>Причина подтвердилась?</label>
       <div style="display:flex;gap:8px"><button class="btn soft" onclick="fbPick(this,'yes')">Да</button>
       <button class="btn soft" onclick="fbPick(this,'no')">Нет</button>
       <button class="btn soft" onclick="fbPick(this,'other')">Другая</button></div></div>
-    <div class="field"><label for="fb_work">Что сделали</label><input class="input" id="fb_work" placeholder="замена подшипника"></div>
-    <div class="field"><label for="fb_min">Сколько заняло, мин</label><input class="input" id="fb_min" placeholder="90"></div>`,
+    <div class="field"><label for="fb_work">Что сделали</label><input class="input" id="fb_work" placeholder="что заменили или отрегулировали"></div>
+    <div class="field"><label for="fb_min">Сколько заняло, мин</label><input class="input" id="fb_min" placeholder="мин"></div>`,
     `<button class="btn primary" onclick="sendFeedback()">Сохранить</button>`);
 }
 let fbChoice='yes';
 function fbPick(btn,v){ fbChoice=v; btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('primary')); btn.classList.add('primary'); }
 async function sendFeedback(){
-  await api('/api/feedback', {method:'POST', body:JSON.stringify({
-    diagnosis_id:S.diagnosisId||'', vehicle_id:S.vehicle?.id||'veh-001',
-    confirmed: fbChoice==='yes', cause: fbChoice,
-    work: $('fb_work')?.value||'', minutes: Number($('fb_min')?.value||0)})});
-  closeDlg(); toast('Спасибо, случай добавлен в базу модели');
+  if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  try{
+    const d = await api('/api/feedback', {method:'POST', body:JSON.stringify({
+      diagnosis_id:S.diagnosisId||'', vehicle_id:S.vehicle.id,
+      confirmed: fbChoice==='yes', cause: fbChoice,
+      work: $('fb_work')?.value||'', minutes: Number($('fb_min')?.value||0)})});
+    closeDlg();
+    toast(d.added_to_model_clone
+      ? 'Спасибо, подтверждённый случай добавлен в базу модели'
+      : 'Спасибо, записано. В базу модели не добавлено: причина не подтверждена');
+  }catch(e){
+    toast('Не удалось сохранить отзыв: '+(e.message||'').slice(0,60));
+  }
 }
 function pickPhoto(){ document.getElementById('photoInput').click(); }
 async function sendPhoto(file){
@@ -815,9 +1055,11 @@ function startVoice(){
 
 /* ---------------------------------------------------------------- chat */
 S.chat = [];
+S.chatFor = null;
 
 async function openChat(prefill){
   if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  if(S.chatFor !== S.vehicle.id){ S.chatFor = S.vehicle.id; S.chat = []; }
   renderChat(prefill);
 }
 
@@ -825,10 +1067,11 @@ function renderChat(prefill){
   const list = S.chat.map(m=>`<div class="card ${m.role==='user'?'soft':''}" style="padding:10px 12px">
     <div class="muted" style="font-size:14px">${m.role==='user'?'Вы':'Агент'}</div>
     <div>${esc(m.text)}</div></div>`).join('') || '<p class="muted">Спросите про причины, проверки или источник чисел.</p>';
-  const quick = ['Почему подшипник?','Что проверить первым?','Откуда цифры?']
-    .map(q=>`<button class="btn soft sm" onclick="sendChat('${q}')">${q}</button>`).join(' ');
+  const top=(S.blocks?.diagnosis?.causes||[]).find(c=>!/не выявлен|не загружен/i.test(c.name||''));
+  const quick = [top?`Почему ${top.name.toLowerCase()}?`:'Почему такой вывод?','Что проверить первым?','Откуда цифры?']
+    .map(q=>`<button class="btn soft sm" data-q="${esc(q)}" onclick="sendChat(this.dataset.q)">${esc(q)}</button>`).join(' ');
   dialog('Агент · '+esc(S.vehicle.name||''),
-    `<div id="chatList" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">${list}</div>
+    `<div id="chatList" role="log" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">${list}</div>
      <div style="display:flex;gap:8px;flex-wrap:wrap">${quick}</div>`,
     `<input class="input" id="chatInput" style="flex:1" placeholder="Написать агенту…"
         onkeydown="if(event.key==='Enter')sendChat(this.value)">
@@ -839,11 +1082,12 @@ function renderChat(prefill){
 async function sendChat(text){
   text = (text||'').trim();
   if(!text) return;
+  if(!S.vehicle) return toast('Сначала выберите автомобиль');
   S.chat.push({role:'user', text});
   renderChat();
   try{
     const r = await api('/api/chat', {method:'POST', body: JSON.stringify({
-      vehicle_id: S.vehicle?.id||'veh-001', diagnosis_id: S.diagnosisId||'', message: text})});
+      vehicle_id: S.vehicle.id, diagnosis_id: S.diagnosisId||'', message: text})});
     S.chat.push({role:'agent', text: r.reply.text});
   }catch(e){
     S.chat.push({role:'agent', text: 'Не удалось ответить: '+e.message});
@@ -858,10 +1102,9 @@ async function render(){
   try{
     if(h==='/login' || (!S.mode && h!=='/login')) return app.innerHTML = renderLogin();
     if(h.startsWith('/fleet')){ app.innerHTML = await renderFleet(); return; }
-    if(h.startsWith('/new')){ app.innerHTML = renderNew(); return; }
+    if(h.startsWith('/new')){ app.innerHTML = renderNew(); wireNew(); return; }
     if(h.startsWith('/vehicle/')){ const id=h.split('/')[2]; app.innerHTML = await renderCockpit(id); return; }
     if(h.startsWith('/source/')){ const [, , sid, page] = h.split('/');
-      if(!S.vehicle) S.vehicle = await api('/api/vehicles/veh-001');
       app.innerHTML = await renderSource(sid, Number(page||1)); return; }
     if(h.startsWith('/economics')){ app.innerHTML = await renderEconomics(); return; }
     app.innerHTML = renderLogin();
