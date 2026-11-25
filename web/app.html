@@ -51,7 +51,7 @@ function header(active){
       <b>${esc(v.name)}</b><span class="badge">${esc(v.plate)}</span>
       <span class="muted">${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км</span></div>` : ''}
     <span class="spacer"></span>
-    <span class="badge ${S.mode==='demo'?'demo':'mode'}">${S.mode==='demo'?'Демо':'ИИ · '+esc(S.caps?.mode||'')}</span>
+    <span class="badge ${S.mode==='demo'?'demo':'mode'}">${S.mode==='demo'?'Демо · запись':(S.mode==='hosted'?'Стенд с ИИ':'Кабинет с ИИ')}</span>
     ${v ? `<span class="chip risk ${esc(S.blocks?.diagnosis?.risk||'')}" id="riskChip">Риск: ${riskWord(S.blocks?.diagnosis?.risk)}</span>
            <button class="btn sm" onclick="showVehicle()">Подробнее об авто</button>` : ''}
     <button class="btn sm" onclick="showCaps()">Возможности</button>
@@ -183,7 +183,10 @@ async function renderCockpit(id){
   <div class="cock">
     <div class="col">
       <section class="card">
-        <div class="badge">Что найдено</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="badge">Что найдено</span>
+          ${b.demo?'<span class="badge demo">Демо: ответ из записи</span>':''}
+        </div>
         <div class="hero" style="margin-top:8px"><p>${esc(d.lead)}</p></div>
         <p class="explain">${mark(d.explain||'')}</p>
         <div class="checks-head" style="margin-top:10px">
@@ -337,7 +340,12 @@ function toggleCheck(btn){
 
 /* ---------------------------------------------------------------- source reader */
 async function renderSource(sourceId, page){
-  const data = await api(`/api/sources/${sourceId}/pages/${page}`);
+  let data;
+  try{
+    data = await api(`/api/sources/${sourceId}/pages/${page}`);
+  }catch(e){
+    data = {source_id: sourceId, page, chunks: [], missing: true};
+  }
   const chunks = data.chunks || [];
   const sections = (S.blocks?.citations||[]).filter(c=>c.source_id===sourceId);
   return `${header('source')}
@@ -350,7 +358,8 @@ async function renderSource(sourceId, page){
     </aside>
     <section class="docpage">
       <p class="sec">${esc(chunks[0]?.title||sourceId)} · стр. ${page}</p>
-      ${chunks.map(c=>`<p>${mark(c.text)}</p>`).join('')}
+      ${chunks.length ? chunks.map(c=>`<p>${mark(c.text)}</p>`).join('')
+        : `<p class="muted">Страница ${page} не размечена в индексе. Перейдите к соседней странице или вернитесь к машине.</p>`}
       <div style="display:flex;gap:10px;margin-top:16px">
         <button class="btn soft" onclick="go('#/source/${esc(sourceId)}/${Math.max(1,page-1)}')">← стр. ${Math.max(1,page-1)}</button>
         <button class="btn soft" onclick="go('#/source/${esc(sourceId)}/${page+1}')">стр. ${page+1} →</button>
