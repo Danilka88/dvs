@@ -78,5 +78,7 @@ def add_document(vehicle_id: str, filename: str, data: bytes, title: str = "") -
         "lang": "RU", "status": "в индексе" if rows else "не распознан",
     })
     pipeline.reset_corpus()
+    # старые диагнозы могли ссылаться на прежний текст — помечаем их недействительными
+    db.execute("DELETE FROM diagnoses WHERE vehicle_id=?", (vehicle_id,))
     return {"document_id": doc_id, "source_id": source_id, "pages": len(pages),
             "chunks": len(rows), "status": "в индексе" if rows else "не распознан"}

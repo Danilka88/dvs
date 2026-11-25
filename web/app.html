@@ -96,6 +96,7 @@ async function renderFleet(){
   <div class="page">
     <h1>Мои автомобили</h1>
     <p class="lead">Парк в работе: сводка, поиск, последние диагнозы.</p>
+    ${S.mode==='hosted'?capsBanner():''}
     <div class="kpis">
       <div class="card kpi"><div class="l">Машин в работе</div><div class="n">${data.total}</div></div>
       <div class="card kpi"><div class="l">Требуют внимания</div><div class="n">${data.attention}</div></div>
@@ -130,6 +131,16 @@ function filterFleet(){
   });
   $('fleetRows').innerHTML = fleetRows(items);
 }
+function capsBanner(){
+  const items = (S.caps?.items||[]).filter(i=>i.status!=='on');
+  if(!items.length) return '';
+  return `<div class="card" style="background:var(--accent-soft);border-color:var(--accent-line);margin-bottom:12px">
+    <b>Что работает на этом стенде</b>
+    <p class="muted" style="margin:4px 0 8px">Часть функций подготовлена заранее — это указано в интерфейсе.</p>
+    ${items.map(i=>`<div style="margin:4px 0">— <b>${esc(i.title)}</b>: ${esc(i.reason||i.status)}. ${esc(i.consequence||'')}</div>`).join('')}
+  </div>`;
+}
+
 function fleetRows(items){
   if(!items.length) return `<div class="empty"><div class="t">Машин нет</div>
     <p class="muted">Добавьте первый автомобиль — и система подтянет документы модели.</p>
