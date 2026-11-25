@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Источник — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="back-link" href="cockpit.html">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    Назад
+  </a>
+
+  <span class="sep" aria-hidden="true"></span>
+
+  <div class="vehicle-id">
+    <span class="name name--trunc" id="docTitle">Руководство по ремонту · Cummins ISF 2.8</span>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="reader-pager">
+    <button class="icon-btn" type="button" id="prevPage" aria-label="Предыдущая страница">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <span class="quote-page" id="docPage">стр. 142 из 268</span>
+    <button class="icon-btn" type="button" id="nextPage" aria-label="Следующая страница">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  </div>
+
+  <span class="lang-badge" id="docLang">RU</span>
+  <span class="scope scope--model" id="docScope">Модель</span>
+
+  <div class="reader-switch" id="transSwitch" hidden role="group" aria-label="Оригинал или перевод">
+    <button type="button" data-view="orig" aria-pressed="false">Оригинал</button>
+    <button type="button" data-view="trans" aria-pressed="true">Перевод</button>
+  </div>
+
+  <button class="btn btn--soft btn--compact" type="button" id="openOrig" hidden>Открыть оригинал</button>
+</header>
+
+<main class="reader-shell">
+
+  <nav class="reader-toc" aria-label="Оглавление документа">
+    <h2>Оглавление</h2>
+    <ol>
+      <li><a href="#s741" data-sec="s741">7.4.1 · Снятие ремня</a></li>
+      <li><a href="#s742" data-sec="s742" aria-current="true">7.4.2 · Генератор</a></li>
+      <li><a href="#s743" data-sec="s743">7.4.3 · Натяжитель</a></li>
+      <li><a href="#s75" data-sec="s75">7.5 · Система смазки</a></li>
+    </ol>
+    <h2 class="h-sec">Другие документы</h2>
+    <ol>
+      <li><a href="#en" data-doc="en">Service manual <span class="lang-badge">EN</span></a></li>
+      <li><a href="#zh" data-doc="zh">Руководство (кит.) <span class="lang-badge">ZH</span></a></li>
+      <li><a href="#act" data-doc="act">Акт ТО 12.03.2025 <span class="scope scope--car">Авто</span></a></li>
+    </ol>
+  </nav>
+
+  <article class="reader-doc" id="readerDoc">
+
+    <!-- ---------- Руководство: страницы 96–142 ---------- -->
+    <div class="reader-sheet" id="docRu">
+      <h1>Генератор</h1>
+      <p class="reader-note" id="unmarkedRu" hidden>Фрагмент не размечен — страница показана без подсветки.</p>
+
+      <h2 id="docRu-s741" data-sec="s741">7.4.1. Снятие ремня</h2>
+      <p>Отпустите натяжитель, снимите ремень и осмотрите его на трещины и расслоение. Работа выполняется на холодном двигателе.</p>
+
+      <h2 id="docRu-s742" data-sec="s742">7.4.2. Генератор</h2>
+      <p>Проверьте осевой люфт шкива генератора при снятом ремне. Номинальный люфт не должен превышать <b>0,5 мм</b>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</p>
+      <p>Перед проверкой убедитесь, что двигатель остыл, а клемма «массы» отсоединена.</p>
+      <blockquote class="quote-hit" id="ruHit">Осевой люфт шкива генератора не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</blockquote>
+      <table>
+        <tbody>
+          <tr><th scope="row">Осевой люфт шкива</th><td>≤ 0,5 мм</td></tr>
+          <tr><th scope="row">Радиальный люфт</th><td>≤ 0,3 мм</td></tr>
+          <tr><th scope="row">Момент затяжки гайки</th><td>85 Н·м</td></tr>
+          <tr><th scope="row">Частота вращения на холостом ходу</th><td>750–800 об/мин</td></tr>
+        </tbody>
+      </table>
+      <p>При обнаружении люфта дальнейшая эксплуатация не рекомендуется: разрушение подшипника приводит к заклиниванию и обрыву ремня.</p>
+
+      <h2 id="docRu-s743" data-sec="s743">7.4.3. Натяжитель</h2>
+      <p>Проверьте плавность хода натяжителя и состояние демпфера. Люфт рычага не допускается.</p>
+
+      <h2 id="docRu-s75" data-sec="s75">7.5. Система смазки</h2>
+      <p>Давление масла на прогретом двигателе — 250–450 кПа. Перед измерением проверьте уровень и состояние масла.</p>
+
+      <p class="reader-note">Страница <span class="js-page">142</span> из 268. Подсветка отмечает фрагмент, на который опирается диагноз.</p>
+    </div>
+
+    <!-- ---------- Патрубок: страница 118 ---------- -->
+    <div class="reader-sheet" id="docPipe" hidden>
+      <h1>Патрубок интеркулера</h1>
+      <p class="reader-note">Фрагмент не размечен — страница показана без подсветки.</p>
+
+      <h2 id="docPipe-s741" data-sec="s741">4.2.1. Осмотр патрубка</h2>
+      <p>Осмотрите патрубок на трещины по кромке хомута. Потёртости и масляный налёт на стыке — признак разгерметизации. Затяжка хомутов <b>8 Н·м</b>, перетяжка даёт трещину по корду.</p>
+      <p>Симптом на этой модели: свист под нагрузкой и рост вибрации на холостом ходу.</p>
+
+      <h2 id="docPipe-s742" data-sec="s742">4.2.2. Проверка под нагрузкой</h2>
+      <p>Прокрутите двигатель и создайте давление наддува на месте. Свист и масляный след на соединении подтверждают разгерметизацию.</p>
+
+      <h2 id="docPipe-s743" data-sec="s743">4.3. Хомуты</h2>
+      <p>Используйте хомуты с цельной лентой. Повторная затяжка пружинного хомута не допускается.</p>
+
+      <h2 id="docPipe-s75" data-sec="s75">4.4. Интеркулер</h2>
+      <p>Проверьте соты на загрязнение и деформацию. Промывайте без высокого давления.</p>
+
+      <p class="reader-note">Страница <span class="js-page">118</span> из 268. 7 случаев на парке из 12 машин этой модели.</p>
+    </div>
+
+    <!-- ---------- Акт ТО: документ машины ---------- -->
+    <div class="reader-sheet" id="docAct" hidden>
+      <h1>Акт ТО от 12.03.2025</h1>
+      <p class="reader-note">Документ этой машины · страница <span class="js-page">2</span> из 4.</p>
+
+      <h2>Работы</h2>
+      <p>Пробег 176 400 км. Замена масла и фильтра, проверка натяжения ремня генератора, диагностика подвески.</p>
+      <p>Замечание механика: «ремень генератора с мелкими трещинами, натяжение в норме — заменить при следующем ТО».</p>
+
+      <table>
+        <tbody>
+          <tr><th scope="row">Натяжение ремня</th><td>9 мм</td></tr>
+          <tr><th scope="row">Масло</th><td>5W-30, 7,2 л</td></tr>
+          <tr><th scope="row">Исполнитель</th><td>Петров С.</td></tr>
+        </tbody>
+      </table>
+
+      <p class="reader-note">Документ этой машины: диагностика опирается на него, когда речь о конкретной истории.</p>
+    </div>
+
+    <!-- ---------- EN: перевод ---------- -->
+    <div class="reader-sheet" id="docEnT" hidden>
+      <div class="trans-banner">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span>
+        <span><b>Перевод с английского.</b> Числа сверены с оригиналом: 128 из 128. При расхождении страница помечается «требует сверки».</span>
+      </div>
+      <h1>Генератор</h1>
+
+      <h2 id="docEnT-s741" data-sec="s741">7.4.1. Снятие ремня</h2>
+      <p>Отпустите натяжитель, снимите ремень и осмотрите его на трещины и расслоение. Работа выполняется на холодном двигателе.</p>
+
+      <h2 id="docEnT-s742" data-sec="s742">7.4.2. Генератор</h2>
+      <p>Проверьте осевой люфт шкива генератора при снятом ремне. Номинальный люфт не должен превышать <b>0,5 мм</b>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</p>
+      <p>Перед проверкой убедитесь, что двигатель остыл, а клемма «массы» отсоединена.</p>
+      <blockquote class="quote-hit">Осевой люфт шкива генератора не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</blockquote>
+      <table>
+        <tbody>
+          <tr><th scope="row">Осевой люфт шкива</th><td>≤ 0,5 мм</td></tr>
+          <tr><th scope="row">Радиальный люфт</th><td>≤ 0,3 мм</td></tr>
+          <tr><th scope="row">Момент затяжки гайки</th><td>85 Н·м</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="docEnT-s743" data-sec="s743">7.4.3. Натяжитель</h2>
+      <p>Проверьте плавность хода натяжителя и состояние демпфера. Люфт рычага не допускается.</p>
+
+      <h2 id="docEnT-s75" data-sec="s75">7.5. Система смазки</h2>
+      <p>Давление масла на прогретом двигателе — 250–450 кПа. Перед измерением проверьте уровень и состояние масла.</p>
+
+      <p class="reader-note">Страница <span class="js-page">88</span> из 184. Перевод выполнен автоматически, числа сверены с оригиналом.</p>
+    </div>
+
+    <!-- ---------- EN: оригинал ---------- -->
+    <div class="reader-sheet" id="docEnO" hidden>
+      <h1>Alternator</h1>
+
+      <h2 id="docEnO-s741" data-sec="s741">7.4.1. Belt removal</h2>
+      <p>Release the tensioner, remove the belt and inspect it for cracks and separation. Work on a cold engine.</p>
+
+      <h2 id="docEnO-s742" data-sec="s742">7.4.2. Alternator</h2>
+      <p>Check the alternator pulley axial play with the belt removed. Nominal play must not exceed <b>0.5 mm</b>. If greater, replace the bearing together with the front cover.</p>
+      <p>Before the check make sure the engine is cold and the ground terminal is disconnected.</p>
+      <blockquote class="quote-hit">The alternator pulley axial play must not exceed <mark>0.5 mm</mark>. If greater, replace the bearing together with the front cover.</blockquote>
+      <table>
+        <tbody>
+          <tr><th scope="row">Pulley axial play</th><td>≤ 0.5 mm</td></tr>
+          <tr><th scope="row">Radial play</th><td>≤ 0.3 mm</td></tr>
+          <tr><th scope="row">Nut tightening torque</th><td>85 N·m</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="docEnO-s743" data-sec="s743">7.4.3. Tensioner</h2>
+      <p>Check the tensioner travel and the damper condition. Lever play is not allowed.</p>
+
+      <h2 id="docEnO-s75" data-sec="s75">7.5. Lubrication system</h2>
+      <p>Oil pressure on a warm engine is 250–450 kPa. Check the oil level and condition before measuring.</p>
+
+      <p class="reader-note">Page <span class="js-page">88</span> of 184 · Service manual, Cummins ISF 2.8.</p>
+    </div>
+
+    <!-- ---------- ZH: перевод ---------- -->
+    <div class="reader-sheet" id="docZhT" hidden>
+      <div class="trans-banner">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span>
+        <span><b>Перевод с китайского.</b> Числа сверены с оригиналом: 214 из 214. При расхождении страница помечается «требует сверки».</span>
+      </div>
+      <h1>Генератор</h1>
+
+      <h2 id="docZhT-s741" data-sec="s741">7.4.1. Снятие ремня</h2>
+      <p>Отпустите натяжитель, снимите ремень и осмотрите его на трещины и расслоение. Работа выполняется на холодном двигателе.</p>
+
+      <h2 id="docZhT-s742" data-sec="s742">7.4.2. Генератор</h2>
+      <p>Снимите ремень и проверьте осевой люфт шкива генератора. Нормативный люфт не должен превышать <b>0,5 мм</b>. При превышении замените подшипник вместе с передней крышкой.</p>
+      <p>Перед проверкой убедитесь, что двигатель остыл, а клемма «массы» отсоединена.</p>
+      <blockquote class="quote-hit">Осевой люфт шкива генератора не должен превышать <mark>0,5 мм</mark>. При превышении замените подшипник вместе с передней крышкой.</blockquote>
+      <table>
+        <tbody>
+          <tr><th scope="row">Осевой люфт шкива</th><td>≤ 0,5 мм</td></tr>
+          <tr><th scope="row">Радиальный люфт</th><td>≤ 0,3 мм</td></tr>
+          <tr><th scope="row">Момент затяжки гайки</th><td>85 Н·м</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="docZhT-s743" data-sec="s743">7.4.3. Натяжитель</h2>
+      <p>Проверьте плавность хода натяжителя и состояние демпфера. Люфт рычага не допускается.</p>
+
+      <h2 id="docZhT-s75" data-sec="s75">7.5. Система смазки</h2>
+      <p>Давление масла на прогретом двигателе — 250–450 кПа. Перед измерением проверьте уровень и состояние масла.</p>
+
+      <p class="reader-note">Страница <span class="js-page">142</span> из 268. Перевод выполнен автоматически, числа сверены с оригиналом.</p>
+    </div>
+
+    <!-- ---------- ZH: оригинал ---------- -->
+    <div class="reader-sheet" id="docZhO" hidden>
+      <h1>发电机</h1>
+
+      <h2 id="docZhO-s741" data-sec="s741">7.4.1. 拆卸皮带</h2>
+      <p>松开张紧器，拆下皮带并检查是否有裂纹和分层。发动机应处于冷却状态。</p>
+
+      <h2 id="docZhO-s742" data-sec="s742">7.4.2. 发电机</h2>
+      <p>拆下皮带后，检查发电机皮带轮的轴向间隙。标准间隙不得超过 <b>0.5 mm</b>。超出时应连同前盖一起更换轴承。</p>
+      <p>检查前请确认发动机已冷却，并断开蓄电池负极。</p>
+      <blockquote class="quote-hit">发电机皮带轮轴向间隙不得超过 <mark>0.5 mm</mark>。超出时应连同前盖一起更换轴承。</blockquote>
+      <table>
+        <tbody>
+          <tr><th scope="row">皮带轮轴向间隙</th><td>≤ 0.5 mm</td></tr>
+          <tr><th scope="row">径向间隙</th><td>≤ 0.3 mm</td></tr>
+          <tr><th scope="row">螺母拧紧力矩</th><td>85 N·m</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="docZhO-s743" data-sec="s743">7.4.3. 张紧器</h2>
+      <p>检查张紧器行程是否平顺以及减振器状态。不允许杠杆有间隙。</p>
+
+      <h2 id="docZhO-s75" data-sec="s75">7.5. 润滑系统</h2>
+      <p>热机机油压力为 250–450 kPa。测量前检查机油液位和状态。</p>
+
+      <p class="reader-note">第 <span class="js-page">142</span> 页，共 268 页。此页来自中文版使用手册。</p>
+    </div>
+  </article>
+
+  <aside class="reader-aside" aria-labelledby="impTitle">
+    <h2 id="impTitle">Что здесь важно</h2>
+
+    <div class="imp" data-imp="gen">
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg></span>
+        <span class="t">Осевой люфт шкива</span>
+        <span class="v">≤ 0,5 мм</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Осевой люфт шкива — норма ≤ 0,5 мм">Добавить в чек-лист</button>
+      </div>
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4z"/><path d="m18 8-1.4-1.4"/></svg></span>
+        <span class="t">Момент затяжки гайки шкива</span>
+        <span class="v">85 Н·м</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Момент затяжки гайки шкива — 85 Н·м">Добавить в чек-лист</button>
+      </div>
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span>
+        <span class="t">Артикул подшипника в сборе</span>
+        <span class="v">2324-01</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Заказать подшипник 2324-01">Добавить в чек-лист</button>
+      </div>
+      <div class="imp-item imp-item--warn">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+        <span class="t">Люфт больше нормы — не эксплуатировать</span>
+        <span class="v">Риск заклинивания</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Проверить люфт шкива до выезда">Добавить в чек-лист</button>
+      </div>
+    </div>
+
+    <div class="imp" data-imp="pipe" hidden>
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg></span>
+        <span class="t">Затяжка хомутов</span>
+        <span class="v">8 Н·м</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Затяжка хомутов патрубка — 8 Н·м">Добавить в чек-лист</button>
+      </div>
+      <div class="imp-item imp-item--warn">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+        <span class="t">Перетяжка даёт трещину по корду</span>
+        <span class="v">Не перетягивать</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Проверить патрубок на трещины">Добавить в чек-лист</button>
+      </div>
+      <p class="reader-note">7 случаев на парке из 12 машин этой модели — статистика модели, не история машины.</p>
+    </div>
+
+    <div class="imp" data-imp="act" hidden>
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg></span>
+        <span class="t">Натяжение ремня</span>
+        <span class="v">9 мм</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Натяжение ремня по акту — 9 мм">Добавить в чек-лист</button>
+      </div>
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4z"/><path d="m18 8-1.4-1.4"/></svg></span>
+        <span class="t">Масло</span>
+        <span class="v">5W-30 · 7,2 л</span>
+        <button class="btn btn--soft btn--compact act" type="button" data-add="Масло по акту — 5W-30, 7,2 л">Добавить в чек-лист</button>
+      </div>
+      <p class="reader-note">Замечание механика: ремень с мелкими трещинами, заменить при следующем ТО.</p>
+    </div>
+
+    <p class="reader-note mt-8">Пункты добавляются в чек-лист кокпита с пометкой «из источника».</p>
+  </aside>
+
+  <div class="reader-bar">
+    <a class="btn btn--primary" href="cockpit.html">Вернуться к машине</a>
+    <span class="note" id="barNote">стр. 142 из 268 · Руководство по ремонту</span>
+    <span class="grow"></span>
+    <span class="reader-note" id="copyStatus" role="status" aria-live="polite"></span>
+    <button class="btn" type="button" id="copyQuote">Скопировать цитату</button>
+  </div>
+</main>
+
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var sheets = Array.prototype.slice.call(document.querySelectorAll('.reader-sheet'));
+    var docTitle = document.getElementById('docTitle');
+    var docPage = document.getElementById('docPage');
+    var docLang = document.getElementById('docLang');
+    var docScope = document.getElementById('docScope');
+    var transSwitch = document.getElementById('transSwitch');
+    var openOrig = document.getElementById('openOrig');
+    var readerDoc = document.getElementById('readerDoc');
+    var barNote = document.getElementById('barNote');
+    var copyStatus = document.getElementById('copyStatus');
+    var prevPage = document.getElementById('prevPage');
+    var nextPage = document.getElementById('nextPage');
+    var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.reader-toc a[data-sec]'));
+    var docLinks = Array.prototype.slice.call(document.querySelectorAll('.reader-toc a[data-doc]'));
+    var imps = Array.prototype.slice.call(document.querySelectorAll('[data-imp]'));
+
+    var DOCS = {
+      gen:  { title: 'Руководство по ремонту · Cummins ISF 2.8', short: 'Руководство по ремонту', total: 268, lang: 'RU', scope: 'Модель', cls: 'scope--model', sheet: 'docRu', defaultPage: 142 },
+      pipe: { title: 'Руководство · система охлаждения', short: 'Руководство · охлаждение', total: 268, lang: 'RU', scope: 'Модель', cls: 'scope--model', sheet: 'docPipe', defaultPage: 118 },
+      act:  { title: 'Акт ТО 12.03.2025', short: 'Акт ТО', total: 4, lang: 'RU', scope: 'Авто', cls: 'scope--car', sheet: 'docAct', defaultPage: 2 },
+      en:   { title: 'Service manual · Cummins ISF 2.8', short: 'Service manual', total: 184, lang: 'EN', scope: 'Модель', cls: 'scope--model', defaultPage: 88 },
+      zh:   { title: 'Руководство (кит.) · Cummins ISF 2.8', short: 'Руководство (кит.)', total: 268, lang: 'ZH', scope: 'Модель', cls: 'scope--model', defaultPage: 142 }
+    };
+
+    var state = { doc: 'gen', view: 'trans', page: 142 };
+    var initialDoc = params.get('doc') || (location.hash === '#en' ? 'en' : location.hash === '#zh' ? 'zh' : 'gen');
+    if (!DOCS[initialDoc]) initialDoc = 'gen';
+    state.doc = initialDoc;
+    state.page = clampPage(parseInt(params.get('page'), 10), DOCS[initialDoc]);
+
+    function clampPage(n, meta) {
+      if (!n || isNaN(n)) return meta.defaultPage;
+      return Math.min(Math.max(n, 1), meta.total);
+    }
+
+    function currentMeta() { return DOCS[state.doc] || DOCS.gen; }
+
+    function sheetId() {
+      if (state.doc === 'gen') return 'docRu';
+      if (state.doc === 'pipe') return 'docPipe';
+      if (state.doc === 'act') return 'docAct';
+      if (state.doc === 'en') return state.view === 'orig' ? 'docEnO' : 'docEnT';
+      if (state.doc === 'zh') return state.view === 'orig' ? 'docZhO' : 'docZhT';
+      return 'docRu';
+    }
+    function currentSheet() { return document.getElementById(sheetId()); }
+
+    function pageText(meta) {
+      if (state.doc === 'en' && state.view === 'orig') return 'page ' + state.page + ' of ' + meta.total;
+      if (state.doc === 'zh' && state.view === 'orig') return '第 ' + state.page + ' 页，共 ' + meta.total + ' 页';
+      return 'стр. ' + state.page + ' из ' + meta.total;
+    }
+
+    function show() {
+      var meta = currentMeta();
+      var id = sheetId();
+      sheets.forEach(function (s) { s.hidden = s.id !== id; });
+
+      docTitle.textContent = meta.title;
+      docPage.textContent = pageText(meta);
+      docLang.textContent = meta.lang;
+      docScope.textContent = meta.scope;
+      docScope.className = 'scope ' + meta.cls;
+      barNote.textContent = pageText(meta) + ' · ' + meta.short;
+
+      var translated = state.doc === 'en' || state.doc === 'zh';
+      transSwitch.hidden = !translated;
+      openOrig.hidden = !translated;
+      openOrig.textContent = state.view === 'orig' ? 'Показать перевод' : 'Открыть оригинал';
+      if (translated) {
+        transSwitch.querySelectorAll('button').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+        });
+      }
+
+      prevPage.disabled = state.page <= 1;
+      nextPage.disabled = state.page >= meta.total;
+
+      docLinks.forEach(function (a) {
+        a.toggleAttribute('aria-current', a.dataset.doc === state.doc);
+      });
+      tocLinks.forEach(function (a) {
+        a.setAttribute('aria-current', String(a.dataset.sec === 's742'));
+      });
+
+      // подсветка только у размеченной страницы 142 руководства
+      var marked = state.doc === 'gen' && state.page === 142;
+      var genHit = document.getElementById('ruHit');
+      if (genHit) genHit.hidden = !marked;
+      var unmarkedRu = document.getElementById('unmarkedRu');
+      if (unmarkedRu) unmarkedRu.hidden = marked;
+
+      // «Что здесь важно» по документу
+      var impKey = state.doc === 'pipe' ? 'pipe' : state.doc === 'act' ? 'act' : 'gen';
+      imps.forEach(function (el) { el.hidden = el.dataset.imp !== impKey; });
+
+      // номера страниц внутри листов
+      var sheet = currentSheet();
+      if (sheet) sheet.querySelectorAll('.js-page').forEach(function (el) { el.textContent = state.page; });
+
+      readerDoc.scrollTop = 0;
+      try { history.replaceState(null, '', '?doc=' + state.doc + '&page=' + state.page); } catch (e) {}
+    }
+
+    function openDoc(name) {
+      if (!DOCS[name]) return;
+      state.doc = name;
+      state.view = 'trans';
+      state.page = DOCS[name].defaultPage;
+      show();
+    }
+
+    tocLinks.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (state.doc === 'act' || state.doc === 'pipe') { openDoc('gen'); }
+        var sheet = currentSheet();
+        var target = sheet.querySelector('[data-sec="' + a.dataset.sec + '"]');
+        if (target) {
+          var top = readerDoc.scrollTop + target.getBoundingClientRect().top - readerDoc.getBoundingClientRect().top - 16;
+          readerDoc.scrollTo({ top: top, behavior: 'smooth' });
+        }
+        tocLinks.forEach(function (x) { x.removeAttribute('aria-current'); });
+        a.setAttribute('aria-current', 'true');
+      });
+    });
+
+    docLinks.forEach(function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); openDoc(a.dataset.doc); });
+    });
+
+    transSwitch.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () { state.view = b.dataset.view; show(); });
+    });
+    openOrig.addEventListener('click', function () {
+      state.view = state.view === 'orig' ? 'trans' : 'orig';
+      show();
+    });
+
+    prevPage.addEventListener('click', function () {
+      if (state.page > 1) { state.page--; show(); }
+    });
+    nextPage.addEventListener('click', function () {
+      if (state.page < currentMeta().total) { state.page++; show(); }
+    });
+
+    document.querySelectorAll('[data-add]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.classList.add('is-done');
+        b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Добавлено';
+        b.disabled = true;
+      });
+    });
+
+    document.getElementById('copyQuote').addEventListener('click', function () {
+      var visible = currentSheet();
+      var hit = visible.querySelector('.quote-hit:not([hidden])');
+      var text = hit ? hit.textContent.replace(/\s+/g, ' ').trim() : '';
+      function done() {
+        copyStatus.textContent = text ? 'Цитата скопирована' : 'На этой странице нет цитаты';
+        setTimeout(function () { copyStatus.textContent = ''; }, 2500);
+      }
+      function fallback() {
+        if (!text) { done(); return; }
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { copyStatus.textContent = 'Не удалось скопировать'; }
+        document.body.removeChild(ta);
+      }
+      if (text && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else {
+        fallback();
+      }
+    });
+
+    show();
+  })();
+</script>
+</body>
+</html>

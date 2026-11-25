@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Стайлгайд — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<main class="page">
+
+  <div class="page-head">
+    <a class="back" href="../index.html">← В галерею</a>
+    <div class="titles">
+      <h1>Стайлгайд</h1>
+      <p class="sub">Токены и компоненты с состояниями. Источник — assets/tokens.css и components.css.</p>
+    </div>
+  </div>
+
+  <!-- ТИПОГРАФИКА -->
+  <h2 class="section-title">Типографика</h2>
+  <section class="card">
+    <div class="sg-type"><span class="sg-t sg-t-h1">Заголовок экрана</span><span class="sg-meta">32 / 700 · --fs-h1</span></div>
+    <div class="sg-type"><span class="sg-t sg-t-h2">Заголовок страницы</span><span class="sg-meta">26 / 650 · --fs-h2</span></div>
+    <div class="sg-type"><span class="sg-t sg-t-display">Главный вывод диагноза</span><span class="sg-meta">24 / 700 · --fs-display</span></div>
+    <div class="sg-type"><span class="sg-t sg-t-h3">Заголовок панели</span><span class="sg-meta">22 / 650 · --fs-h3</span></div>
+    <div class="sg-type"><span class="sg-t sg-t-lg">Ключевое утверждение</span><span class="sg-meta">20 / 600 · --fs-lg</span></div>
+    <div class="sg-type"><span class="sg-t sg-t-body">Основной текст: 18 px, интерлиньяж 1.5</span><span class="sg-meta">18 / 400 · --fs-body</span></div>
+    <div class="sg-type"><span class="sg-t sg-t-sm">Вспомогательный текст, подписи, таблицы</span><span class="sg-meta">16 / 400 · --fs-sm</span></div>
+  </section>
+
+  <section class="card mt-16">
+    <div class="sg-row">
+      <span class="sg-t-body">400 — обычный</span>
+      <span class="sg-t-body sg-w600">600 — полужирный</span>
+      <span class="sg-t-body sg-w650">650 — акцентный</span>
+      <span class="sg-t-body sg-w700">700 — заголовочный</span>
+    </div>
+    <p class="sg-label mt-8">Веса: 400 / 600 / 650 / 700. Межстрочные: 1.2 (плотные строки), 1.35 / 1.5 (текст), 1.55 (страница читателя).</p>
+  </section>
+
+  <!-- ЦВЕТ -->
+  <h2 class="section-title">Цвет</h2>
+  <section class="card">
+    <div class="sg-grid">
+      <div class="sg-cell"><span class="sg-swatch sg-sw-surface"></span><span class="sg-code">surface #FFFFFF</span><span class="sg-label">текст 17.9:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-canvas"></span><span class="sg-code">canvas #EDF0F4</span><span class="sg-label">текст 7.44:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-ink"></span><span class="sg-code">ink #0F172A</span><span class="sg-label">на белом 17.9:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-ink-2"></span><span class="sg-code">ink-2 #35435A</span><span class="sg-label">на белом 10.0:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-ink-3"></span><span class="sg-code">ink-3 #414D64</span><span class="sg-label">на белом 8.5:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-accent"></span><span class="sg-code">accent #1E40AF</span><span class="sg-label">белый текст 8.7:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-accent-soft"></span><span class="sg-code">accent-soft #EFF4FF</span><span class="sg-label">accent-ink 9.4:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-ok-soft"></span><span class="sg-code">success-soft #ECFDF5</span><span class="sg-label">success 7.3:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-mid-soft"></span><span class="sg-code">warning-soft #FFF7ED</span><span class="sg-label">warning 8.1:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-high-soft"></span><span class="sg-code">danger-soft #FEF2F2</span><span class="sg-label">danger 7.6:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-car-soft"></span><span class="sg-code">area.car #E3F2EF</span><span class="sg-label">area.car.ink 8.8:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-model-soft"></span><span class="sg-code">area.model #F3EEFE</span><span class="sg-label">area.model.ink 9.7:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-stepper"></span><span class="sg-code">stepper #E8EEF9</span><span class="sg-label">текст 8.58:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-zone-1"></span><span class="sg-code">zone-1 #F8FAFC</span><span class="sg-label">текст 17.1:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-zone-2"></span><span class="sg-code">zone-2 #F1F5F9</span><span class="sg-label">вторичный 7.8:1</span></div>
+      <div class="sg-cell"><span class="sg-swatch sg-sw-highlight"></span><span class="sg-code">highlight #FEF3C7</span><span class="sg-label">цитата: текст 15.9:1</span></div>
+    </div>
+  </section>
+
+  <!-- ОТСТУПЫ -->
+  <h2 class="section-title">Отступы, радиусы, тени</h2>
+  <section class="card">
+    <div class="sg-space sg-w-4"><i></i><span class="sg-code">4</span></div>
+    <div class="sg-space sg-w-8 mt-8"><i></i><span class="sg-code">8</span></div>
+    <div class="sg-space sg-w-12 mt-8"><i></i><span class="sg-code">12</span></div>
+    <div class="sg-space sg-w-16 mt-8"><i></i><span class="sg-code">16</span></div>
+    <div class="sg-space sg-w-24 mt-8"><i></i><span class="sg-code">24</span></div>
+    <div class="sg-space sg-w-32 mt-8"><i></i><span class="sg-code">32</span></div>
+
+    <div class="sg-row mt-16">
+      <div class="sg-radius sg-r1"></div><span class="sg-code">--r-1 6 · бейдж</span>
+      <div class="sg-radius sg-r2"></div><span class="sg-code">--r-2 10 · кнопка</span>
+      <div class="sg-radius sg-r3"></div><span class="sg-code">--r-3 14 · карточка</span>
+    </div>
+    <div class="sg-row mt-16">
+      <div class="sg-radius sg-r3 sg-sh1"></div><span class="sg-code">sh-1 карточка</span>
+      <div class="sg-radius sg-r3 sg-sh2"></div><span class="sg-code">sh-2 наложение</span>
+      <div class="sg-radius sg-r3 sg-sh3"></div><span class="sg-code">sh-3 drawer</span>
+    </div>
+  </section>
+
+  <!-- КНОПКИ -->
+  <h2 class="section-title">Кнопки</h2>
+  <section class="card">
+    <div class="sg-grid">
+      <div class="sg-cell"><button class="btn btn--primary" type="button">Действие 56</button><span class="sg-label">primary · обычный</span></div>
+      <div class="sg-cell"><button class="btn btn--primary sg-hover-primary" type="button">Действие 56</button><span class="sg-label">primary · hover</span></div>
+      <div class="sg-cell"><button class="btn btn--primary sg-active" type="button">Действие 56</button><span class="sg-label">primary · active (сдвиг 1 px)</span></div>
+      <div class="sg-cell"><button class="btn btn--primary sg-focus-ink" type="button">Действие 56</button><span class="sg-label">primary · focus-visible</span></div>
+      <div class="sg-cell"><button class="btn btn--primary" type="button" disabled>Действие 56</button><span class="sg-label">primary · disabled</span></div>
+
+      <div class="sg-cell"><button class="btn" type="button">Вторичная</button><span class="sg-label">default · обычный</span></div>
+      <div class="sg-cell"><button class="btn sg-hover" type="button">Вторичная</button><span class="sg-label">default · hover</span></div>
+      <div class="sg-cell"><button class="btn sg-focus" type="button">Вторичная</button><span class="sg-label">default · focus-visible</span></div>
+      <div class="sg-cell"><button class="btn" type="button" disabled>Вторичная</button><span class="sg-label">default · disabled</span></div>
+
+      <div class="sg-cell"><button class="btn btn--soft btn--compact" type="button">Компактная 44</button><span class="sg-label">compact · 44</span></div>
+      <div class="sg-cell"><button class="btn btn--quiet btn--compact" type="button">Тихая 44</button><span class="sg-label">quiet · 44</span></div>
+      <div class="sg-cell"><button class="btn btn--ghost" type="button">Призрачная</button><span class="sg-label">ghost · 56</span></div>
+      <div class="sg-cell"><button class="btn btn--accent-outline" type="button">Открыть источник</button><span class="sg-label">accent-outline · второе действие</span></div>
+      <div class="sg-cell">
+        <div class="sg-row">
+          <button class="icon-btn icon-btn--outline" type="button" aria-label="Иконка"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+          <button class="icon-btn icon-btn--outline" type="button" disabled aria-label="Иконка недоступна"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+        </div>
+        <span class="sg-label">icon 44 · обычная и disabled</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ПОЛЯ -->
+  <h2 class="section-title">Поля</h2>
+  <section class="card">
+    <div class="sg-grid">
+      <div class="sg-cell"><div class="field"><label for="sg1">Обычное</label><input class="input" id="sg1" value="А123ВС77"></div></div>
+      <div class="sg-cell"><div class="field"><label for="sg2">В фокусе</label><input class="input sg-focus" id="sg2" value="А123ВС77"></div></div>
+      <div class="sg-cell"><div class="field"><label for="sg3">Ошибка</label><input class="input sg-error" id="sg3" value="X96A31B1M0" aria-invalid="true"><span class="hint hint--error">VIN — 17 символов</span></div></div>
+      <div class="sg-cell"><div class="field"><label for="sg4">Недоступно</label><input class="input" id="sg4" value="Заполнится из 1С" disabled></div></div>
+    </div>
+  </section>
+
+  <!-- ТАБЫ И СТЕППЕР -->
+  <h2 class="section-title">Табы и степпер</h2>
+  <section class="card">
+    <div class="tab-group" role="tablist" aria-label="Пример табов">
+      <button class="tab-line" type="button" role="tab" aria-selected="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Документы <span class="n">6</span></button>
+      <button class="tab-line" type="button" role="tab" aria-selected="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Источник</button>
+    </div>
+    <p class="sg-label mt-8">Таб: 48 px внутри сегментированного контейнера 56. Активный — белая подложка с тенью.</p>
+
+    <div class="stepper sg-stepper">
+      <ol>
+        <li class="is-done"><button type="button"><span class="num">1</span> Проверки <span class="cnt">4 из 4</span></button></li>
+        <li class="arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></li>
+        <li class="is-current"><button type="button"><span class="num">2</span> Уточнения</button></li>
+        <li class="arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></li>
+        <li><button type="button"><span class="num">3</span> Заявка</button></li>
+        <li class="arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></li>
+        <li><button type="button"><span class="num">4</span> Обратная связь</button></li>
+      </ol>
+    </div>
+    <p class="sg-label mt-8">Степпер: пройдено (галочка), текущий (белая карточка), будущие шаги. Высота кнопок — 48 px.</p>
+  </section>
+
+  <!-- ЧЕК-ЛИСТ -->
+  <h2 class="section-title">Чек-лист</h2>
+  <section class="card checks--demo">
+    <div class="sg-checks">
+      <div class="check-row is-done">
+        <button class="cbx" type="button" aria-pressed="true" aria-label="Выполненный пункт"><span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+        <div class="what">
+          <p class="t">Выполненный пункт</p>
+          <p class="s">приглушённая подложка и текст</p>
+          <p class="n"><span class="norm">Норма: 8–10 мм</span></p>
+        </div>
+        <button class="link-btn link-btn--plain ref" type="button">стр. 138</button>
+      </div>
+      <div class="check-row is-next">
+        <button class="cbx" type="button" aria-pressed="false" aria-label="Следующий пункт"><span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+        <div class="what">
+          <p class="t">Следующий пункт</p>
+          <p class="s">акцентная полоса слева</p>
+          <p class="n"><span class="norm">Норма: ≤ 0,5 мм</span></p>
+        </div>
+        <button class="link-btn link-btn--plain ref" type="button">стр. 142</button>
+      </div>
+      <div class="check-row">
+        <button class="cbx" type="button" aria-pressed="false" aria-label="Обычный пункт"><span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+        <div class="what">
+          <p class="t">Обычный пункт</p>
+          <p class="s">белая карточка, контрастный текст</p>
+          <p class="n"><span class="norm">Норма: 250–450 кПа</span></p>
+        </div>
+        <button class="link-btn link-btn--plain ref" type="button">стр. 96</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- БЕЙДЖИ -->
+  <h2 class="section-title">Бейджи и индикаторы</h2>
+  <section class="card">
+    <div class="sg-row">
+      <span class="scope scope--car">Авто</span>
+      <span class="scope scope--model">Модель</span>
+      <span class="lang-badge">RU</span>
+      <span class="lang-badge">EN</span>
+      <span class="lang-badge">ZH</span>
+      <span class="lang-badge lang-badge--trans">ZH → RU</span>
+      <span class="risk-badge risk-badge--high">Высокий</span>
+      <span class="risk-badge risk-badge--mid">Средний</span>
+      <span class="risk-badge risk-badge--low">Низкий</span>
+      <span class="risk-badge risk-badge--done">Готово</span>
+      <span class="ext-badge ext-badge--mcp">MCP</span>
+      <span class="ext-badge ext-badge--web">Web</span>
+      <span class="badge badge--system">1С:ТОиР</span>
+      <span class="badge badge--danger">error</span>
+      <span class="badge badge--demo">abstention</span>
+      <span class="badge badge--accent">demo</span>
+      <span class="attn attn--ok"><span class="attn-dot" aria-hidden="true"></span>Документ обработан</span>
+      <span class="attn attn--warn"><span class="attn-dot" aria-hidden="true"></span>Нужно подтвердить</span>
+      <span class="attn attn--info"><span class="attn-dot" aria-hidden="true"></span>Диагноз обновлён</span>
+      <button class="btn btn--attn" type="button">Нужно уточнить <span class="attn-count">2</span></button>
+    </div>
+    <p class="sg-label mt-12">Область — цвет + слово. Язык — нейтральный бейдж; перевод — пара «ZH → RU». Риск — цвет + иконка + слово. Счётчик — 24 px.</p>
+  </section>
+
+  <!-- ТРИ ПРЕИМУЩЕСТВА -->
+  <h2 class="section-title">Преимущества: перевод, коды, источник</h2>
+
+  <section class="card">
+    <div class="card-head">
+      <h3>Перевод документов</h3>
+      <span class="badge badge--accent">advantage</span>
+    </div>
+    <div class="trans-card">
+      <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span>
+      <div>
+        <p class="t">Перевод документов</p>
+        <p class="s">Китайский и английский → русский</p>
+        <p class="st">268 стр. переведено · числа сверены 214/214</p>
+        <button class="link-btn link-btn--plain lnk" type="button">Как это работает</button>
+      </div>
+    </div>
+
+    <div class="trans-banner mt-12">
+      <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span>
+      <span><b>Перевод с китайского.</b> Числа сверены с оригиналом: 214 из 214. При расхождении страница помечается «требует сверки».</span>
+    </div>
+
+    <div class="trans-banner trans-banner--warn mt-12">
+      <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+      <span><b>Страница требует сверки.</b> Число в переводе не совпало с оригиналом — показываем оригинальный фрагмент.</span>
+    </div>
+  </section>
+
+  <section class="card mt-16">
+    <div class="card-head">
+      <h3>Код неисправности SPN/FMI</h3>
+      <span class="badge">J1939</span>
+    </div>
+    <div class="dtc">
+      <div class="dtc-top">
+        <span class="dtc-code">SPN 100 · FMI 1</span>
+        <span class="risk-badge risk-badge--high dtc-sev">Высокая</span>
+      </div>
+      <p class="dtc-mean">Давление масла ниже нормы</p>
+      <p class="dtc-bind">Cummins ISF 2.8 · 2021 · VIN-диапазон</p>
+      <div class="dtc-steps">
+        <span class="dtc-step"><b>1.</b> Заглушить, проверить уровень масла</span>
+        <span class="dtc-step"><b>2.</b> Замерить давление после прогрева</span>
+      </div>
+      <p class="dtc-quality">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        Справочник J1939 + руководство · распознано по коду
+      </p>
+      <button class="link-btn link-btn--plain dtc-link" type="button">Коды Cummins · стр. 96</button>
+    </div>
+    <p class="sg-label mt-8">Спокойная подложка, обычный кегль, без красных рамок. Если кода нет — карточка не показывается.</p>
+  </section>
+
+  <!-- ЧИТАТЕЛЬ -->
+  <h2 class="section-title">Читатель источника</h2>
+  <section class="card">
+    <blockquote class="quote-hit">Осевой люфт шкива генератора не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</blockquote>
+    <p class="sg-label">Цитируемый абзац — самый контрастный элемент: фон №FEF3C7, рамка №F59E0B, 18 px / 1.55, числа полужирные.</p>
+
+    <div class="imp mt-16">
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg></span>
+        <span class="t">Осевой люфт шкива</span>
+        <span class="v">≤ 0,5 мм</span>
+        <button class="btn btn--soft btn--compact act" type="button">Добавить в чек-лист</button>
+      </div>
+      <div class="imp-item">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <span class="t">Момент затяжки гайки шкива</span>
+        <span class="v">85 Н·м</span>
+        <button class="btn btn--soft btn--compact act is-done" type="button" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Добавлено</button>
+      </div>
+      <div class="imp-item imp-item--warn">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+        <span class="t">Люфт больше нормы — не эксплуатировать</span>
+        <span class="v">Риск заклинивания</span>
+        <button class="btn btn--soft btn--compact act" type="button">Добавить в чек-лист</button>
+      </div>
+    </div>
+
+    <div class="sg-row mt-16">
+      <div class="reader-switch" role="group" aria-label="Оригинал или перевод">
+        <button type="button" aria-pressed="false">Оригинал</button>
+        <button type="button" aria-pressed="true">Перевод</button>
+      </div>
+      <span class="sg-label">Переключатель «Оригинал / Перевод» — 48 px.</span>
+    </div>
+
+    <div class="reader-bar mt-16">
+      <a class="btn btn--primary" href="cockpit.html">Вернуться к машине</a>
+      <span class="note">стр. 142 из 268 · Руководство по ремонту</span>
+      <span class="grow"></span>
+      <button class="btn" type="button">Скопировать цитату</button>
+    </div>
+  </section>
+
+  <!-- ГОЛОС -->
+  <h2 class="section-title">Голосовой ввод</h2>
+  <section class="card">
+    <div class="voice-grid">
+      <div class="voice-demo">
+        <span class="voice-demo-cap">Покой</span>
+        <button class="mic-btn" type="button" aria-label="Голосовой ввод"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button>
+        <span class="sg-label">56×56, контрастная рамка. Голос — в перчатках удобнее.</span>
+      </div>
+      <div class="voice-demo">
+        <span class="voice-demo-cap">Запись</span>
+        <button class="mic-btn is-rec" type="button" aria-label="Идёт запись"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button>
+        <span class="voice-rec"><span class="voice-dot" aria-hidden="true"></span><span class="voice-timer">0:04</span></span>
+        <button class="btn btn--compact" type="button">Стоп</button>
+      </div>
+      <div class="voice-demo voice-demo--wide">
+        <span class="voice-demo-cap">Распознано</span>
+        <div class="voice-card voice-card--static">
+          <p class="voice-text">Распознано: «ремень меняли в прошлом месяце»</p>
+          <div class="voice-actions">
+            <button class="btn btn--primary" type="button">Отправить</button>
+            <button class="btn" type="button">Исправить</button>
+          </div>
+          <p class="voice-note">Можно поправить текст перед отправкой.</p>
+        </div>
+      </div>
+      <div class="voice-demo">
+        <span class="voice-demo-cap">Отправлено</span>
+        <span class="attn attn--ok"><span class="attn-dot" aria-hidden="true"></span>Добавлено в историю машины</span>
+        <span class="sg-label">Ремень меняли в прошлом месяце · 12:41</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ТАБЛИЦА -->
+  <h2 class="section-title">Таблица и полосы</h2>
+  <section class="card">
+    <table class="table">
+      <thead><tr><th scope="col">Параметр</th><th scope="col" class="r">Норма</th><th scope="col" class="r">Факт</th></tr></thead>
+      <tbody>
+        <tr><td>Осевой люфт шкива</td><td class="r">≤ 0,5 мм</td><td class="r">0,8 мм</td></tr>
+        <tr><td>Давление масла</td><td class="r">250–450 кПа</td><td class="r">210 кПа</td></tr>
+      </tbody>
+    </table>
+    <div class="bars mt-16">
+      <div class="bar-row"><div class="top"><span>Диагноз с цитатами</span><b>1,52 ₽</b></div><div class="track"><div class="fill fill-37"></div></div></div>
+      <div class="bar-row"><div class="top"><span>Уточняющие вопросы</span><b>1,39 ₽</b></div><div class="track"><div class="fill fill-34"></div></div></div>
+    </div>
+  </section>
+
+  <!-- ТОКЕНЫ -->
+  <h2 class="section-title">Токены</h2>
+  <section class="card">
+    <table class="table">
+      <thead><tr><th scope="col">Группа</th><th scope="col">Значения</th></tr></thead>
+      <tbody>
+        <tr><td>Кегли</td><td>16 / 18 / 20 / 22 / 24 / 26 / 32</td></tr>
+        <tr><td>Веса</td><td>400 / 600 / 650 / 700</td></tr>
+        <tr><td>Интерлиньяж</td><td>1.2 (плотный) / 1.35 / 1.5 / 1.55 (читатель)</td></tr>
+        <tr><td>Отступы</td><td>4 / 8 / 12 / 16 / 24 / 32</td></tr>
+        <tr><td>Радиусы</td><td>6 / 10 / 14, пилюли — 999</td></tr>
+        <tr><td>Тени</td><td>sh-1 карточка / sh-2 наложение / sh-3 drawer</td></tr>
+        <tr><td>Цели</td><td>56 действие / 48 таб и степпер / 44 компакт и иконка</td></tr>
+        <tr><td>Контраст</td><td>текст ≥ 7:1, вторичный ≥ 7:1, кнопки ≥ 4.5:1</td></tr>
+        <tr><td>Движение</td><td>140 мс, cubic-bezier(.2,.7,.3,1), в reduced-motion — 0</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="next-step">
+    <span class="label">Дальше</span>
+    <span class="hint">Наложения (чат, заявка, вопросы, запись, читалка, подтверждение отправки) — на экране кокпита.</span>
+    <a class="btn" href="cockpit.html">Открыть кокпит</a>
+  </div>
+</main>
+</body>
+</html>

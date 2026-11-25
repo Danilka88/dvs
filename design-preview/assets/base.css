@@ -1,0 +1,60 @@
+/* --------------------------------------------------------------------------
+   База
+   -------------------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--c-canvas);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 { margin: 0; font-weight: 650; letter-spacing: -0.012em; text-wrap: balance; }
+h1 { font-size: var(--fs-h1); line-height: var(--lh-tight); }
+h2 { font-size: var(--fs-h2); line-height: var(--lh-snug); }
+h3 { font-size: var(--fs-h3); line-height: var(--lh-tight); }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--c-accent-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+dl, dd, figure { margin: 0; }
+button { font: inherit; color: inherit; }
+img, svg { display: block; }
+svg { flex: none; }
+mark { background: var(--c-highlight); color: var(--c-ink); padding: 0 4px; border-radius: var(--r-1); box-shadow: 0 0 0 3px var(--c-highlight); white-space: nowrap; }
+
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Фокус и движение
+   -------------------------------------------------------------------------- */
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.btn--primary:focus-visible { outline-color: var(--c-ink); outline-offset: 3px; }
+.input:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .attn-count::after,
+  .attn--ok .attn-dot::after,
+  .attn--warn .attn-dot::after { animation: none !important; opacity: 0 !important; }
+}
+
+/* --------------------------------------------------------------------------

@@ -44,9 +44,9 @@
         <h3>Загрузка · скелетоны, не спиннер</h3>
         <span class="badge">loading</span>
       </div>
-      <div class="skeleton sk-line" style="width:70%"></div>
-      <div class="skeleton sk-line" style="width:92%"></div>
-      <div class="skeleton sk-line" style="width:55%"></div>
+      <div class="skeleton sk-line" class="sk-70"></div>
+      <div class="skeleton sk-line" class="sk-92"></div>
+      <div class="skeleton sk-line" class="sk-55"></div>
       <p class="state-foot">Ищем по руководству и истории машины — обычно 3–5 секунд</p>
     </section>
 
@@ -82,7 +82,7 @@
         <h3>Демо · честная плашка</h3>
         <span class="badge badge--accent">demo</span>
       </div>
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <div class="badge-row">
         <span class="badge badge--demo">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
           Демонстрационные данные
@@ -124,7 +124,7 @@
         <h3>Все проверки выполнены</h3>
         <span class="badge badge--accent">4 из 4</span>
       </div>
-      <div class="checks is-complete" style="background:var(--c-zone-1);border:1px solid var(--c-line);border-radius:var(--r-2);padding:0 12px 8px">
+      <div class="checks is-complete checks--demo">
         <div class="checks-done">
           <span class="txt">Проверки выполнены · 4 из 4</span>
           <button class="btn btn--quiet btn--compact" type="button">Показать</button>
@@ -195,11 +195,11 @@
           </ol>
         </div>
       </div>
-      <div class="consequence" style="margin-top:12px">
+      <div class="consequence mt-12">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="m6.4 6.4 2.8 2.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="4"/></svg>
         <span><b>Агент обновил диагноз:</b> добавлена причина «растяжение ремня»</span>
       </div>
-      <div class="state-actions" style="margin-top:8px">
+      <div class="state-actions mt-8">
         <a class="btn btn--soft btn--compact" href="cockpit.html#chat">Показать, что изменилось</a>
       </div>
       <p class="state-foot">В чате у ответа — строка «Повлияло на: вероятные причины (подшипник 62% → 71%), подсказку в чек-листе». В кокпите блок мягко подсвечивается 1,6 с.</p>
@@ -207,10 +207,98 @@
 
   </div>
 
+  <h2 class="section-title">Преимущества: новые элементы</h2>
+
+  <div class="states">
+
+    <section class="card state" id="translation-check">
+      <div class="card-head">
+        <h3>Перевод · страница требует сверки</h3>
+        <span class="badge">translation</span>
+      </div>
+      <div class="trans-banner trans-banner--warn">
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+        <span><b>Страница требует сверки.</b> Число в переводе не совпало с оригиналом — показываем оригинальный фрагмент.</span>
+      </div>
+      <table class="table">
+        <thead><tr><th scope="col">Фрагмент</th><th scope="col" class="r">Перевод</th><th scope="col" class="r">Оригинал</th></tr></thead>
+        <tbody>
+          <tr><td>Момент затяжки гайки шкива</td><td class="r">85 Н·м</td><td class="r"><b>58 Н·м</b></td></tr>
+        </tbody>
+      </table>
+      <div class="state-actions">
+        <a class="btn btn--primary" href="source.html#zh">Открыть оригинал</a>
+        <button class="btn" type="button">Оставить перевод</button>
+      </div>
+      <p class="state-foot">Расхождение числа — не мелкий шум, а пометка на странице. Перевод не выдаётся за оригинал.</p>
+    </section>
+
+    <section class="card state" id="dtc-unknown">
+      <div class="card-head">
+        <h3>Код не распознан · диагноз по данным ML</h3>
+        <span class="badge">ML · без кода</span>
+      </div>
+      <p class="state-title">Код SPN/FMI не считан — работаем по данным машины</p>
+      <p class="state-text">Вибрация 7,8 мм/с при норме 4,5, давление масла 210 кПа при норме 250–450, в истории — замена ремня. Карточка кода не показывается: нет кода — нет выдуманной расшифровки.</p>
+      <div class="consequence mt-12">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="m6.4 6.4 2.8 2.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="4"/></svg>
+        <span><b>Уверенность средняя.</b> Проверьте люфт шкива и давление масла манометром.</span>
+      </div>
+      <div class="state-actions">
+        <a class="btn" href="cockpit.html">Вернуться в кокпит</a>
+      </div>
+    </section>
+
+    <section class="card state" id="voice">
+      <div class="card-head">
+        <h3>Голосовой ввод · четыре состояния</h3>
+        <span class="badge">voice</span>
+      </div>
+      <div class="voice-grid">
+        <div class="voice-demo">
+          <span class="voice-demo-cap">Покой</span>
+          <button class="mic-btn" type="button" aria-label="Голосовой ввод">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+          </button>
+          <span class="state-foot">56×56, контрастная рамка. Голос — в перчатках удобнее.</span>
+        </div>
+
+        <div class="voice-demo">
+          <span class="voice-demo-cap">Запись</span>
+          <button class="mic-btn is-rec" type="button" aria-label="Идёт запись">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+          </button>
+          <span class="voice-rec"><span class="voice-dot" aria-hidden="true"></span><span class="voice-timer">0:04</span></span>
+          <button class="btn btn--compact" type="button">Стоп</button>
+        </div>
+
+        <div class="voice-demo voice-demo--wide">
+          <span class="voice-demo-cap">Распознано</span>
+          <div class="voice-card voice-card--static">
+            <p class="voice-text">Распознано: «ремень меняли в прошлом месяце»</p>
+            <div class="voice-actions">
+              <button class="btn btn--primary" type="button">Отправить</button>
+              <button class="btn" type="button">Исправить</button>
+            </div>
+            <p class="voice-note">Можно поправить текст перед отправкой.</p>
+          </div>
+        </div>
+
+        <div class="voice-demo">
+          <span class="voice-demo-cap">Отправлено</span>
+          <span class="attn attn--ok"><span class="attn-dot" aria-hidden="true"></span>Добавлено в историю машины</span>
+          <span class="state-foot">Ремень меняли в прошлом месяце · 12:41</span>
+        </div>
+      </div>
+      <p class="state-foot">Кнопка микрофона одного размера с остальными — 56×56. В кокпите — в нижней панели и в поле чата.</p>
+    </section>
+
+  </div>
+
   <h2 class="section-title">Индикаторы внимания</h2>
 
   <section class="card">
-    <p class="state-text" style="margin-bottom:12px">
+    <p class="state-text mb-12">
       Один паттерн на все точки внимания: счётчик отвечает «сколько», подпись — «что именно произошло»,
       мягкая пульсация ловит боковое зрение. Ховер и цвет ничего не решают: в <b>prefers-reduced-motion</b>
       остаётся только счётчик, в монохроме — текст.
