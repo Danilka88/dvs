@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Вход — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<main class="login-shell">
+  <div class="login-card">
+
+    <section class="login-intro">
+      <a class="brand" href="../index.html" title="К списку экранов">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4z"/><path d="m18 8-1.4-1.4"/></svg>
+        </span>
+        <span class="brand-name">Цифровой механик</span>
+      </a>
+
+      <h1>Рабочее место мастера автопарка</h1>
+      <p>Принимает результат ML-диагностики двигателя, объясняет дефект, находит процедуру в руководстве со ссылкой на страницу и собирает заявку на дефектовку в 1С:ТОиР.</p>
+
+      <div class="facts">
+        <span class="fact">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          Ответ со ссылкой на страницу руководства
+        </span>
+        <span class="fact">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          Весь рабочий экран — без прокрутки
+        </span>
+        <span class="fact">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          Заявка заполнена и уходит в 1С:ТОиР в один клик
+        </span>
+      </div>
+    </section>
+
+    <form class="login-form" action="fleet.html">
+      <h2>Вход в смену</h2>
+
+      <div class="roles" role="group" aria-label="Роль">
+        <button class="role" type="button" aria-pressed="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4z"/></svg>
+          Механик
+        </button>
+        <button class="role" type="button" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M6 21V7l6-4 6 4v14"/><path d="M10 21v-6h4v6"/></svg>
+          Мастер
+        </button>
+      </div>
+
+      <div class="field">
+        <label for="login">Логин</label>
+        <input class="input" id="login" name="login" value="ivanov" autocomplete="username">
+      </div>
+
+      <div class="field">
+        <label for="pass">Пароль</label>
+        <input class="input" id="pass" name="pass" type="password" value="mehanik" autocomplete="current-password">
+      </div>
+
+      <button class="btn btn--primary" type="submit">Войти</button>
+
+      <p class="login-hint">После входа откроются ваши машины — кокпит запускается из списка.</p>
+
+      <p class="login-hint"><b>Демо-доступ:</b> любой логин и пароль. Роль меняет только вид — данные общие.</p>
+    </form>
+  </div>
+</main>
+
+<script>
+  document.querySelectorAll('.role').forEach(function (r) {
+    r.addEventListener('click', function () {
+      document.querySelectorAll('.role').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      r.setAttribute('aria-pressed', 'true');
+    });
+  });
+</script>
+</body>
+</html>

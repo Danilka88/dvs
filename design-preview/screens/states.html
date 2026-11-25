@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Состояния — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<main class="page">
+
+  <div class="page-head">
+    <a class="back" href="fleet.html">← Мои автомобили</a>
+    <div class="titles">
+      <h1>Состояния</h1>
+      <p class="sub">То, что обычно забывают нарисовать, а потом оно выглядит как поломка</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">Состояния экрана</h2>
+
+  <div class="states">
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Пусто · машин ещё нет</h3>
+        <span class="badge">empty</span>
+      </div>
+      <p class="state-title">Пока нет машин — добавьте первый автомобиль</p>
+      <p class="state-text">Пустое состояние «Моих автомобилей»: не пустой экран, а вход в онбординг. Полный вид — <a class="link-btn link-btn--plain" href="fleet.html#empty">fleet.html#empty</a>.</p>
+      <div class="state-actions">
+        <a class="btn btn--primary" href="onboarding-1.html">Добавить автомобиль</a>
+        <a class="btn" href="fleet.html">Мои автомобили</a>
+      </div>
+    </section>
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Загрузка · скелетоны, не спиннер</h3>
+        <span class="badge">loading</span>
+      </div>
+      <div class="skeleton sk-line" style="width:70%"></div>
+      <div class="skeleton sk-line" style="width:92%"></div>
+      <div class="skeleton sk-line" style="width:55%"></div>
+      <p class="state-foot">Ищем по руководству и истории машины — обычно 3–5 секунд</p>
+    </section>
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Ошибка · понятный текст и кнопка</h3>
+        <span class="badge badge--danger">error</span>
+      </div>
+      <p class="state-title">Не удалось получить ответ модели</p>
+      <p class="state-text">Сервис не ответил за 20 секунд. Данные машины сохранены, повтор ничего не потеряет.</p>
+      <div class="state-actions">
+        <button class="btn btn--primary" type="button">Повторить</button>
+        <button class="btn" type="button">Работать без модели</button>
+      </div>
+    </section>
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Отказ · «в документации не нашёл»</h3>
+        <span class="badge badge--demo">abstention</span>
+      </div>
+      <p class="state-title">В руководстве нет процедуры для этого кода</p>
+      <p class="state-text">Нашёл только общее описание узла (стр. 118). Точного норматива в документации нет — не буду выдумывать.</p>
+      <div class="state-actions">
+        <button class="btn btn--primary" type="button">Что проверить вручную</button>
+        <button class="btn" type="button">Загрузить другой документ</button>
+      </div>
+      <p class="state-foot">Уверенность: <b>низкая</b> · источник: Руководство, стр. 118 <span class="scope scope--model">Модель</span></p>
+    </section>
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Демо · честная плашка</h3>
+        <span class="badge badge--accent">demo</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+        <span class="badge badge--demo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          Демонстрационные данные
+        </span>
+        <span class="badge">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="m6.4 6.4 2.8 2.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="4"/></svg>
+          ответ из записи
+        </span>
+        <span class="badge badge--demo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+          векторный поиск выключен · BM25
+        </span>
+      </div>
+      <p class="state-text">Плашка висит на всех экранах демо-режима. Она не мешает работе, но снимает вопрос «это правда или запись».</p>
+    </section>
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Оффлайн · BM25</h3>
+        <span class="badge">offline</span>
+      </div>
+      <p class="state-title">Сеть недоступна — работаю по локальному индексу</p>
+      <p class="state-text">Руководство и история машины уже на устройстве: поиск идёт по BM25, без векторного индекса и веб-источников. В ответах будет пометка «офлайн».</p>
+      <div class="state-actions">
+        <button class="btn btn--primary" type="button">Продолжить офлайн</button>
+        <button class="btn" type="button">Повторить подключение</button>
+      </div>
+      <p class="state-foot">Когда сеть вернётся, очередь синхронизируется: <b>2 записи</b> ждут отправки.</p>
+    </section>
+
+  </div>
+
+  <h2 class="section-title">Состояния процесса</h2>
+
+  <div class="states">
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Все проверки выполнены</h3>
+        <span class="badge badge--accent">4 из 4</span>
+      </div>
+      <div class="checks is-complete" style="background:var(--c-zone-1);border:1px solid var(--c-line);border-radius:var(--r-2);padding:0 12px 8px">
+        <div class="checks-done">
+          <span class="txt">Проверки выполнены · 4 из 4</span>
+          <button class="btn btn--quiet btn--compact" type="button">Показать</button>
+        </div>
+        <div class="checks-next">
+          <p>Проверки закрыты — дальше уточнения и заявка.</p>
+          <div class="row">
+            <a class="btn btn--primary" href="cockpit.html#questions">Дальше — ответить на 2 вопроса</a>
+            <a class="btn" href="cockpit.html#request">Можно сразу сформировать заявку</a>
+          </div>
+        </div>
+      </div>
+      <p class="state-foot">Список свернулся в строку с «Показать» — место уходит следующему шагу. В кокпите это происходит автоматически на четвёртой отметке.</p>
+    </section>
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Вопросы отвечены</h3>
+        <span class="badge badge--accent">2 из 2</span>
+      </div>
+      <div class="q-list">
+        <article class="q-card is-answered">
+          <p class="q-num">Вопрос 1 · отвечено</p>
+          <p class="q-title">Стук появляется только на холодную?</p>
+          <div class="q-opts">
+            <button class="q-opt" type="button" aria-pressed="true"><span>Да, только на холодную</span><span class="tag">рекомендуем</span></button>
+            <button class="q-opt" type="button" aria-pressed="false">Нет, постоянно</button>
+          </div>
+        </article>
+        <article class="q-card is-answered">
+          <p class="q-num">Вопрос 2 · отвечено</p>
+          <p class="q-title">Давление масла мерили после прогрева?</p>
+          <div class="q-opts">
+            <button class="q-opt" type="button" aria-pressed="false"><span>Да, после прогрева</span><span class="tag">рекомендуем</span></button>
+            <button class="q-opt" type="button" aria-pressed="true">Нет, на холодную</button>
+          </div>
+        </article>
+      </div>
+      <div class="q-foot">
+        <span class="q-count">2 из 2 отвечено</span>
+        <button class="btn btn--primary" type="button">Пересчитать диагноз</button>
+      </div>
+      <p class="state-foot">После пересчёта меняется порядок причин и подсказка в чек-листе; в чате — строка «Повлияло на: вероятные причины».</p>
+    </section>
+
+    <section class="card state">
+      <div class="card-head">
+        <h3>Чат изменил диагноз</h3>
+        <span class="badge badge--accent">chat → cockpit</span>
+      </div>
+      <div class="attn-grid">
+        <div>
+          <p class="section-label">До</p>
+          <ol class="causes">
+            <li class="cause cause--top"><span class="rank">1.</span><span class="name">Подшипник генератора</span><span class="pct">62%</span></li>
+            <li class="cause"><span class="rank">2.</span><span class="name">Засорён маслоприёмник</span><span class="pct">21%</span></li>
+            <li class="cause"><span class="rank">3.</span><span class="name">Натяжение ремня</span><span class="pct">12%</span></li>
+            <li class="cause"><span class="rank">4.</span><span class="name">Датчик давления</span><span class="pct">5%</span></li>
+          </ol>
+        </div>
+        <div>
+          <p class="section-label">После сообщения «ремень меняли в прошлом месяце»</p>
+          <ol class="causes">
+            <li class="cause cause--top"><span class="rank">1.</span><span class="name">Подшипник генератора</span><span class="pct">71%</span></li>
+            <li class="cause"><span class="rank">2.</span><span class="name">Засорён маслоприёмник</span><span class="pct">21%</span></li>
+            <li class="cause"><span class="rank">3.</span><span class="name">Растяжение ремня</span><span class="pct">9%</span></li>
+            <li class="cause"><span class="rank">4.</span><span class="name">Датчик давления</span><span class="pct">5%</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="consequence" style="margin-top:12px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="m6.4 6.4 2.8 2.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="4"/></svg>
+        <span><b>Агент обновил диагноз:</b> добавлена причина «растяжение ремня»</span>
+      </div>
+      <div class="state-actions" style="margin-top:8px">
+        <a class="btn btn--soft btn--compact" href="cockpit.html#chat">Показать, что изменилось</a>
+      </div>
+      <p class="state-foot">В чате у ответа — строка «Повлияло на: вероятные причины (подшипник 62% → 71%), подсказку в чек-листе». В кокпите блок мягко подсвечивается 1,6 с.</p>
+    </section>
+
+  </div>
+
+  <h2 class="section-title">Индикаторы внимания</h2>
+
+  <section class="card">
+    <p class="state-text" style="margin-bottom:12px">
+      Один паттерн на все точки внимания: счётчик отвечает «сколько», подпись — «что именно произошло»,
+      мягкая пульсация ловит боковое зрение. Ховер и цвет ничего не решают: в <b>prefers-reduced-motion</b>
+      остаётся только счётчик, в монохроме — текст.
+    </p>
+
+    <div class="attn-grid">
+      <div class="attn-demo">
+        <button class="btn btn--attn" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Нужно уточнить
+          <span class="attn-count" aria-label="Два вопроса">2</span>
+        </button>
+        <span class="cap">Кнопка в панели действий кокпита: «Нужно уточнить» + счётчик вопросов</span>
+      </div>
+
+      <div class="attn-demo">
+        <span class="attn attn--ok"><span class="attn-dot" aria-hidden="true"></span>Заявка готова</span>
+        <span class="cap">Готово — действие мастера больше не нужно, но результат виден</span>
+      </div>
+
+      <div class="attn-demo">
+        <span class="attn attn--ok"><span class="attn-dot" aria-hidden="true"></span>Документ обработан</span>
+        <span class="cap">Статус загрузки: разбор закончился, можно не ждать</span>
+      </div>
+
+      <div class="attn-demo">
+        <span class="attn attn--warn"><span class="attn-dot" aria-hidden="true"></span>Нужно подтвердить причину</span>
+        <span class="attn-count" aria-label="Одно действие">1</span>
+        <span class="cap">Блокирует заявку: без подтверждения она не уйдёт в 1С:ТОиР</span>
+      </div>
+
+      <div class="attn-demo">
+        <span class="risk-badge risk-badge--mid">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 16h.01"/></svg>
+          Требует внимания
+        </span>
+        <span class="cap">Строка в «Моих автомобилях»: риск + слово, не только цвет</span>
+      </div>
+
+      <div class="attn-demo">
+        <span class="badge badge--system">1С:ТОиР</span>
+        <span class="attn attn--ok"><span class="attn-dot" aria-hidden="true"></span>Отправлено</span>
+        <span class="cap">Целевая система названа явно: не «ТОиР», а 1С:ТОиР</span>
+      </div>
+    </div>
+
+    <p class="state-foot">Пульсация — 2,6 с, масштаб 1 → 1,28, прозрачность 0,55 → 0. Ничего не мигает быстрее трёх раз в секунду.</p>
+  </section>
+
+  <h2 class="section-title">Легенда областей знания</h2>
+  <section class="card">
+    <div class="attn-grid">
+      <div class="attn-demo">
+        <span class="scope scope--car">Авто</span>
+        <span class="cap">Документы, записи и история конкретной машины: акты, наряды, фото, заметки мастера</span>
+      </div>
+      <div class="attn-demo">
+        <span class="scope scope--model">Модель</span>
+        <span class="cap">Общие знания марки и модели: руководство, регламент парка, типовые случаи</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="next-step">
+    <span class="label">Дальше</span>
+    <span class="hint">Самое частое и самое дорогое состояние — «отказ»: мастер должен уйти с конкретным ручным планом, а не с пустым экраном.</span>
+    <a class="btn" href="cockpit.html">Вернуться в кокпит</a>
+  </div>
+</main>
+</body>
+</html>

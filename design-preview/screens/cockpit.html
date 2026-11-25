@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Кокпит мастера — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ======================= ШАПКА ======================= -->
+  <header class="topbar">
+    <a class="brand" href="../index.html" title="К списку экранов">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4z"/><path d="m18 8-1.4-1.4"/></svg>
+      </span>
+      <span class="brand-name">Цифровой механик</span>
+    </a>
+
+    <span class="sep" aria-hidden="true"></span>
+
+    <a class="back-link" href="fleet.html">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      Мои автомобили
+    </a>
+
+    <div class="vehicle-line">
+      <span class="name">ГАЗель Next</span>
+      <span class="plate">А123ВС77</span>
+      <span class="dot" aria-hidden="true">·</span>
+      <span class="vl-meta">2021</span>
+      <span class="dot" aria-hidden="true">·</span>
+      <span class="vl-meta">Cummins 2.8</span>
+      <span class="dot" aria-hidden="true">·</span>
+      <span class="vl-meta">184 320 км</span>
+    </div>
+
+    <div class="spacer"></div>
+
+    <span class="chip chip--risk" title="Риск отказа в рейсе">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      Риск: средний
+    </span>
+
+    <button class="btn btn--soft btn--compact" type="button" data-open="vehicle">Подробнее об авто</button>
+
+    <span class="avatar" title="Мастер · Иванов П.">ИП</span>
+  </header>
+
+  <!-- ======================= РАБОЧАЯ ОБЛАСТЬ ======================= -->
+  <main class="workspace workspace--2">
+
+    <!-- ---------- ОСНОВНАЯ ЗОНА ---------- -->
+    <div class="col col--grow">
+      <section class="card card--grow work" aria-label="Диагноз, проверки и быстрые действия">
+
+        <div class="update-banner" id="updateBanner" hidden>
+          <span class="attn attn--info"><span class="attn-dot" aria-hidden="true"></span>Диагноз обновлён</span>
+          <span id="bannerText">Добавлена причина <b>растяжение ремня</b> · подшипник 62% → 71%</span>
+          <button class="btn btn--soft btn--compact" type="button" id="showChanges">Показать, что изменилось</button>
+          <button class="icon-btn close" type="button" id="closeBanner" aria-label="Скрыть уведомление">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- диагноз текстом -->
+        <div class="diagnosis">
+          <div class="dx-hero">
+            <p class="dx-lead">Вибрация и низкое давление масла — вероятнее всего, изнашивается подшипник генератора.</p>
+          </div>
+          <p class="dx-text">Вибрация <mark>7,8 мм/с</mark> при норме <mark>4,5</mark> — в 1,7 раза выше. У машин этой модели с износом подшипника картина была такой же в <mark>62%</mark> случаев.</p>
+
+          <div class="dx-causes">
+            <div class="causes-head">
+              <h2>Вероятные причины</h2>
+              <span class="sub">оценка модели по осмотру</span>
+            </div>
+            <ol class="causes">
+              <li class="cause cause--top">
+                <span class="rank" aria-hidden="true">1.</span>
+                <span class="name">Подшипник генератора</span>
+                <span class="pct">62%</span>
+                <button class="link-btn link-btn--plain probe" type="button" data-reader="gen" data-page="142">Проверить</button>
+              </li>
+              <li class="cause">
+                <span class="rank" aria-hidden="true">2.</span>
+                <span class="name">Засорён маслоприёмник</span>
+                <span class="pct">21%</span>
+                <button class="link-btn link-btn--plain probe" type="button">Проверить</button>
+              </li>
+              <li class="cause">
+                <span class="rank" aria-hidden="true">3.</span>
+                <span class="name">Натяжение ремня</span>
+                <span class="pct">12%</span>
+              </li>
+              <li class="cause">
+                <span class="rank" aria-hidden="true">4.</span>
+                <span class="name">Датчик давления</span>
+                <span class="pct">5%</span>
+              </li>
+            </ol>
+          </div>
+
+          <p class="consequence">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            <span><b>Если не проверить:</b> заклинивание генератора, обрыв ремня, отказ в рейсе.</span>
+          </p>
+        </div>
+
+        <nav class="stepper" aria-label="Этапы работы">
+          <ol>
+            <li class="is-current">
+              <button type="button" data-step="checks">
+                <span class="num">1</span> Проверки
+                <span class="cnt" id="stepCount">1 из 4</span>
+              </button>
+            </li>
+            <li class="arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></li>
+            <li>
+              <button type="button" data-step="questions">
+                <span class="num">2</span> Уточнения
+              </button>
+            </li>
+            <li class="arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></li>
+            <li>
+              <button type="button" data-step="request">
+                <span class="num">3</span> Заявка
+              </button>
+            </li>
+            <li class="arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></li>
+            <li>
+              <button type="button" data-step="feedback">
+                <span class="num">4</span> Обратная связь
+              </button>
+            </li>
+          </ol>
+        </nav>
+
+        <div class="bottom-grid">
+        <!-- проверки -->
+        <section class="checks" aria-label="Что проверить">
+          <div class="checklist">
+            <div class="check-row is-done">
+              <button class="cbx" type="button" aria-pressed="true" aria-label="Натяжение ремня генератора — выполнено">
+                <span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+              </button>
+              <div class="what">
+                <p class="t">Натяжение ремня генератора</p>
+                <p class="s">проверить прогиб и трещины</p>
+                <p class="n"><span class="norm">Норма: 8–10 мм</span></p>
+              </div>
+              <button class="link-btn link-btn--plain ref" type="button" data-reader="gen" data-page="138" aria-label="Открыть страницу 138">стр. 138</button>
+            </div>
+
+            <div class="check-row">
+              <button class="cbx" type="button" aria-pressed="false" aria-label="Люфт шкива генератора — отметить выполненным">
+                <span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+              </button>
+              <div class="what">
+                <p class="t">Люфт шкива генератора</p>
+                <p class="s">покачать шкив, оценить осевой люфт</p>
+                <p class="n"><span class="norm">Норма: ≤ 0,5 мм</span></p>
+              </div>
+              <button class="link-btn link-btn--plain ref" type="button" data-reader="gen" data-page="142" aria-label="Открыть страницу 142">стр. 142</button>
+            </div>
+
+            <div class="check-row">
+              <button class="cbx" type="button" aria-pressed="false" aria-label="Давление масла на холостом ходу — отметить выполненным">
+                <span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+              </button>
+              <div class="what">
+                <p class="t">Давление масла на холостом ходу</p>
+                <p class="s">замер по манометру после прогрева</p>
+                <p class="n"><span class="norm">Норма: 250–450 кПа</span></p>
+              </div>
+              <button class="link-btn link-btn--plain ref" type="button" data-reader="gen" data-page="96" aria-label="Открыть страницу 96">стр. 96</button>
+            </div>
+
+            <div class="check-row">
+              <button class="cbx" type="button" aria-pressed="false" aria-label="Состояние маслоприёмника — отметить выполненным">
+                <span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+              </button>
+              <div class="what">
+                <p class="t">Состояние маслоприёмника</p>
+                <p class="s">снять поддон, осмотреть сетку</p>
+                <p class="n"><span class="norm">Норма: без отложений</span></p>
+              </div>
+              <button class="link-btn link-btn--plain ref" type="button" data-reader="gen" data-page="104" aria-label="Открыть страницу 104">стр. 104</button>
+            </div>
+          </div>
+
+          <p class="checks-hint" id="checksHint">Дальше: <b>люфт шкива</b> — стр. 142</p>
+
+          <div class="checks-done">
+            <span class="txt">Проверки выполнены · 4 из 4</span>
+            <button class="btn btn--quiet btn--compact" type="button" id="showChecks">Показать</button>
+          </div>
+          <div class="checks-next">
+            <p>Проверки закрыты — дальше уточнения и заявка.</p>
+            <div class="row">
+              <button class="btn btn--primary" type="button" data-open="questions">Дальше — ответить на 2 вопроса</button>
+              <button class="btn" type="button" data-open="request">Можно сразу сформировать заявку</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- быстрые действия -->
+        <section class="quick" aria-labelledby="quickTitle">
+          <div class="quick-head">
+            <h2 id="quickTitle">Быстрые действия</h2>
+            <span class="sub">агент предлагает — вы решаете</span>
+          </div>
+          <div class="quick-list">
+            <div class="quick-card quick-card--first">
+              <span class="nic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+              <div class="qbody">
+                <p class="t">Сформировать заявку</p>
+                <p class="why">уйдёт в 1С:ТОиР</p>
+              </div>
+              <button class="btn btn--soft act" type="button" data-open="request">Сделать</button>
+            </div>
+
+            <div class="quick-card">
+              <span class="nic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+              <div class="qbody">
+                <p class="t">Проверить патрубок</p>
+                <p class="why">7 случаев на модели</p>
+              </div>
+              <button class="btn btn--soft act" type="button" data-reader="pipe" data-page="118">Проверить</button>
+            </div>
+
+            <div class="quick-card">
+              <span class="nic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+              <div class="qbody">
+                <p class="t">Открыть акт ТО</p>
+                <p class="why">4 страницы акта</p>
+              </div>
+              <button class="btn btn--soft act" type="button" data-reader="act">Открыть</button>
+            </div>
+          </div>
+        </section>
+        </div>
+      </section>
+    </div>
+
+    <!-- ---------- ПРАВАЯ КОЛОНКА: табы ---------- -->
+    <div class="col">
+      <section class="card side card--grow" aria-label="Документы и источник">
+
+        <div class="side-tabs">
+          <div class="tab-group" role="tablist" aria-label="Документы и источник">
+            <button class="tab-line" type="button" role="tab" id="tabDocs" aria-controls="panelDocs" aria-selected="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+              Документы <span class="n">6</span>
+            </button>
+            <button class="tab-line" type="button" role="tab" id="tabSource" aria-controls="panelSource" aria-selected="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              Источник
+            </button>
+          </div>
+        </div>
+
+        <!-- панель: документы -->
+        <div class="tab-panel" id="panelDocs" role="tabpanel" aria-labelledby="tabDocs" hidden>
+          <p class="docs-status">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            6 из 6 в индексе
+          </p>
+          <ul class="docs">
+            <li class="group-head group--car">
+              <span class="gicon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14"/><path d="M6 17V9l2-4h8l2 4v8"/><path d="M9 17v2"/><path d="M15 17v2"/></svg>
+              </span>
+              Этот автомобиль
+              <span class="gcount">4</span>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+              <div><p class="nm">Акт ТО 12.03.2025</p><p class="mt"><span class="txt">PDF · 4 стр. · разобран</span></p></div>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+              <div><p class="nm">Скан ТО 2024</p><p class="mt"><span class="txt">скан · 12 стр. · OCR</span></p></div>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L5 22"/></svg></span>
+              <div><p class="nm">Фото генератора</p><p class="mt"><span class="txt">JPEG · разобран</span></p></div>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+              <div><p class="nm">2 записи истории</p><p class="mt"><span class="txt">наряды · ремень, масло</span></p></div>
+            </li>
+
+            <li class="group-head group--model">
+              <span class="gicon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </span>
+              Марка и модель
+              <span class="gcount">2</span>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg></span>
+              <div><p class="nm">Руководство</p><p class="mt"><span class="txt">PDF · 268 стр.</span></p></div>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg></span>
+              <div><p class="nm">Типовые случаи</p><p class="mt"><span class="txt">7 проблем · 12 машин</span></p></div>
+            </li>
+
+            <li class="group-head group--ext">
+              <span class="gicon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m6.4 6.4 2.8 2.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="4"/><path d="M12 22v-2"/></svg>
+              </span>
+              Внешние источники
+              <span class="gcount">2</span>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span>
+              <div>
+                <p class="nm">Каталог запчастей <span class="ext-badge ext-badge--mcp">MCP</span></p>
+                <p class="mt"><span class="txt">подключено · 09:12</span></p>
+              </div>
+            </li>
+            <li class="doc">
+              <span class="ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="m2 12 20 0"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+              <div>
+                <p class="nm">Форум по ремонту <span class="ext-badge ext-badge--web">Web</span></p>
+                <p class="mt"><span class="txt">подключено · вчера</span></p>
+              </div>
+            </li>
+
+            <li class="docs-connect">
+              <button class="src-connect" type="button" data-open="sources">
+                <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span>
+                <span>
+                  <span class="t">Подключить источники</span>
+                  <span class="s">MCP-серверы и поиск</span>
+                </span>
+                <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </li>
+          </ul>
+          <div class="docs-foot">
+            <button class="btn btn--soft" type="button" id="uploadDoc">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              Загрузить документ
+            </button>
+          </div>
+        </div>
+
+        <!-- панель: источник -->
+        <div class="tab-panel source" id="panelSource" role="tabpanel" aria-labelledby="tabSource">
+          <div class="source-head">
+            <span class="pager">
+              <button class="icon-btn" type="button" aria-label="Предыдущая страница" id="prevPage">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <span class="num" id="pgNum">142 / 268</span>
+              <button class="icon-btn" type="button" aria-label="Следующая страница" id="nextPage">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </span>
+          </div>
+
+          <div class="source-body">
+            <div class="quote">
+              <p class="quote-ref">
+                <span>Руководство · ISF 2.8 · § 7.4.2</span>
+                <span class="scope scope--model">Модель</span>
+              </p>
+              <p class="quote-text">Проверьте осевой люфт шкива генератора при снятом ремне. Номинальный люфт не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</p>
+              <p class="quote-text quote-extra">Перед проверкой убедитесь, что двигатель остыл, а клемма «массы» отсоединена.</p>
+            </div>
+
+            <table class="norms">
+              <thead><tr><th scope="col">Параметр</th><th scope="col">Норма</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Осевой люфт шкива</th><td>≤ 0,5 мм</td></tr>
+                <tr><th scope="row">Радиальный люфт</th><td>≤ 0,3 мм</td></tr>
+                <tr><th scope="row">Момент затяжки гайки</th><td>85 Н·м</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="source-cases">
+            <p class="section-label">Похожие случаи <span class="meta">по модели · 12 машин</span></p>
+            <ul class="cases">
+              <li class="case"><span class="n">7×</span><span class="t">трещина патрубка интеркулера</span></li>
+              <li class="case"><span class="n">3×</span><span class="t">износ подушки двигателя</span></li>
+            </ul>
+            <p class="cases-more">ещё 7 случаев на модели</p>
+          </div>
+
+          <div class="ext-section">
+            <p class="section-label">Внешние источники</p>
+            <div class="ext-card">
+              <div class="ext-card-head">
+                <span class="ext-ic" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m6.4 6.4 2.8 2.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="4"/><path d="M12 22v-2"/></svg>
+                </span>
+                <span class="ext-name">Каталог запчастей</span>
+                <span class="ext-badge ext-badge--mcp">MCP</span>
+              </div>
+              <p class="ext-card-meta">Артикул 2324-01 · Cummins ISF 2.8</p>
+              <p class="ext-card-status">подключено · 24.11</p>
+            </div>
+          </div>
+
+          <div class="source-foot">
+            <span class="trace">score <b>0,87</b> · чанк <b>4/12</b></span>
+            <button class="link-btn link-btn--plain" type="button" data-reader="gen" data-page="142" aria-label="Открыть страницу 142 в читалке">Открыть</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ======================= ПАНЕЛЬ ДЕЙСТВИЙ ======================= -->
+  <footer class="actions">
+    <button class="btn btn--primary" type="button" data-open="request">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Сформировать заявку
+    </button>
+
+    <button class="btn btn--attn" type="button" data-open="questions">
+      Нужно уточнить
+      <span class="attn-count" aria-label="Два вопроса">2</span>
+    </button>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <label class="sr-only" for="agentInput">Написать агенту</label>
+      <input class="input" id="agentInput" name="message" placeholder="Написать агенту…">
+      <button class="send-btn" type="submit" aria-label="Отправить сообщение агенту">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+      </button>
+    </form>
+
+    <button class="icon-btn icon-btn--outline expand-btn" type="button" id="expandChat" aria-label="Открыть переписку с агентом" title="Переписка с агентом">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </button>
+  </footer>
+</div>
+
+<!-- ======================= НАЛОЖЕНИЯ ======================= -->
+
+<!-- Подробнее об автомобиле -->
+<dialog class="modal" id="vehicleModal" aria-labelledby="vmTitle">
+  <div class="modal-head">
+    <div class="hgroup">
+      <h2 id="vmTitle">ГАЗель Next · А123ВС77</h2>
+      <p class="sub">2021 · Cummins ISF 2.8 · дизель · 184 320 км</p>
+    </div>
+    <button class="icon-btn" type="button" data-close aria-label="Закрыть карточку автомобиля">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="modal-body">
+    <dl class="vd-grid">
+      <div class="vd"><dt>VIN</dt><dd>X96A31B1M0…4821</dd></div>
+      <div class="vd"><dt>Госномер</dt><dd>А123ВС77</dd></div>
+      <div class="vd"><dt>Год выпуска</dt><dd>2021</dd></div>
+      <div class="vd"><dt>Двигатель</dt><dd>Cummins ISF 2.8</dd></div>
+      <div class="vd"><dt>Пробег</dt><dd>184 320 км</dd></div>
+      <div class="vd"><dt>Последнее ТО</dt><dd>12.03.2025</dd></div>
+      <div class="vd"><dt>Интервал ТО</dt><dd>15 000 км</dd></div>
+      <div class="vd"><dt>Владелец</dt><dd>Парк «Северный», участок 2</dd></div>
+    </dl>
+
+    <div class="risk">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div class="risk-body">
+        <p class="risk-title"><span>Средний риск</span><span class="risk-pct">82%</span></p>
+        <p class="risk-note">Вибрация 7,8 мм/с при норме 4,5 и низкое давление масла. Отказ в рейсе возможен через 2–3 тыс. км.</p>
+      </div>
+    </div>
+
+    <div>
+      <p class="section-label">История <span class="meta">2 записи · область «Авто»</span></p>
+      <ul class="hist">
+        <li><span class="when">12.03.2025</span><span>Акт ТО: масло, фильтр, осмотр ремня генератора — отмечены трещины</span></li>
+        <li><span class="when">18.11.2025</span><span>Замена ремня генератора, натяжение 9 мм</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="modal-foot">
+    <button class="btn btn--primary" type="button" data-open="note">Добавить запись</button>
+    <button class="btn" type="button" data-close>Закрыть</button>
+  </div>
+</dialog>
+
+<!-- Переписка с агентом: полноэкранный слой -->
+<dialog class="chat-full" id="chatSheet" aria-labelledby="chatTitle">
+  <div class="chat-shell">
+    <header class="chat-top">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4z"/><path d="m18 8-1.4-1.4"/></svg>
+      </span>
+      <div class="chat-title">
+        <h2 id="chatTitle">Агент · Цифровой механик</h2>
+        <p class="ctx">ГАЗель Next · А123ВС77 · 184 320 км · диагноз 24.11, 09:15</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-chat aria-label="Закрыть переписку">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </header>
+
+    <div class="chat-log" id="chatLog">
+      <div class="chat-thread" id="chatThread">
+        <div class="cm cm--agent">
+          <span class="who">Агент</span>
+          <div class="cm-bubble">
+            <p>Я знаю эту машину: <mark>4 документа</mark> этой машины, <mark>2 записи</mark> истории и руководство по модели. Спросите про диагноз, нормы или историю — отвечу со ссылкой на страницу.</p>
+          </div>
+          <div class="chat-chips">
+            <button class="chip-act" type="button" data-q="Показать норму по вибрации">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg>
+              Показать норму по вибрации
+            </button>
+            <button class="chip-act" type="button" data-q="Объяснить риск">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 16h.01"/></svg>
+              Объяснить риск
+            </button>
+            <button class="chip-act" type="button" data-q="Что проверить первым">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              Что проверить первым
+            </button>
+          </div>
+        </div>
+
+        <div class="cm cm--me">
+          <div class="cm-bubble"><p>Ремень меняли в прошлом месяце, натяжение проверяли.</p></div>
+          <span class="meta">сегодня 09:16</span>
+        </div>
+
+        <div class="cm cm--agent">
+          <span class="who">Агент</span>
+          <div class="cm-bubble">
+            <p>Тогда натяжение можно не проверять повторно. Остаётся люфт шкива: норма <mark>≤ 0,5 мм</mark>, страница <mark>142</mark>. На машинах этой модели износ подшипника давал такую же вибрацию в <mark>62%</mark> случаев.</p>
+            <p class="msg-impact">Повлияло на: вероятные причины (подшипник <mark>62% → 71%</mark>), подсказку в чек-листе.</p>
+            <button class="btn btn--soft btn--compact" type="button" id="applyUpdate">Показать изменения в кокпите</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <form class="chat-form" id="chatForm" autocomplete="off">
+      <div class="chat-form-inner">
+        <label class="sr-only" for="chatInput">Сообщение агенту</label>
+        <textarea id="chatInput" rows="1" placeholder="Спросите про эту машину: нормы, история, риск…"></textarea>
+        <button class="send-btn" type="submit" aria-label="Отправить сообщение агенту">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+        </button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Уточняющие вопросы: нижняя панель -->
+<dialog class="sheet" id="questionsSheet" aria-labelledby="qTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <div>
+        <h2 id="qTitle">Нужно уточнить</h2>
+        <p class="sheet-step">Вопросы 1–2 из 3 · ответы меняют порядок проверок</p>
+      </div>
+      <button class="icon-btn close" type="button" data-close aria-label="Закрыть уточнения">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="q-progress"><i style="--p:0%" id="qProgress"></i></div>
+
+    <div class="q-list" id="qList">
+      <article class="q-card" data-q="1">
+        <p class="q-num">Вопрос 1</p>
+        <p class="q-title">Стук появляется только на холодную?</p>
+        <p class="q-why">Отделяет износ подшипника от растяжения ремня — влияет на порядок проверки.</p>
+        <div class="q-opts" role="group" aria-label="Варианты ответа на вопрос 1">
+          <button class="q-opt" type="button" aria-pressed="false"><span>Да, только на холодную</span><span class="tag">рекомендуем</span></button>
+          <button class="q-opt" type="button" aria-pressed="false">Нет, постоянно</button>
+          <button class="q-opt" type="button" aria-pressed="false">Не проверял</button>
+        </div>
+        <div class="q-own">
+          <label class="sr-only" for="q1own">Свой ответ на вопрос 1</label>
+          <input class="input" id="q1own" placeholder="Свой ответ">
+          <button class="btn btn--compact" type="button" data-skip="1">Пропустить</button>
+        </div>
+      </article>
+
+      <article class="q-card" data-q="2">
+        <p class="q-num">Вопрос 2</p>
+        <p class="q-title">Давление масла мерили после прогрева?</p>
+        <p class="q-why">На холодном двигателе давление выше нормы — диагноз может сместиться.</p>
+        <div class="q-opts" role="group" aria-label="Варианты ответа на вопрос 2">
+          <button class="q-opt" type="button" aria-pressed="false"><span>Да, после прогрева</span><span class="tag">рекомендуем</span></button>
+          <button class="q-opt" type="button" aria-pressed="false">Нет, на холодную</button>
+          <button class="q-opt" type="button" aria-pressed="false">Не мерили</button>
+        </div>
+        <div class="q-own">
+          <label class="sr-only" for="q2own">Свой ответ на вопрос 2</label>
+          <input class="input" id="q2own" placeholder="Свой ответ">
+          <button class="btn btn--compact" type="button" data-skip="2">Пропустить</button>
+        </div>
+      </article>
+    </div>
+
+    <p class="q-more">Ещё 1 вопрос — задам после этих двух, чтобы не перегружать.</p>
+
+    <div class="q-foot">
+      <span class="q-count" id="qCount">0 из 2 отвечено</span>
+      <button class="btn btn--primary" type="button" data-close>Ответить на все</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Заявка в 1С:ТОиР: правый drawer -->
+<dialog class="drawer" id="requestDrawer" aria-labelledby="reqTitle">
+  <div class="drawer-head">
+    <div class="hgroup">
+      <h2 id="reqTitle">Заявка в 1С:ТОиР</h2>
+      <div class="sys">
+        <span class="badge badge--system">1С:ТОиР</span>
+        <span class="note">интеграция через API, в демо — адаптер</span>
+      </div>
+    </div>
+    <button class="icon-btn close" type="button" data-close aria-label="Закрыть заявку">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="drawer-body">
+    <div class="field">
+      <label>Автомобиль</label>
+      <div class="value-box">ГАЗель Next · А123ВС77 · 184 320 км</div>
+    </div>
+    <div class="field">
+      <label>Дефект</label>
+      <div class="value-box">Повышенная вибрация (7,8 мм/с), низкое давление масла (210 кПа)</div>
+    </div>
+    <div class="field">
+      <label>Вероятные причины</label>
+      <div class="value-box value-box--multi">Подшипник генератора (62%) · засорение маслоприёмника (21%) · натяжение ремня (12%)</div>
+    </div>
+    <div class="field">
+      <label>Рекомендуемые работы</label>
+      <div class="value-box value-box--multi">Замена подшипника генератора · промывка маслоприёмника · регулировка натяжения ремня</div>
+    </div>
+    <div class="field">
+      <label>Основание</label>
+      <div class="value-box">
+        <span class="scope scope--model">Модель</span> руководство, стр. 61, 96, 104, 138, 142
+        <br>
+        <span class="scope scope--car">Авто</span> акт ТО 12.03.2025, стр. 2
+      </div>
+    </div>
+    <p class="cost-note">Подготовка заявки — <b>4,12 ₽</b> по телеметрии, в демо не списывается.</p>
+  </div>
+
+  <div class="drawer-foot">
+    <button class="btn btn--primary" type="button" id="sendRequest">Отправить в 1С:ТОиР</button>
+    <button class="btn" type="button" data-close>Черновик</button>
+  </div>
+</dialog>
+
+<!-- Добавить запись в историю: правый drawer -->
+<dialog class="drawer" id="noteDrawer" aria-labelledby="noteTitle">
+  <div class="drawer-head">
+    <div class="hgroup">
+      <h2 id="noteTitle">Добавить запись в историю</h2>
+      <div class="sys">
+        <span class="scope scope--car">Авто</span>
+        <span class="note">попадёт в историю этой машины, не в общий клон модели</span>
+      </div>
+    </div>
+    <button class="icon-btn close" type="button" data-close aria-label="Закрыть форму записи">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="drawer-body">
+    <div class="field">
+      <label for="noteWhat">Что сделали</label>
+      <textarea class="input" id="noteWhat" placeholder="Например: заменили ремень генератора, проверили натяжение"></textarea>
+    </div>
+    <div class="field">
+      <label for="noteWhen">Когда</label>
+      <input class="input" id="noteWhen" type="date" value="2026-11-25">
+    </div>
+    <div class="field">
+      <label for="noteWho">Кем</label>
+      <select class="input" id="noteWho">
+        <option>Иванов П. · механик смены</option>
+        <option>Петров С. · мастер участка</option>
+        <option>Сторонний сервис</option>
+      </select>
+    </div>
+    <p class="wiz-note">Запись сразу участвует в следующем диагнозе: агент будет знать, что ремень уже меняли.</p>
+  </div>
+
+  <div class="drawer-foot">
+    <button class="btn btn--primary" type="button" data-close id="saveNote">Сохранить запись</button>
+    <button class="btn" type="button" data-close>Отмена</button>
+  </div>
+</dialog>
+
+<!-- Читалка: страница руководства или документ машины -->
+<dialog class="drawer" id="readerDrawer" aria-labelledby="readerTitle">
+  <div class="drawer-head">
+    <div class="hgroup">
+      <h2 id="readerTitle">Руководство · Cummins ISF 2.8</h2>
+      <div class="sys">
+        <span class="scope scope--model" id="readerScope">Модель</span>
+        <span class="note" id="readerPage">Страница 142 из 268</span>
+      </div>
+    </div>
+    <button class="icon-btn close" type="button" data-close aria-label="Закрыть документ">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="reader-body" data-body="gen">
+    <h3>7.4.2. Генератор</h3>
+    <p>Проверьте осевой люфт шкива генератора при снятом ремне. Номинальный люфт не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</p>
+    <p>Перед проверкой убедитесь, что двигатель остыл, а клемма «массы» отсоединена.</p>
+    <table class="norms">
+      <caption>Параметр · норма</caption>
+      <tbody>
+        <tr><th scope="row">Осевой люфт шкива</th><td>≤ 0,5 мм</td></tr>
+        <tr><th scope="row">Радиальный люфт</th><td>≤ 0,3 мм</td></tr>
+        <tr><th scope="row">Момент затяжки гайки</th><td>85 Н·м</td></tr>
+      </tbody>
+    </table>
+    <p>При обнаружении люфта дальнейшая эксплуатация не рекомендуется: разрушение подшипника приводит к заклиниванию и обрыву ремня.</p>
+    <p class="reader-note">Подсветка отмечает фрагмент, на который опирается диагноз.</p>
+  </div>
+
+  <div class="reader-body" data-body="pipe" hidden>
+    <h3>4.2.1. Патрубок интеркулера</h3>
+    <p>Осмотрите патрубок на трещины по кромке хомута. Потёртости и масляный налёт на стыке — признак разгерметизации. Затяжка хомутов <mark>8 Н·м</mark>, перетяжка даёт трещину по корду.</p>
+    <p>Симптом на этой модели: свист под нагрузкой и рост вибрации на холостом ходу.</p>
+    <p class="reader-note">7 случаев на парке из 12 машин этой модели. Это статистика модели, не история этой машины.</p>
+  </div>
+
+  <div class="reader-body" data-body="act" hidden>
+    <h3>Акт ТО от 12.03.2025</h3>
+    <p>Пробег 176 400 км. Работы: замена масла и фильтра, проверка натяжения ремня генератора, диагностика подвески.</p>
+    <p>Замечание механика: «ремень генератора с мелкими трещинами, натяжение в норме — заменить при следующем ТО».</p>
+    <table class="norms">
+      <caption>Из акта</caption>
+      <tbody>
+        <tr><th scope="row">Натяжение ремня</th><td>9 мм</td></tr>
+        <tr><th scope="row">Масло</th><td>5W-30, 7,2 л</td></tr>
+        <tr><th scope="row">Исполнитель</th><td>Петров С.</td></tr>
+      </tbody>
+    </table>
+    <p class="reader-note">Документ этой машины: диагностика опирается на него, когда речь о конкретной истории.</p>
+  </div>
+
+  <div class="drawer-foot">
+    <button class="btn" type="button" data-reader="gen" data-page="141">← стр. 141</button>
+    <button class="btn btn--primary" type="button" data-close>Понятно</button>
+  </div>
+</dialog>
+
+<!-- Заявка отправлена -->
+<dialog class="modal" id="sentModal" aria-labelledby="sentTitle">
+  <div class="modal-head">
+    <div class="hgroup">
+      <h2 id="sentTitle">Заявка отправлена</h2>
+      <p class="sub">1С:ТОиР · интеграция через API, в демо — адаптер</p>
+    </div>
+    <button class="icon-btn" type="button" data-close aria-label="Закрыть подтверждение">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="modal-body">
+    <p class="sent-num">Заявка № <b>4418</b></p>
+    <dl class="vd-grid">
+      <div class="vd"><dt>Дата и время</dt><dd>25.11.2026, 09:42</dd></div>
+      <div class="vd"><dt>Автомобиль</dt><dd>ГАЗель Next · А123ВС77</dd></div>
+      <div class="vd"><dt>Дефект</dt><dd>Подшипник генератора</dd></div>
+      <div class="vd"><dt>Куда</dt><dd>1С:ТОиР, участок 2</dd></div>
+    </dl>
+    <p class="sent-ok"><span class="attn attn--ok"><span class="attn-dot" aria-hidden="true"></span>Принята в 1С:ТОиР</span></p>
+    <p class="state-text" style="font-size:var(--fs-sm);color:var(--fs-ink-3);color:var(--c-ink-3)">Номер присвоен системой. Повторная отправка создаст дубль — черновик остаётся в кокпите до закрытия смены.</p>
+  </div>
+
+  <div class="modal-foot">
+    <button class="btn btn--primary" type="button" data-close>Открыть в 1С</button>
+    <button class="btn" type="button" data-close>Вернуться к машине</button>
+  </div>
+</dialog>
+
+<!-- Обратная связь после ремонта -->
+<dialog class="modal" id="feedbackModal" aria-labelledby="fbTitle">
+  <div class="modal-head">
+    <div class="hgroup">
+      <h2 id="fbTitle">Обратная связь после ремонта</h2>
+      <p class="sub">ГАЗель Next · А123ВС77 · заявка № 4417 от 21.11</p>
+    </div>
+    <button class="icon-btn" type="button" data-close aria-label="Закрыть обратную связь">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="modal-body">
+    <div class="fb-form">
+      <p class="q-title">Что оказалось на самом деле?</p>
+      <div class="fb-chips" role="group" aria-label="Подтверждённая причина">
+        <button class="fb-chip" type="button" aria-pressed="true">Подшипник генератора</button>
+        <button class="fb-chip" type="button" aria-pressed="false">Маслоприёмник</button>
+        <button class="fb-chip" type="button" aria-pressed="false">Ремень</button>
+        <button class="fb-chip" type="button" aria-pressed="false">Не подтвердилось</button>
+      </div>
+      <div class="field">
+        <label for="fbNote">Комментарий для обучения</label>
+        <textarea class="input" id="fbNote" placeholder="Например: люфт был 0,8 мм, заменили подшипник в сборе"></textarea>
+      </div>
+      <p class="wiz-note">Ответ уйдёт в историю этой машины и в статистику модели — на нём агент будет учиться.</p>
+    </div>
+  </div>
+
+  <div class="modal-foot">
+    <button class="btn btn--primary" type="button" data-close>Отправить</button>
+    <button class="btn" type="button" data-close>Позже</button>
+  </div>
+</dialog>
+
+<!-- Подключение внешних источников -->
+<dialog class="drawer" id="sourcesDrawer" aria-labelledby="sourcesTitle">
+  <div class="drawer-head">
+    <div class="hgroup">
+      <h2 id="sourcesTitle">Подключить источники</h2>
+      <div class="sys"><span class="note">MCP-серверы и поиск</span></div>
+    </div>
+    <button class="icon-btn close" type="button" data-close aria-label="Закрыть источники">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="drawer-body">
+    <div class="ext-row">
+      <span class="ext-badge ext-badge--mcp">MCP</span>
+      <span class="nm">Каталог запчастей</span>
+      <span class="st">подключено · 09:12</span>
+      <button class="src-toggle" type="button" role="switch" aria-checked="true" aria-label="Каталог запчастей"></button>
+    </div>
+    <div class="ext-row">
+      <span class="ext-badge ext-badge--web">Web</span>
+      <span class="nm">Форум по ремонту</span>
+      <span class="st">подключено · вчера</span>
+      <button class="src-toggle" type="button" role="switch" aria-checked="true" aria-label="Форум по ремонту"></button>
+    </div>
+    <div class="ext-row">
+      <span class="ext-badge ext-badge--web">Web</span>
+      <span class="nm">Интернет-поиск</span>
+      <span class="st" style="color:var(--c-ink-3)">выключено</span>
+      <button class="src-toggle" type="button" role="switch" aria-checked="false" aria-label="Интернет-поиск"></button>
+    </div>
+    <p class="wiz-note">В демо подключены два источника; в продакшене — любой MCP-сервер и поисковый движок.</p>
+  </div>
+
+  <div class="drawer-foot">
+    <button class="btn btn--primary" type="button" data-close>Готово</button>
+  </div>
+</dialog>
+
+<script>
+  (function () {
+    var byId = function (id) { return document.getElementById(id); };
+    var allDialogs = ['vehicleModal', 'chatSheet', 'questionsSheet', 'requestDrawer', 'noteDrawer', 'readerDrawer', 'feedbackModal', 'sourcesDrawer', 'sentModal'].map(byId);
+
+    function open(el) {
+      allDialogs.forEach(function (d) { if (d.open) d.close(); });
+      if (typeof el.showModal === 'function') { el.showModal(); } else { el.setAttribute('open', ''); }
+    }
+    function closeAll() { allDialogs.forEach(function (d) { if (d.open) d.close(); }); }
+
+    document.querySelectorAll('[data-open]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var map = { request: 'requestDrawer', questions: 'questionsSheet', note: 'noteDrawer', vehicle: 'vehicleModal', chat: 'chatSheet', feedback: 'feedbackModal', sources: 'sourcesDrawer' };
+        var el = byId(map[b.dataset.open]);
+        if (!el) return;
+        if (el.id === 'noteDrawer') { allDialogs.forEach(function (d) { if (d.open) d.close(); }); }
+        if (el.id === 'chatSheet') { openChat(); return; }
+        open(el);
+      });
+    });
+    document.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', closeAll); });
+    allDialogs.forEach(function (d) {
+      d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    });
+
+    // ---------- табы правой колонки ----------
+    var tabButtons = Array.prototype.slice.call(document.querySelectorAll('.tab-line'));
+    tabButtons.forEach(function (t) {
+      t.addEventListener('click', function () {
+        tabButtons.forEach(function (x) { x.setAttribute('aria-selected', 'false'); });
+        t.setAttribute('aria-selected', 'true');
+        document.querySelectorAll('.tab-panel').forEach(function (p) {
+          p.hidden = p.id !== t.getAttribute('aria-controls');
+        });
+      });
+      t.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        var i = tabButtons.indexOf(t);
+        var next = tabButtons[(i + (e.key === 'ArrowRight' ? 1 : tabButtons.length - 1)) % tabButtons.length];
+        next.focus(); next.click();
+      });
+    });
+
+    // ---------- читалка ----------
+    var readerTitle = byId('readerTitle');
+    var readerPage = byId('readerPage');
+    var readerScope = byId('readerScope');
+    var readerBodies = document.querySelectorAll('[data-body]');
+    var readerMeta = {
+      gen: { title: 'Руководство · Cummins ISF 2.8', scope: 'Модель', scopeClass: 'scope--model', page: 'Страница 142 из 268' },
+      pipe: { title: 'Руководство · Cummins ISF 2.8', scope: 'Модель', scopeClass: 'scope--model', page: 'Страница 118 из 268' },
+      act: { title: 'Акт ТО 12.03.2025', scope: 'Авто', scopeClass: 'scope--car', page: 'Документ машины · 4 стр.' }
+    };
+    function openReader(kind, page) {
+      var meta = readerMeta[kind] || readerMeta.gen;
+      readerTitle.textContent = meta.title;
+      readerScope.textContent = meta.scope;
+      readerScope.className = 'scope ' + meta.scopeClass;
+      readerPage.textContent = (kind === 'act') ? meta.page : ('Страница ' + (page || 142) + ' из 268');
+      readerBodies.forEach(function (b) { b.hidden = b.dataset.body !== kind; });
+      open(byId('readerDrawer'));
+    }
+    document.querySelectorAll('[data-reader]').forEach(function (b) {
+      b.addEventListener('click', function () { openReader(b.dataset.reader, b.dataset.page); });
+    });
+
+    // ---------- чипы уточнений ----------
+    document.querySelectorAll('.chip-opt').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        document.querySelectorAll('.chip-opt').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+        chip.setAttribute('aria-pressed', 'true');
+      });
+    });
+
+    // ---------- чек-лист ----------
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('.cbx'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.check-row'));
+    var checksSection = document.querySelector('.checks');
+    var hintEl = byId('checksHint');
+    var stepCount = byId('stepCount');
+
+    function rowDone(r) { return r.querySelector('.cbx').getAttribute('aria-pressed') === 'true'; }
+
+    function syncProgress() {
+      var done = rows.filter(rowDone).length;
+      if (stepCount) stepCount.textContent = done + ' из ' + rows.length;
+
+      // следующий невыполненный — мягкое выделение
+      var next = null;
+      rows.forEach(function (r) {
+        var isNext = !rowDone(r) && !next;
+        if (isNext) next = r;
+        r.classList.toggle('is-next', isNext);
+        r.classList.toggle('is-done', rowDone(r));
+      });
+
+      // подсказка под списком
+      if (hintEl) {
+        if (next) {
+          var t = next.querySelector('.t').textContent.trim().toLowerCase();
+          var ref = next.querySelector('.ref');
+          var page = ref ? ref.textContent.trim() : '';
+          hintEl.innerHTML = 'Дальше: <b>проверьте ' + t + '</b>' + (page ? ' — ' + page : '');
+        } else {
+          hintEl.innerHTML = 'Все проверки отмечены — переходите к уточнениям.';
+        }
+      }
+
+      // все выполнены: список сворачивается, показываем переход
+      var complete = done === rows.length;
+      checksSection.classList.toggle('is-complete', complete);
+      if (complete) checksSection.classList.remove('show-list');
+
+      // степпер: шаг 1 закрыт, текущий — уточнения
+      var s1 = document.querySelector('.stepper li:nth-child(1)');
+      var s2 = document.querySelector('.stepper li:nth-child(3)');
+      if (s1 && s2) {
+        s1.classList.toggle('is-done', complete);
+        s1.classList.remove('is-current');
+        s2.classList.toggle('is-current', complete);
+        var n1 = s1.querySelector('.num');
+        if (n1) {
+          n1.innerHTML = complete
+            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
+            : '1';
+        }
+      }
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        syncProgress();
+      });
+    });
+    var showChecks = byId('showChecks');
+    if (showChecks) showChecks.addEventListener('click', function () {
+      checksSection.classList.toggle('show-list');
+    });
+
+    // степпер: переходы по шагам
+    document.querySelectorAll('.stepper [data-step]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var step = b.dataset.step;
+        if (step === 'checks') {
+          var first = rows.filter(function (r) { return !rowDone(r); })[0] || rows[0];
+          if (first) { first.querySelector('.cbx').focus(); first.scrollIntoView({ block: 'nearest' }); }
+        }
+        if (step === 'questions') open(byId('questionsSheet'));
+        if (step === 'request') open(byId('requestDrawer'));
+        if (step === 'feedback') open(byId('feedbackModal'));
+      });
+    });
+
+    // ---------- ссылки на страницу ----------
+    var pgNum = byId('pgNum');
+    document.querySelectorAll('[data-page]').forEach(function (b) {
+      b.addEventListener('click', function () { pgNum.textContent = b.dataset.page + ' / 268'; });
+    });
+
+    // ---------- переписка с агентом ----------
+    var chat = byId('chatSheet');
+    var chatLog = byId('chatLog');
+    var thread = byId('chatThread');
+    var chatInput = byId('chatInput');
+    var chatForm = byId('chatForm');
+    var composer = byId('composer');
+    var agentInput = byId('agentInput');
+    var chatOpened = false;
+
+    var ANSWERS = {
+      'Показать норму по вибрации': 'Норма вибрации для Cummins ISF 2.8 — <mark>≤ 4,5 мм/с</mark> по ISO 10816. Сейчас <mark>7,8 мм/с</mark>: в 1,7 раза выше нормы. Источник: руководство, страница <mark>61</mark>.',
+      'Объяснить риск': 'Средний риск (<mark>82%</mark>) складывается из вибрации 7,8 мм/с и давления масла 210 кПа при норме <mark>250–450 кПа</mark>. По истории этой машины отказ в рейсе возможен через <mark>2–3 тыс. км</mark>.',
+      'Что проверить первым': 'Сначала люфт шкива генератора: норма <mark>≤ 0,5 мм</mark>, страница <mark>142</mark>. Это 10–15 минут без снятия генератора. Маслоприёмник — вторым: он дороже по времени.'
+    };
+    var CHIPS = [
+      { q: 'Показать норму по вибрации', icon: 'chart' },
+      { q: 'Объяснить риск', icon: 'alert' },
+      { q: 'Что проверить первым', icon: 'check' }
+    ];
+    var ICONS = {
+      chart: '<path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/>',
+      alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 16h.01"/>',
+      check: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'
+    };
+
+    function nowTime() {
+      var d = new Date();
+      return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    }
+    function makeChips() {
+      var wrap = document.createElement('div');
+      wrap.className = 'chat-chips';
+      CHIPS.forEach(function (c) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip-act';
+        b.dataset.q = c.q;
+        b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[c.icon] + '</svg>' + c.q;
+        b.addEventListener('click', function () { ask(c.q); });
+        wrap.appendChild(b);
+      });
+      return wrap;
+    }
+    function scrollChat() { chatLog.scrollTop = chatLog.scrollHeight; }
+
+    function addMe(text) {
+      var el = document.createElement('div');
+      el.className = 'cm cm--me';
+      el.innerHTML = '<div class="cm-bubble"><p></p></div><span class="meta">сегодня ' + nowTime() + '</span>';
+      el.querySelector('p').textContent = text;
+      thread.appendChild(el);
+      scrollChat();
+    }
+    function addAgent(html, withChips) {
+      var el = document.createElement('div');
+      el.className = 'cm cm--agent';
+      el.innerHTML = '<span class="who">Агент</span><div class="cm-bubble"></div>';
+      el.querySelector('.cm-bubble').innerHTML = html;
+      thread.appendChild(el);
+      if (withChips) {
+        // держим только один набор быстрых действий — под последним ответом
+        thread.querySelectorAll('.chat-chips').forEach(function (c) { c.remove(); });
+        thread.appendChild(makeChips());
+      }
+      scrollChat();
+    }
+    function answerFor(text) {
+      var t = text.toLowerCase();
+      if (t.indexOf('норм') !== -1 && t.indexOf('вибрац') !== -1) return ANSWERS['Показать норму по вибрации'];
+      if (t.indexOf('риск') !== -1) return ANSWERS['Объяснить риск'];
+      if (t.indexOf('провер') !== -1) return ANSWERS['Что проверить первым'];
+      if (t.indexOf('ремонт') !== -1 || t.indexOf('замен') !== -1) return 'Записал. По истории этой машины ремень меняли <mark>18.11.2025</mark>, натяжение 9 мм — это в норме. Учту при следующем диагнозе.';
+      return 'Уточню по документации этой машины и вернусь с ответом. Пока опираюсь на руководство по модели и <mark>2 записи</mark> истории.';
+    }
+    function ask(text) {
+      addMe(text);
+      setTimeout(function () { addAgent(answerFor(text), true); }, 350);
+    }
+
+    function openChat() {
+      if (!chat.open) open(chat);
+      chatOpened = true;
+      scrollChat();
+      setTimeout(function () { chatInput.focus(); scrollChat(); }, 40);
+    }
+    byId('expandChat').addEventListener('click', openChat);
+    document.querySelectorAll('[data-close-chat]').forEach(function (b) {
+      b.addEventListener('click', function () { chat.close(); });
+    });
+    agentInput.addEventListener('click', openChat);
+
+    chatForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      autoGrow();
+      addMe(text);
+      setTimeout(function () { addAgent(answerFor(text), true); }, 350);
+    });
+
+    document.querySelectorAll('.chip-act').forEach(function (b) {
+      b.addEventListener('click', function () { ask(b.dataset.q); });
+    });
+
+    composer.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var text = agentInput.value.trim();
+      if (!text) { openChat(); return; }
+      agentInput.value = '';
+      openChat();
+      setTimeout(function () {
+        addMe(text);
+        setTimeout(function () { addAgent(answerFor(text), true); }, 350);
+      }, 60);
+    });
+
+    // поле ввода растёт до 3 строк
+    function autoGrow() {
+      chatInput.style.height = 'auto';
+      chatInput.style.height = Math.min(chatInput.scrollHeight, 132) + 'px';
+    }
+    chatInput.addEventListener('input', autoGrow);
+    // Enter отправляет, Shift+Enter — перенос строки
+    chatInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        chatForm.requestSubmit ? chatForm.requestSubmit() : chatForm.dispatchEvent(new Event('submit', { cancelable: true }));
+      }
+    });
+
+    // ---------- уточнения: выбор вариантов и счётчик ----------
+    var qCards = Array.prototype.slice.call(document.querySelectorAll('.q-card'));
+    var qCount = byId('qCount');
+    var qProgress = byId('qProgress');
+    function syncQuestions() {
+      if (!qCount) return;
+      var done = qCards.filter(function (c) { return c.classList.contains('is-answered'); }).length;
+      qCount.textContent = done + ' из ' + qCards.length + ' отвечено';
+      if (qProgress) qProgress.style.setProperty('--p', Math.round(done / qCards.length * 100) + '%');
+    }
+    qCards.forEach(function (card) {
+      card.querySelectorAll('.q-opt').forEach(function (opt) {
+        opt.addEventListener('click', function () {
+          card.querySelectorAll('.q-opt').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); });
+          opt.setAttribute('aria-pressed', 'true');
+          card.classList.add('is-answered');
+          syncQuestions();
+        });
+      });
+      var skip = card.querySelector('[data-skip]');
+      if (skip) skip.addEventListener('click', function () { card.classList.add('is-answered'); syncQuestions(); });
+      var own = card.querySelector('.input');
+      if (own) own.addEventListener('input', function () {
+        if (own.value.trim()) card.classList.add('is-answered');
+        else if (!card.querySelector('.q-opt[aria-pressed="true"]')) card.classList.remove('is-answered');
+        syncQuestions();
+      });
+    });
+    syncQuestions();
+
+    // ---------- обратная связь: одиночный выбор ----------
+    document.querySelectorAll('.fb-chip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        document.querySelectorAll('.fb-chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+        chip.setAttribute('aria-pressed', 'true');
+      });
+    });
+
+    // ---------- внешние источники: переключатели ----------
+    document.querySelectorAll('.src-toggle').forEach(function (t) {
+      t.addEventListener('click', function () {
+        var on = t.getAttribute('aria-checked') === 'true';
+        t.setAttribute('aria-checked', on ? 'false' : 'true');
+        var row = t.closest('.ext-row');
+        var st = row && row.querySelector('.st');
+        if (st) {
+          st.style.color = on ? 'var(--c-ink-3)' : 'var(--c-ok)';
+          st.textContent = on ? 'выключено' : 'подключено · только что';
+        }
+      });
+    });
+
+    // ---------- обновление диагноза из чата ----------
+    var banner = byId('updateBanner');
+    function flash(sel) {
+      document.querySelectorAll(sel).forEach(function (el) {
+        el.classList.remove('flash');
+        void el.offsetWidth;
+        el.classList.add('flash');
+        setTimeout(function () { el.classList.remove('flash'); }, 1700);
+      });
+    }
+    function applyDiagnosisUpdate() {
+      var topPct = document.querySelector('.cause--top .pct');
+      if (topPct) topPct.textContent = '71%';
+      var third = document.querySelectorAll('.cause')[2];
+      if (third) {
+        var nm = third.querySelector('.name');
+        var pc = third.querySelector('.pct');
+        if (nm) nm.textContent = 'Растяжение ремня';
+        if (pc) pc.textContent = '9%';
+      }
+      if (banner) banner.hidden = false;
+      flash('.dx-causes, .checks');
+    }
+    var applyBtn = byId('applyUpdate');
+    if (applyBtn) applyBtn.addEventListener('click', function () { chat.close(); applyDiagnosisUpdate(); });
+    var showChanges = byId('showChanges');
+    if (showChanges) showChanges.addEventListener('click', function () { flash('.dx-causes, .checks'); });
+    var closeBanner = byId('closeBanner');
+    if (closeBanner) closeBanner.addEventListener('click', function () { banner.hidden = true; });
+
+    // ---------- отправка заявки: подтверждение ----------
+    var sendBtn = byId('sendRequest');
+    if (sendBtn) sendBtn.addEventListener('click', function () {
+      open(byId('sentModal'));
+    });
+
+    // ---------- прямые ссылки ----------
+    var hash = location.hash;
+    if (hash === '#questions') open(byId('questionsSheet'));
+    if (hash === '#request') open(byId('requestDrawer'));
+    if (hash === '#sent') open(byId('sentModal'));
+    if (hash === '#note') open(byId('noteDrawer'));
+    if (hash === '#feedback') open(byId('feedbackModal'));
+    if (hash === '#vehicle') open(byId('vehicleModal'));
+    if (hash === '#chat') openChat();
+    if (hash === '#docs') byId('tabDocs').click();
+    if (hash === '#reader') openReader('gen', 142);
+    if (hash === '#act') openReader('act');
+
+    syncProgress();
+  })();
+</script>
+</body>
+</html>

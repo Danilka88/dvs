@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Обратная связь после ремонта — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<main class="page" style="max-width:1040px">
+
+  <div class="page-head">
+    <a class="back" href="cockpit.html">← К машине</a>
+    <div class="titles">
+      <h1>Обратная связь после ремонта</h1>
+      <p class="sub">ГАЗель Next · А123ВС77 · заявка № 4417 от 21.11.2026 · закрыта 25.11</p>
+    </div>
+  </div>
+
+  <section class="card" aria-labelledby="fbTitle">
+    <div class="card-head">
+      <h2 id="fbTitle">Что оказалось на самом деле</h2>
+      <span class="badge badge--system">1С:ТОиР</span>
+    </div>
+
+    <div class="fb-form">
+      <p class="q-title">Подтвердилась причина из диагноза?</p>
+      <div class="fb-chips" role="group" aria-label="Подтверждение причины">
+        <button class="fb-chip" type="button" aria-pressed="true">Да, подшипник генератора</button>
+        <button class="fb-chip" type="button" aria-pressed="false">Нет, другая причина</button>
+        <button class="fb-chip" type="button" aria-pressed="false">Не подтвердилось</button>
+      </div>
+
+      <div class="field">
+        <label for="fbWork">Что реально сделали</label>
+        <textarea class="input" id="fbWork">Заменили подшипник генератора в сборе с передней крышкой, ремень оставили — трещины поверхностные.</textarea>
+      </div>
+
+      <div class="wiz-form">
+        <div class="field">
+          <label for="fbTime">Сколько заняло</label>
+          <input class="input" id="fbTime" value="1 ч 40 мин">
+        </div>
+        <div class="field">
+          <label for="fbWho">Кто выполнял</label>
+          <select class="input" id="fbWho">
+            <option>Иванов П. · механик смены</option>
+            <option>Петров С. · мастер участка</option>
+            <option>Сторонний сервис</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fbNote">Комментарий</label>
+        <textarea class="input" id="fbNote" placeholder="Например: люфт был 0,8 мм, на слух не отличался от ремня"></textarea>
+      </div>
+
+      <p class="wiz-note">Случай попадёт в клон марки и модели — на нём агент будет учиться. В историю этой машины запись добавится сразу и будет видна в следующих диагнозах.</p>
+    </div>
+  </section>
+
+  <div class="next-step">
+    <span class="label">Дальше</span>
+    <span class="hint">После сохранения агент пересчитает статистику модели: «подшипник генератора» станет 63% вместо 62%.</span>
+    <a class="btn btn--primary" href="cockpit.html">Добавить в историю машины</a>
+  </div>
+</main>
+
+<script>
+  document.querySelectorAll('.fb-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.fb-chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      chip.setAttribute('aria-pressed', 'true');
+    });
+  });
+</script>
+</body>
+</html>

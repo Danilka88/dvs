@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Мои автомобили — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html" title="К списку экранов">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4z"/><path d="m18 8-1.4-1.4"/></svg>
+    </span>
+    <span class="brand-name">Цифровой механик</span>
+  </a>
+
+  <span class="sep" aria-hidden="true"></span>
+
+  <div class="vehicle-id">
+    <span class="meta">Смена · Иванов П. · 25.11.2026</span>
+  </div>
+
+  <div class="spacer"></div>
+
+  <span class="badge">ГАЗ · 6 машин</span>
+  <span class="avatar" title="Мастер · Иванов П.">ИП</span>
+</header>
+
+<main class="fleet">
+
+  <div class="fleet-head">
+    <div class="titles">
+      <h1>Мои автомобили</h1>
+      <p class="sub">Сначала выберите машину — кокпит откроется на её истории и документах</p>
+    </div>
+    <a class="btn btn--primary" href="onboarding-1.html">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      Добавить автомобиль
+    </a>
+  </div>
+
+  <div class="fleet-summary" aria-label="Сводка за смену">
+    <div class="sum-item">
+      <span class="n">6</span>
+      <span class="l">машин в работе</span>
+    </div>
+    <div class="sum-item sum-item--warn">
+      <span class="n">2</span>
+      <span class="l">требуют внимания</span>
+    </div>
+    <div class="sum-item">
+      <span class="n">3</span>
+      <span class="l">заявки в 1С:ТОиР сегодня</span>
+    </div>
+  </div>
+
+  <div class="fleet-filters">
+    <label class="sr-only" for="fleetSearch">Поиск по номеру или VIN</label>
+    <input class="input" id="fleetSearch" type="search" placeholder="Поиск по номеру или VIN">
+    <div class="tabs" role="group" aria-label="Фильтр по состоянию">
+      <button class="tab" type="button" data-filter="all" aria-pressed="true">Все <span class="n">6</span></button>
+      <button class="tab tab--warn" type="button" data-filter="attention" aria-pressed="false">Требует внимания <span class="n">2</span></button>
+      <button class="tab" type="button" data-filter="work" aria-pressed="false">В работе <span class="n">3</span></button>
+      <button class="tab" type="button" data-filter="done" aria-pressed="false">Готово <span class="n">1</span></button>
+    </div>
+  </div>
+
+  <div class="fleet-listhead" aria-hidden="true">
+    <span>Автомобиль и номер</span>
+    <span>Пробег</span>
+    <span>Последний диагноз</span>
+    <span>Риск</span>
+    <span>Обращение</span>
+    <span></span>
+  </div>
+
+  <ul class="fleet-list" id="fleetList">
+    <li class="fleet-row" data-state="attention">
+      <div class="car">
+        <p class="nm">ГАЗель Next</p>
+        <p class="pl"><span class="plate">А123ВС77</span><span class="vin">X96A31B1M0…4821</span></p>
+      </div>
+      <div class="km">184 320 км</div>
+      <div class="diag">Износ подшипника генератора, 62%</div>
+      <div><span class="risk-badge risk-badge--mid">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 16h.01"/></svg>
+        Средний</span></div>
+      <div class="when">сегодня 09:15</div>
+      <a class="btn btn--soft btn--compact open" href="cockpit.html">Открыть</a>
+    </li>
+
+    <li class="fleet-row" data-state="attention">
+      <div class="car">
+        <p class="nm">ГАЗель Next</p>
+        <p class="pl"><span class="plate">В456ЕК50</span><span class="vin">X96A31B1N0…1187</span></p>
+      </div>
+      <div class="km">241 800 км</div>
+      <div class="diag">Растяжение ремня: проверить ход натяжителя</div>
+      <div><span class="risk-badge risk-badge--high">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        Высокий</span></div>
+      <div class="when">сегодня 08:40</div>
+      <a class="btn btn--soft btn--compact open" href="cockpit.html">Открыть</a>
+    </li>
+
+    <li class="fleet-row" data-state="work">
+      <div class="car">
+        <p class="nm">Ford Transit</p>
+        <p class="pl"><span class="plate">О777РР99</span><span class="vin">WF0XXXTTGX…2044</span></p>
+      </div>
+      <div class="km">132 400 км</div>
+      <div class="diag">Засорён маслоприёмник, 21%</div>
+      <div><span class="risk-badge risk-badge--low">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        Низкий</span></div>
+      <div class="when">вчера 17:05</div>
+      <a class="btn btn--soft btn--compact open" href="cockpit.html">Открыть</a>
+    </li>
+
+    <li class="fleet-row" data-state="work">
+      <div class="car">
+        <p class="nm">ГАЗель Бизнес</p>
+        <p class="pl"><span class="plate">К332ММ77</span><span class="vin">X96330A1M0…7733</span></p>
+      </div>
+      <div class="km">356 100 км</div>
+      <div class="diag">Износ подушки двигателя</div>
+      <div><span class="risk-badge risk-badge--mid">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 16h.01"/></svg>
+        Средний</span></div>
+      <div class="when">вчера 11:20</div>
+      <a class="btn btn--soft btn--compact open" href="cockpit.html">Открыть</a>
+    </li>
+
+    <li class="fleet-row" data-state="work">
+      <div class="car">
+        <p class="nm">Соболь NN</p>
+        <p class="pl"><span class="plate">Н808ТТ50</span><span class="vin">X96NN21B0…0912</span></p>
+      </div>
+      <div class="km">96 750 км</div>
+      <div class="diag">Датчик давления масла: ложное срабатывание</div>
+      <div><span class="risk-badge risk-badge--low">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        Низкий</span></div>
+      <div class="when">22.11</div>
+      <a class="btn btn--soft btn--compact open" href="cockpit.html">Открыть</a>
+    </li>
+
+    <li class="fleet-row" data-state="done">
+      <div class="car">
+        <p class="nm">ГАЗель Next</p>
+        <p class="pl"><span class="plate">Т145АА77</span><span class="vin">X96A31B1P0…6610</span></p>
+      </div>
+      <div class="km">78 900 км</div>
+      <div class="diag">Заявка отправлена в 1С:ТОиР · наряд № 4417</div>
+      <div><span class="risk-badge risk-badge--done">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        Готово</span></div>
+      <div class="when">21.11</div>
+      <a class="btn btn--soft btn--compact open" href="cockpit.html">Открыть</a>
+    </li>
+  </ul>
+
+  <div class="fleet-empty" id="fleetEmpty" hidden>
+    <span class="ic" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14"/><path d="M6 17V9l2-4h8l2 4v8"/><path d="M9 17v2"/><path d="M15 17v2"/></svg>
+    </span>
+    <h2>Пока нет машин — добавьте первый автомобиль</h2>
+    <p>Внесите VIN или номер: система подтянет руководство и типовые случаи для модели. История этой машины появится из актов и нарядов, которые вы загрузите.</p>
+    <a class="btn btn--primary" href="onboarding-1.html">Добавить автомобиль</a>
+  </div>
+
+</main>
+
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.fleet-row'));
+    var search = document.getElementById('fleetSearch');
+    var empty = document.getElementById('fleetEmpty');
+    var list = document.getElementById('fleetList');
+    var listhead = document.querySelector('.fleet-listhead');
+    var summary = document.querySelector('.fleet-summary');
+    var filter = 'all';
+
+    function apply() {
+      var q = (search.value || '').trim().toLowerCase();
+      var shown = 0;
+      rows.forEach(function (r) {
+        var okFilter = filter === 'all' || r.dataset.state === filter;
+        var okText = !q || r.textContent.toLowerCase().indexOf(q) !== -1;
+        var ok = okFilter && okText;
+        r.hidden = !ok;
+        if (ok) shown++;
+      });
+      var none = shown === 0;
+      empty.hidden = !none;
+      list.hidden = none;
+      listhead.hidden = none;
+      if (none) summary.style.display = 'none'; else summary.style.display = '';
+    }
+
+    tabs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        tabs.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        t.setAttribute('aria-pressed', 'true');
+        filter = t.dataset.filter;
+        apply();
+      });
+    });
+    search.addEventListener('input', apply);
+
+    // Пустое состояние для галереи: fleet.html#empty
+    if (location.hash === '#empty') {
+      document.body.classList.add('is-empty');
+      empty.hidden = false;
+      list.hidden = true;
+      listhead.hidden = true;
+      summary.hidden = true;
+    }
+  })();
+</script>
+</body>
+</html>

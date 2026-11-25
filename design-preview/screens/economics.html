@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Экономика — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<main class="page">
+
+  <div class="page-head">
+    <a class="back" href="fleet.html">← В кокпит</a>
+    <div class="titles">
+      <h1>Экономика запросов</h1>
+      <p class="sub">Считается из телеметрии каждого вызова модели, а не из оценок</p>
+    </div>
+    <div class="end">
+      <button class="btn" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+        Выгрузить xlsx
+      </button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <section class="card kpi">
+      <p class="lbl">Стоимость цикла</p>
+      <p class="num">4,12 ₽</p>
+      <p class="hint">медиана по 128 запросам</p>
+    </section>
+    <section class="card kpi">
+      <p class="lbl">Всего израсходовано</p>
+      <p class="num">527 ₽</p>
+      <p class="hint">за 128 циклов · без индексации</p>
+    </section>
+    <section class="card kpi">
+      <p class="lbl">Вызовов на запрос</p>
+      <p class="num">4,8</p>
+      <p class="hint">включая ретраи 1,2</p>
+    </section>
+    <section class="card kpi">
+      <p class="lbl">Ответ p95</p>
+      <p class="num">6,3 с</p>
+      <p class="hint">p50 — 4,1 с</p>
+    </section>
+  </div>
+
+  <div class="cols">
+    <section class="card">
+      <div class="card-head">
+        <h2>По шагам агента</h2>
+        <span class="meta">за цикл</span>
+      </div>
+      <table class="table">
+        <caption class="sr-only">Стоимость по шагам агента</caption>
+        <thead>
+          <tr>
+            <th scope="col">Шаг</th>
+            <th scope="col" class="r">Вызовов</th>
+            <th scope="col" class="r">Вход</th>
+            <th scope="col" class="r">Выход</th>
+            <th scope="col" class="r">Стоимость</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Разбор ML и нормативы</td><td class="r">1,0</td><td class="r">1 500</td><td class="r">400</td><td class="r">0,62 ₽</td></tr>
+          <tr><td>Диагноз с цитатами</td><td class="r">1,0</td><td class="r">4 200</td><td class="r">520</td><td class="r">1,52 ₽</td></tr>
+          <tr><td>Уточняющие вопросы</td><td class="r">2,2</td><td class="r">6 400</td><td class="r">300</td><td class="r">1,39 ₽</td></tr>
+          <tr><td>Заявка в 1С:ТОиР</td><td class="r">0,6</td><td class="r">2 800</td><td class="r">180</td><td class="r">0,59 ₽</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><td>Итого</td><td class="r">4,8</td><td class="r">14 900</td><td class="r">1 400</td><td class="r">4,12 ₽</td></tr>
+        </tfoot>
+      </table>
+      <p class="legend">Тарифы Yandex AI Studio, DeepSeek V4.1 Flash, на 24.11.2026, без НДС. Токены по замеру на демо, возможна поправка на токенизатор ±10%.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Из чего складывается</h2>
+      </div>
+      <div class="bars">
+        <div class="bar-row">
+          <div class="top"><span>Диагноз с цитатами</span><b>1,52 ₽</b></div>
+          <div class="track"><div class="fill" style="width:37%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="top"><span>Уточняющие вопросы</span><b>1,39 ₽</b></div>
+          <div class="track"><div class="fill" style="width:34%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="top"><span>Разбор ML</span><b>0,62 ₽</b></div>
+          <div class="track"><div class="fill" style="width:15%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="top"><span>Заявка в 1С:ТОиР</span><b>0,59 ₽</b></div>
+          <div class="track"><div class="fill" style="width:14%"></div></div>
+        </div>
+      </div>
+      <p class="legend">Индексация корпуса — разово 41 ₽ (268 страниц руководства). В цикл не входит.</p>
+    </section>
+  </div>
+
+  <div class="next-step">
+    <span class="label">Дальше</span>
+    <span class="hint">Сверьте итог с ручным расчётом в README: цифры должны совпадать, включая оговорку про токенизатор.</span>
+    <button class="btn btn--primary" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+      Выгрузить xlsx
+    </button>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#EDF0F4">
+<title>Демо — Цифровой механик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<main class="page">
+
+  <div class="page-head">
+    <a class="back" href="fleet.html">← В кокпит</a>
+    <div class="titles">
+      <h1>Демо</h1>
+      <p class="sub">Один клик, 90 секунд, полный сценарий без инструкций</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">Сценарии</h2>
+  <div class="scen" role="group" aria-label="Сценарий демонстрации">
+    <button class="scen-card" type="button" aria-pressed="true">
+      <span class="num">1</span>
+      <span class="t">Стук в двигателе</span>
+      <span class="s">ML-ответ → объяснение → процедура со страницей → вопросы → заявка в 1С:ТОиР</span>
+      <span class="dur">~90 секунд</span>
+    </button>
+    <button class="scen-card" type="button" aria-pressed="false">
+      <span class="num">2</span>
+      <span class="t">Новый автомобиль</span>
+      <span class="s">Клон марки/модели: что проверить сразу, потому что у похожих машин так было</span>
+      <span class="dur">~60 секунд</span>
+    </button>
+    <button class="scen-card" type="button" aria-pressed="false">
+      <span class="num">3</span>
+      <span class="t">Фото детали</span>
+      <span class="s">Снимок генератора и шильдика → распознавание → сопоставление с каталогом</span>
+      <span class="dur">~70 секунд</span>
+    </button>
+  </div>
+
+  <h2 class="section-title">Режим</h2>
+  <div class="run">
+    <div class="mode-group" role="group" aria-label="Режим запуска">
+      <button class="mode" type="button" id="live" aria-pressed="true"><span class="dot" aria-hidden="true"></span>LIVE — живая модель</button>
+      <button class="mode" type="button" id="replay" aria-pressed="false"><span class="dot" aria-hidden="true"></span>REPLAY — запись</button>
+    </div>
+    <span class="hint-line" id="modeHint">Реальные вызовы, ответы приходят за 3–7 секунд</span>
+  </div>
+
+  <div class="run">
+    <button class="btn btn--primary btn--hero" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+      Запустить демо
+    </button>
+    <span class="hint-line">Без подготовки: данные и документы уже загружены</span>
+  </div>
+
+  <h2 class="section-title">Что произошло на самом деле</h2>
+  <section class="card">
+    <table class="trace-table">
+      <caption class="sr-only">Трассировка шагов демонстрации</caption>
+      <thead>
+        <tr><th scope="col">Шаг</th><th scope="col">Что нашлось</th><th scope="col" class="n">score</th><th scope="col" class="n">₽</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Поиск по мануалу</td><td>Руководство · стр. 142 · «осевой люфт шкива»</td><td class="n">0,87</td><td class="n">0,00</td></tr>
+        <tr><td>Диагноз</td><td>износ подшипника генератора · 62%</td><td class="n">—</td><td class="n">1,52</td></tr>
+        <tr><td>Уточнения</td><td>2 вопроса, 1 ответ чипом</td><td class="n">—</td><td class="n">1,39</td></tr>
+        <tr><td>Заявка</td><td>5 полей заполнено, 1 правил мастер</td><td class="n">—</td><td class="n">0,59</td></tr>
+      </tbody>
+    </table>
+    <p class="legend">Итого <b>4,12 ₽</b> · 6,3 секунды · без ручной подготовки данных</p>
+  </section>
+
+  <div class="next-step">
+    <span class="label">Дальше</span>
+    <span class="hint">После прогона покажите экономику: там видно, из чего сложились 4,12 ₽ и сколько занял каждый шаг.</span>
+    <a class="btn" href="economics.html">Открыть экономику</a>
+  </div>
+</main>
+
+<script>
+  var live = document.getElementById('live');
+  var replay = document.getElementById('replay');
+  var hint = document.getElementById('modeHint');
+  live.addEventListener('click', function () {
+    live.setAttribute('aria-pressed', 'true'); replay.setAttribute('aria-pressed', 'false');
+    hint.textContent = 'Реальные вызовы, ответы приходят за 3–7 секунд';
+  });
+  replay.addEventListener('click', function () {
+    replay.setAttribute('aria-pressed', 'true'); live.setAttribute('aria-pressed', 'false');
+    hint.textContent = 'Ответы из записи: работает без сети и ключей, на экране будет пометка';
+  });
+  document.querySelectorAll('.scen-card').forEach(function (c) {
+    c.addEventListener('click', function () {
+      document.querySelectorAll('.scen-card').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      c.setAttribute('aria-pressed', 'true');
+    });
+  });
+</script>
+</body>
+</html>
