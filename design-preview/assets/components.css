@@ -737,22 +737,23 @@ dialog.chat-full::backdrop { background: transparent; }
 
 /* карточка кода неисправности */
 .dtc {
-  padding: 8px 12px;
+  padding: 12px 14px;
   border-radius: var(--r-3);
   border: 1px solid var(--c-line);
   background: var(--c-surface-2);
-  display: flex; flex-direction: column; gap: 4px;
+  display: flex; flex-direction: column; gap: 8px;
 }
 .dtc-top { display: flex; align-items: center; gap: 8px; }
 .dtc-code { font-size: var(--fs-display); font-weight: 700; letter-spacing: -0.01em; line-height: var(--lh-tight); color: var(--c-ink); font-variant-numeric: tabular-nums; }
-.dtc-sev { margin-left: auto; }
+.dtc-sev { margin-left: auto; flex: none; }
 .dtc-mean { font-size: var(--fs-body); font-weight: 650; color: var(--c-ink); line-height: var(--lh-snug); }
 .dtc-bind { font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-snug); }
-.dtc-quality { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-snug); }
-.dtc-steps { display: flex; flex-direction: column; gap: 0; margin-top: 4px; }
-.dtc-step { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-snug); }
-.dtc-step b { color: var(--c-ink); font-weight: 650; }
-.dtc-link { align-self: flex-start; }
+.dtc-quality { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-snug); }
+.dtc-quality svg { flex: none; margin-top: 3px; }
+.dtc-steps { display: flex; flex-direction: column; gap: 4px; }
+.dtc-step { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-snug); }
+.dtc-step b { color: var(--c-ink); font-weight: 650; min-width: 16px; }
+.dtc-link { align-self: flex-start; margin-top: 2px; }
 
 /* микрофон и голосовой ввод */
 .mic-btn {
