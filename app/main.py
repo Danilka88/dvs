@@ -4,10 +4,9 @@ from __future__ import annotations
 from typing import Optional
 
 import json
-import pathlib
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -20,6 +19,17 @@ from app.core.config import settings
 from app.storage import db
 
 app = FastAPI(title="Цифровой механик", version="0.1.0")
+
+
+def _json_dict(value) -> dict:
+    """Блоки диагноза из БД: повреждённый JSON не должен ронять список машин."""
+    if isinstance(value, dict):
+        return value
+    try:
+        data = json.loads(value) if isinstance(value, str) else {}
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 @app.on_event("startup")
@@ -60,7 +70,7 @@ def vehicles() -> dict:
         diag = db.one("SELECT id, blocks, updated_at FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (item["id"],))
         item["last_diagnosis"] = None
         if diag:
-            blocks = json.loads(diag["blocks"])
+            blocks = _json_dict(diag["blocks"])
             item["last_diagnosis"] = {
                 "id": diag["id"],
                 "lead": blocks.get("diagnosis", {}).get("lead", ""),
@@ -83,9 +93,21 @@ def vehicle(vehicle_id: str) -> dict:
 
 @app.post("/api/vehicles")
 def create_vehicle(payload: dict) -> dict:
+    name = payload.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise HTTPException(400, "поле name обязательно")
     vid = payload.get("id") or db.new_id("veh")
-    payload["id"] = vid
-    db.save_vehicle(payload)
+    if not isinstance(vid, str) or not vid.strip():
+        raise HTTPException(400, "id должен быть непустой строкой")
+    body = dict(payload, id=vid, name=name.strip())
+    for key in ("year", "mileage"):
+        if body.get(key) is None:
+            continue
+        try:
+            body[key] = int(body[key])
+        except (TypeError, ValueError):
+            raise HTTPException(400, f"{key} должно быть числом")
+    db.save_vehicle(body)
     return {"id": vid}
 
 
@@ -127,13 +149,17 @@ def post_answers(diagnosis_id: str, payload: AnswersIn) -> dict:
         raise HTTPException(404, "diagnosis not found")
     blocks = row["blocks"]
     answers = payload.answers
+    diagnosis = blocks.get("diagnosis")
+    if not isinstance(diagnosis, dict):
+        raise HTTPException(409, "диагноз повреждён — повторите осмотр")
     diff = []
     for question in blocks.get("questions", []):
-        if question["id"] in answers:
-            diff.append({"question": question["text"], "answer": answers[question["id"]]})
+        qid = question.get("id")
+        if qid is not None and qid in answers:
+            diff.append({"question": question.get("text", ""), "answer": answers[qid]})
             question["answered"] = True
     if answers:
-        blocks["diagnosis"]["confidence"] = round(min(0.95, blocks["diagnosis"].get("confidence", 0.5) + 0.05), 2)
+        diagnosis["confidence"] = round(min(0.95, diagnosis.get("confidence", 0.5) + 0.05), 2)
         blocks["diff"] = {"changed": True, "items": diff,
                           "note": "Ответы учтены, уверенность повышена."}
     db.save_diagnosis(diagnosis_id, row["inspection_id"], row["vehicle_id"], blocks)
@@ -147,7 +173,12 @@ async def upload_document(vehicle_id: str, file: UploadFile = File(...)) -> dict
     data = await file.read()
     if not data:
         raise HTTPException(400, "пустой файл")
-    result = ingest.add_document(vehicle_id, file.filename or "document.txt", data)
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(413, f"файл больше {settings.max_upload_mb} МБ")
+    try:
+        result = ingest.add_document(vehicle_id, file.filename or "document.txt", data)
+    except ingest.IngestError as exc:
+        raise HTTPException(400, str(exc))
     return result
 
 
@@ -156,7 +187,7 @@ def latest_diagnosis(vehicle_id: str) -> dict:
     row = db.one("SELECT * FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (vehicle_id,))
     if not row:
         raise HTTPException(404, "diagnosis not found")
-    row["blocks"] = pipeline.enrich(json.loads(row["blocks"]))
+    row["blocks"] = pipeline.enrich(_json_dict(row["blocks"]))
     return {"diagnosis_id": row["id"], "vehicle_id": vehicle_id, "blocks": row["blocks"]}
 
 
@@ -271,8 +302,8 @@ def demo_scenarios() -> dict:
 
 
 @app.post("/api/demo/run")
-def demo_run() -> dict:
-    blocks = pipeline.build_blocks({"vehicle_id": "veh-001", "features": DEMO_FEATURES}, use_llm=False)
+def demo_run(vehicle_id: str = "veh-001") -> dict:
+    blocks = pipeline.build_blocks({"vehicle_id": vehicle_id, "features": DEMO_FEATURES}, use_llm=False)
     blocks["demo"] = True
     blocks["trace"].append({"stage": "DEMO", "detail": "ответ из подготовленного примера", "ms": 0})
     return {"diagnosis_id": "demo", "blocks": blocks}

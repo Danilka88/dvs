@@ -179,7 +179,7 @@ async function renderCockpit(id){
   if(!S.vehicle || S.vehicle.id !== id) S.vehicle = await api('/api/vehicles/'+id);
   if(!S.blocks){
     if(S.mode==='demo'){
-      const demo = await api('/api/demo/run', {method:'POST'});
+      const demo = await api('/api/demo/run?vehicle_id='+encodeURIComponent(id), {method:'POST'});
       S.diagnosisId='demo'; S.blocks=demo.blocks;
     }else{
       const insp = await api('/api/inspections', {method:'POST', body: JSON.stringify({
