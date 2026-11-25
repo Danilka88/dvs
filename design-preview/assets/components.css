@@ -709,7 +709,7 @@ dialog.chat-full::backdrop { background: transparent; }
    Источник: открыть полностью, язык, коды SPN/FMI
    -------------------------------------------------------------------------- */
 
-.src-open { width: auto; align-self: flex-start; margin-top: 4px; flex: none; }
+.src-open { width: auto; align-self: flex-start; margin-top: 0; flex: none; }
 .quote-page { font-size: var(--fs-sm); color: var(--c-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .lang-badge {
@@ -1032,9 +1032,9 @@ dialog.chat-full::backdrop { background: transparent; }
 .field .hint--error { color: var(--c-high); }
 
 /* --- источник: что важно, похожие случаи, внешние источники --- */
-.tab-panel.source { overflow-y: auto; padding: 12px var(--card-pad); gap: 12px; scrollbar-width: thin; scrollbar-color: var(--c-line-2) transparent; }
+.tab-panel.source { overflow-y: auto; padding: 8px var(--card-pad); gap: 8px; scrollbar-width: thin; scrollbar-color: var(--c-line-2) transparent; }
 .source-body { padding: 0; gap: 8px; }
-.src-block { flex: none; padding: 8px 0 0; border-top: 1px solid var(--c-line-3); margin: 0; }
+.src-block { flex: none; padding: 0; border-top: 1px solid var(--c-line-3); margin: 0; }
 .facts { display: flex; flex-direction: column; gap: 4px; }
 .fact { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; }
 .fact .fv { font-size: var(--fs-sm); font-weight: 700; color: var(--c-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1058,3 +1058,37 @@ dialog.chat-full::backdrop { background: transparent; }
 .demo-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 .imp[hidden] { display: none; }
 .quote-hit[hidden] { display: none; }
+
+/* --- сворачиваемые секции источника: строка 48 px, раскрытие по клику --- */
+.acc-row {
+  width: 100%;
+  min-height: 48px;
+  line-height: var(--lh-tight);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.acc-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.acc-top .section-label { margin: 0; }
+.acc-meta { margin-left: auto; font-size: var(--fs-sm); color: var(--c-ink-3); white-space: nowrap; }
+.acc-chev { color: var(--c-ink-3); transition: transform var(--dur) var(--ease); }
+.acc-row[aria-expanded="true"] .acc-chev { transform: rotate(90deg); }
+.acc-preview { font-size: var(--fs-sm); color: var(--c-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc-body { padding-top: 8px; }
+.acc-body[hidden] { display: none; }
+
+/* карточка кода: шаги и источник — в раскрытии, чтобы панель влезала без прокрутки */
+.dtc-top { display: flex; align-items: center; gap: 8px; }
+.dtc-more { margin-left: 4px; color: var(--c-ink-3); }
+.dtc-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dtc-more svg { transition: transform var(--dur) var(--ease); }
+.dtc-details { display: flex; flex-direction: column; gap: 8px; }
+.dtc-details[hidden] { display: none; }

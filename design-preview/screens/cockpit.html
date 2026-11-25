@@ -388,18 +388,23 @@
             <div class="dtc-top">
               <span class="dtc-code">SPN 100 · FMI 1</span>
               <span class="risk-badge risk-badge--high dtc-sev">Высокая</span>
+              <button class="icon-btn dtc-more" type="button" id="dtcMore" aria-expanded="false" aria-controls="dtcDetails" aria-label="Показать шаги и источник">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
             </div>
             <p class="dtc-mean">Давление масла ниже нормы</p>
             <p class="dtc-bind">Cummins ISF 2.8 · 2021 · VIN-диапазон</p>
-            <div class="dtc-steps">
-              <span class="dtc-step"><b>1.</b> Заглушить, проверить уровень масла</span>
-              <span class="dtc-step"><b>2.</b> Замерить давление после прогрева</span>
+            <div class="dtc-details" id="dtcDetails" hidden>
+              <div class="dtc-steps">
+                <span class="dtc-step"><b>1.</b> Заглушить, проверить уровень масла</span>
+                <span class="dtc-step"><b>2.</b> Замерить давление после прогрева</span>
+              </div>
+              <p class="dtc-quality">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                Справочник J1939 + руководство · распознано по коду
+              </p>
+              <a class="link-btn link-btn--plain dtc-link" href="source.html?doc=gen&amp;page=96">Коды Cummins · стр. 96</a>
             </div>
-            <p class="dtc-quality">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              Справочник J1939 + руководство · распознано по коду
-            </p>
-            <a class="link-btn link-btn--plain dtc-link" href="source.html?doc=gen&amp;page=96">Коды Cummins · стр. 96</a>
           </div>
 
           <div class="source-body">
@@ -421,33 +426,51 @@
           </div>
 
           <section class="src-block">
-            <p class="section-label">Что здесь важно</p>
-            <ul class="facts">
-              <li class="fact">
-                <span class="fv">≤ 0,5 мм</span>
-                <span class="ft">Осевой люфт шкива</span>
-                <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
-              </li>
-              <li class="fact">
-                <span class="fv">85 Н·м</span>
-                <span class="ft">Момент затяжки гайки</span>
-                <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
-              </li>
-              <li class="fact fact--warn">
-                <span class="fv">Риск</span>
-                <span class="ft">Люфт больше нормы — не эксплуатировать</span>
-                <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
-              </li>
-            </ul>
+            <button class="acc-row" type="button" data-acc="factsBody" aria-expanded="false" aria-controls="factsBody">
+              <span class="acc-top">
+                <span class="section-label">Что здесь важно</span>
+                <span class="acc-meta">3</span>
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </span>
+              <span class="acc-preview">≤ 0,5 мм · 85 Н·м · риск заклинивания</span>
+            </button>
+            <div class="acc-body" id="factsBody" hidden>
+              <ul class="facts">
+                <li class="fact">
+                  <span class="fv">≤ 0,5 мм</span>
+                  <span class="ft">Осевой люфт шкива</span>
+                  <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
+                </li>
+                <li class="fact">
+                  <span class="fv">85 Н·м</span>
+                  <span class="ft">Момент затяжки гайки</span>
+                  <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
+                </li>
+                <li class="fact fact--warn">
+                  <span class="fv">Риск</span>
+                  <span class="ft">Люфт больше нормы — не эксплуатировать</span>
+                  <button class="btn btn--soft btn--compact fact-add" type="button">Добавить</button>
+                </li>
+              </ul>
+            </div>
           </section>
 
           <section class="src-block">
-            <p class="section-label">Похожие случаи <span class="meta">по модели · 12 машин</span></p>
-            <ul class="cases">
-              <li class="case"><span class="n">7×</span><span class="t">трещина патрубка интеркулера</span></li>
-              <li class="case"><span class="n">3×</span><span class="t">износ подушки двигателя</span></li>
-            </ul>
-            <p class="cases-more">ещё 7 случаев на модели</p>
+            <button class="acc-row" type="button" data-acc="casesBody" aria-expanded="false" aria-controls="casesBody">
+              <span class="acc-top">
+                <span class="section-label">Похожие случаи</span>
+                <span class="acc-meta">12 машин</span>
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </span>
+              <span class="acc-preview">7× трещина патрубка интеркулера</span>
+            </button>
+            <div class="acc-body" id="casesBody" hidden>
+              <ul class="cases">
+                <li class="case"><span class="n">7×</span><span class="t">трещина патрубка интеркулера</span></li>
+                <li class="case"><span class="n">3×</span><span class="t">износ подушки двигателя</span></li>
+              </ul>
+              <p class="cases-more">ещё 7 случаев на модели</p>
+            </div>
           </section>
 
 
@@ -1016,6 +1039,40 @@
         uploadDoc.textContent = 'Файл: ' + f.name;
       });
     }
+
+    var accRows = Array.prototype.slice.call(document.querySelectorAll('[data-acc]'));
+    var dtcMore = byId('dtcMore');
+    var dtcDetails = byId('dtcDetails');
+    function closeAcc() {
+      accRows.forEach(function (r) {
+        r.setAttribute('aria-expanded', 'false');
+        var body = byId(r.dataset.acc);
+        if (body) body.hidden = true;
+      });
+      if (dtcMore) {
+        dtcMore.setAttribute('aria-expanded', 'false');
+        dtcDetails.hidden = true;
+      }
+    }
+    accRows.forEach(function (r) {
+      r.addEventListener('click', function () {
+        var open = r.getAttribute('aria-expanded') === 'true';
+        closeAcc();
+        if (!open) {
+          r.setAttribute('aria-expanded', 'true');
+          var body = byId(r.dataset.acc);
+          if (body) body.hidden = false;
+        }
+      });
+    });
+    if (dtcMore) dtcMore.addEventListener('click', function () {
+      var open = dtcMore.getAttribute('aria-expanded') === 'true';
+      closeAcc();
+      if (!open) {
+        dtcMore.setAttribute('aria-expanded', 'true');
+        dtcDetails.hidden = false;
+      }
+    });
 
     document.querySelectorAll('.fact-add').forEach(function (b) {
       b.addEventListener('click', function () {
