@@ -71,10 +71,13 @@ def vehicles() -> dict:
         item["last_diagnosis"] = None
         if diag:
             blocks = _json_dict(diag["blocks"])
+            diag_block = blocks.get("diagnosis")
+            if not isinstance(diag_block, dict):
+                diag_block = {}
             item["last_diagnosis"] = {
                 "id": diag["id"],
-                "lead": blocks.get("diagnosis", {}).get("lead", ""),
-                "risk": blocks.get("diagnosis", {}).get("risk", ""),
+                "lead": diag_block.get("lead", ""),
+                "risk": diag_block.get("risk", ""),
                 "updated_at": diag["updated_at"],
             }
     return {"items": items, "total": len(items),
@@ -269,6 +272,11 @@ async def photo(file: UploadFile = File(...)) -> dict:
     data = await file.read()
     if not data:
         raise HTTPException(400, "пустой файл")
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(413, f"файл больше {settings.max_upload_mb} МБ")
+    content_type = (file.content_type or "").lower()
+    if content_type and not content_type.startswith("image/") and content_type != "application/octet-stream":
+        raise HTTPException(400, "ожидается изображение")
     description = vision.describe(data)
     if description:
         return {"ok": True, "source": "vision", "description": description}

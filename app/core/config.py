@@ -16,7 +16,11 @@ def _load_env(path: pathlib.Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
+        value = value.strip()
+        # LLM_API_KEY="..." в .env не должен попадать в заголовок вместе с кавычками
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        os.environ.setdefault(key.strip(), value)
 
 
 _load_env(ROOT / ".env")
@@ -26,6 +30,14 @@ def _path(name: str, default: str) -> pathlib.Path:
     value = os.getenv(name, default)
     p = pathlib.Path(value)
     return p if p.is_absolute() else (ROOT / p).resolve()
+
+
+def _int_env(name: str, default: int) -> int:
+    """Число из окружения: мусор в .env не должен ронять импорт приложения."""
+    try:
+        return int(str(os.getenv(name, default)).strip())
+    except (TypeError, ValueError):
+        return default
 
 
 class Settings:
@@ -47,8 +59,9 @@ class Settings:
     data_dir = _path("DATA_DIR", "./data")
     log_dir = _path("LOG_DIR", "./logs")
 
-    daily_token_cap = int(os.getenv("DAILY_TOKEN_CAP", "20000"))
-    ip_rate_limit = int(os.getenv("IP_RATE_LIMIT_PER_HOUR", "30"))
+    daily_token_cap = _int_env("DAILY_TOKEN_CAP", 20000)
+    ip_rate_limit = _int_env("IP_RATE_LIMIT_PER_HOUR", 30)
+    max_upload_mb = _int_env("MAX_UPLOAD_MB", 25)
     session_secret = os.getenv("SESSION_SECRET", "change-me")
 
     tariffs_path = root / "config" / "tariffs.yaml"
@@ -56,6 +69,10 @@ class Settings:
     @property
     def llm_enabled(self) -> bool:
         return bool(self.llm_base_url and self.llm_api_key)
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
 
     @property
     def knowledge_dir(self) -> pathlib.Path:

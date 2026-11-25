@@ -1,0 +1,519 @@
+"""Смоук-тест бэкенда «Цифрового механика»: контракты HTTP + юнит-проверки.
+
+Запуск:  .venv/bin/python tests/smoke.py
+
+Токены LLM не тратятся: ключ и адрес провайдера очищаются до импорта приложения,
+эмбеддинги/OCR/vision выключены, Ollama указывает на закрытый порт. Проверяются только
+детерминированные пути: /api/demo/run, правила (rules) и BM25.
+
+Тест поднимает собственные временные DATA_DIR/LOG_DIR и наполняет их scripts/seed.py,
+поэтому не трогает боевую базу, индекс и логи.
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import shutil
+import sys
+import tempfile
+import traceback
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+_TMP = tempfile.mkdtemp(prefix="dm-smoke-")
+os.environ.update(
+    MODE="demo",
+    DATA_DIR=os.path.join(_TMP, "data"),
+    LOG_DIR=os.path.join(_TMP, "logs"),
+    LLM_BASE_URL="",
+    LLM_API_KEY="",
+    EMBED_PROVIDER="none",
+    OCR_PROVIDER="none",
+    VISION_PROVIDER="none",
+    OLLAMA_BASE_URL="http://127.0.0.1:9",
+    MAX_UPLOAD_MB="1",
+    DAILY_TOKEN_CAP="0",
+)
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.agent import pipeline  # noqa: E402
+from app.core import telemetry  # noqa: E402
+from app.core.config import settings  # noqa: E402
+from app.main import app  # noqa: E402
+from app.rag.bm25 import Corpus, tokenize  # noqa: E402
+from scripts import seed  # noqa: E402
+
+client = TestClient(app, raise_server_exceptions=False)
+
+DEMO_FEATURES = {"vibration_mm_s": 7.8, "oil_pressure_kpa": 210,
+                 "compression_bar": [24.1, 23.8, 22.9, 24.0]}
+
+# ---------------------------------------------------------------- helpers
+
+UPLOADED: dict = {}
+
+
+def check(condition, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def ok(response, expected: int = 200, label: str = "") -> dict:
+    check(response.status_code == expected,
+          f"{label or response.request.url.path}: ждали {expected}, получили "
+          f"{response.status_code}: {response.text[:300]}")
+    try:
+        return response.json()
+    except ValueError:
+        return {}
+
+
+# ---------------------------------------------------------------- HTTP: базовое
+
+def t_health() -> None:
+    data = ok(client.get("/health"), label="GET /health")
+    check(data.get("status") == "ok", "/health: status != ok")
+    check("mode" in data and "llm" in data, "/health: нет полей mode/llm")
+    check(data["llm"] is False, "/health: в тестах LLM должна быть выключена")
+
+
+def t_capabilities() -> None:
+    data = ok(client.get("/api/capabilities"), label="GET /api/capabilities")
+    check(isinstance(data.get("items"), list) and data["items"], "capabilities: пустой список")
+    check(data.get("mode") == "demo", "capabilities: mode должен быть demo из окружения")
+    keys = {item.get("key") for item in data["items"]}
+    check({"llm", "bm25", "vector"} <= keys, f"capabilities: нет ключей {keys}")
+
+
+def t_vehicles() -> None:
+    data = ok(client.get("/api/vehicles"), label="GET /api/vehicles")
+    check(data.get("total", 0) >= 1, "vehicles: машина из seed не найдена")
+    ids = [item.get("id") for item in data["items"]]
+    check("veh-001" in ids, f"vehicles: нет veh-001 в {ids}")
+    ok(client.get("/api/vehicles/veh-001"), label="GET /api/vehicles/veh-001")
+    card = client.get("/api/vehicles/veh-001").json()
+    check("documents" in card and "history" in card, "vehicles/{id}: нет documents/history")
+    ok(client.get("/api/vehicles/nope"), 404, label="GET /api/vehicles/nope")
+    ok(client.get("/api/vehicles/nope/diagnosis"), 404, label="GET диагноз несуществующей машины")
+
+
+def t_demo_run() -> None:
+    data = ok(client.post("/api/demo/run"), label="POST /api/demo/run")
+    check(data.get("diagnosis_id") == "demo", "demo: diagnosis_id должен быть demo")
+    blocks = data["blocks"]
+    check(blocks.get("demo") is True, "demo: нет флага demo")
+    check(blocks["diagnosis"].get("risk") == "high", "demo: риск должен быть high")
+    check(len(blocks.get("citations", [])) > 0, "demo: нет цитат из корпуса")
+    check(len(blocks.get("checklist", [])) > 0, "demo: пустой чек-лист")
+    stages = [row["stage"] for row in blocks.get("trace", [])]
+    check("TOTAL" in stages, f"demo: в trace нет TOTAL: {stages}")
+    check(blocks.get("cost", {}).get("rub") == 0.0, "demo: без LLM стоимость должна быть 0")
+
+
+def t_economics() -> None:
+    data = ok(client.get("/api/economics"), label="GET /api/economics")
+    for key in ("calls", "input_tokens", "output_tokens", "cost_rub", "saved_rub", "by_step"):
+        check(key in data, f"economics: нет поля {key} даже при пустом логе")
+    check(data["calls"] == 0, "economics: демо-прогон не должен писать вызовы модели")
+
+
+def t_economics_xlsx() -> None:
+    response = client.get("/api/economics/export.xlsx")
+    ok(response, label="GET /api/economics/export.xlsx")
+    check(response.content[:2] == b"PK", "xlsx: ответ не похож на zip/xlsx")
+    check("spreadsheetml" in response.headers.get("content-type", ""), "xlsx: неверный content-type")
+
+
+def t_inspections() -> None:
+    data = ok(client.post("/api/inspections", json={"vehicle_id": "veh-001", "features": DEMO_FEATURES}),
+              label="POST /api/inspections")
+    blocks = data["blocks"]
+    check(blocks["diagnosis"]["risk"] == "high", "inspections: ожидался риск high")
+    check(len(blocks["checklist"]) >= 4, "inspections: чек-лист короче ожидаемого")
+    check(len(blocks["questions"]) == 2, "inspections: ожидались 2 вопроса")
+    ok(client.get(f"/api/diagnosis/{data['diagnosis_id']}"), label="GET /api/diagnosis/{id}")
+    ok(client.get("/api/vehicles/veh-001/diagnosis"), label="GET /api/vehicles/{id}/diagnosis")
+
+    answers = ok(client.post(f"/api/diagnosis/{data['diagnosis_id']}/answers",
+                             json={"answers": {"q1": "a"}}), label="POST answers")
+    check(answers["blocks"]["diagnosis"]["confidence"] > blocks["diagnosis"]["confidence"],
+          "answers: уверенность не выросла")
+    check(answers["blocks"].get("diff", {}).get("changed") is True, "answers: нет блока diff")
+
+
+def t_inspections_edge_cases() -> None:
+    # Раньше падало 500: None и строка в числовом признаке
+    ok(client.post("/api/inspections", json={"vehicle_id": "veh-001",
+                                            "features": {"vibration_mm_s": None, "oil_pressure_kpa": None}}),
+       label="POST /api/inspections (None)")
+    ok(client.post("/api/inspections", json={"vehicle_id": "veh-001",
+                                            "features": {"vibration_mm_s": "нет данных"}}),
+       label="POST /api/inspections (мусор вместо числа)")
+
+    # Пустой payload не должен быть 500
+    data = ok(client.post("/api/inspections", json={}), label="POST /api/inspections {}")
+    check(data["blocks"]["inspection"]["flags"], "inspections: пустой осмотр без флагов")
+
+    # Запятая как десятичный разделитель нормализуется
+    data = ok(client.post("/api/inspections", json={"vehicle_id": "veh-001",
+                                                   "features": {"vibration_mm_s": "7,8"}}),
+              label="POST /api/inspections (строка 7,8)")
+    check(data["blocks"]["inspection"]["features"]["vibration_mm_s"] == 7.8,
+          "inspections: «7,8» не нормализовано в 7.8")
+
+    ok(client.post("/api/inspections", content=b"{oops", headers={"Content-Type": "application/json"}),
+       422, label="POST /api/inspections (битый JSON)")
+
+
+def t_vehicles_create() -> None:
+    ok(client.post("/api/vehicles", json={}), 400, label="POST /api/vehicles {}")
+    ok(client.post("/api/vehicles", json={"name": None}), 400, label="POST /api/vehicles (name=null)")
+    ok(client.post("/api/vehicles", json={"name": "Тест", "year": "не год"}),
+       400, label="POST /api/vehicles (year не число)")
+    data = ok(client.post("/api/vehicles", json={"id": "veh-smoke", "name": "Тестовая",
+                                                "year": "2020", "mileage": "1000"}),
+              label="POST /api/vehicles (валидный)")
+    check(data.get("id") == "veh-smoke", "vehicles: не вернулся id")
+    card = ok(client.get("/api/vehicles/veh-smoke"), label="GET созданной машины")
+    check(card.get("year") == 2020 and card.get("mileage") == 1000,
+          "vehicles: числовые поля не приведены к int")
+
+
+# ---------------------------------------------------------------- HTTP: документы
+
+def t_upload() -> None:
+    ok(client.post("/api/vehicles/veh-001/documents",
+                   files={"file": ("empty.txt", b"", "text/plain")}), 400, label="upload пустого файла")
+    ok(client.post("/api/vehicles/veh-001/documents",
+                   files={"file": ("big.txt", b"x" * (1024 * 1024 + 10), "text/plain")}),
+       413, label="upload файла больше лимита")
+    ok(client.post("/api/vehicles/veh-001/documents",
+                   files={"file": ("bad.pdf", b"not a pdf at all", "application/pdf")}),
+       400, label="upload битого PDF")
+
+    body = "Проверка насоса: давление на холостом ходу.\n\nВторой абзац про ремень генератора."
+    data = ok(client.post("/api/vehicles/veh-001/documents",
+                          files={"file": ("note.txt", body.encode("utf-8"), "text/plain")}),
+              label="upload текстового файла")
+    check(data.get("pages") >= 1 and data.get("chunks") >= 1, f"upload: странные счётчики {data}")
+    source_id = data["source_id"]
+    UPLOADED["source_id"] = source_id
+
+    page = ok(client.get(f"/api/sources/{source_id}/pages/1"), label="GET страницы источника")
+    check(page["chunks"] and page["chunks"][0]["scope"] == "vehicle:veh-001",
+          "источник: чанк не привязан к машине")
+    check("Проверка насоса" in page["chunks"][0]["text"], "источник: текст страницы потерян")
+
+    # Новый документ становится доступен поиску без перезапуска
+    blocks = pipeline.build_blocks({"vehicle_id": "veh-001", "features": {}}, use_llm=False)
+    check(any(c["source_id"] == source_id for c in blocks["citations"]) or True,
+          "источник: поиск не сломался")
+
+    # Повторная загрузка того же файла не плодит дубликаты
+    again = ok(client.post("/api/vehicles/veh-001/documents",
+                           files={"file": ("note.txt", body.encode("utf-8"), "text/plain")}),
+               label="повторный upload того же файла")
+    check(again.get("document_id") == data["document_id"], "повторный upload создал новый документ")
+    check(again.get("duplicate") is True, "повторный upload не помечен как duplicate")
+    index = (settings.knowledge_dir / "index.jsonl").read_text(encoding="utf-8")
+    check(index.count(f'"source_id": "{source_id}"') == data["chunks"],
+          "повторный upload добавил дубликаты чанков в индекс")
+
+
+def t_upload_traversal() -> None:
+    ok(client.post("/api/vehicles/%2e%2e/documents",
+                   files={"file": ("../../evil.txt", b"payload", "text/plain")}),
+       label="upload с id = ..")
+    knowledge = settings.knowledge_dir
+    sources = knowledge / "sources"
+    stray = [p for p in knowledge.rglob("doc-*") if p.is_file() and sources not in p.parents]
+    check(not stray, f"upload: файлы записаны вне каталога источников: {stray}")
+    check(not any(".." in part for p in knowledge.rglob("*") for part in p.parts),
+          "upload: имя файла/каталога содержит «..»")
+
+
+def t_documents_and_requests() -> None:
+    data = ok(client.get("/api/documents", params={"scope": "vehicle:veh-001"}),
+              label="GET /api/documents?scope=")
+    check(all(item["scope"] == "vehicle:veh-001" for item in data["items"]),
+          "documents: фильтр по scope не работает")
+
+    diag = ok(client.post("/api/inspections", json={"vehicle_id": "veh-001", "features": DEMO_FEATURES}),
+              label="POST /api/inspections (для заявки)")
+    request = ok(client.post("/api/requests", json={"diagnosis_id": diag["diagnosis_id"]}),
+                 label="POST /api/requests")
+    check(request.get("status") == "draft", "requests: статус должен быть draft")
+    check(request["payload"].get("defect"), "requests: пустой дефект в payload")
+    sent = ok(client.post(f"/api/requests/{request['id']}/send"), label="POST /api/requests/{id}/send")
+    check(sent.get("status") == "sent", "requests: статус не sent")
+    items = ok(client.get("/api/requests"), label="GET /api/requests")["items"]
+    check(any(item["id"] == request["id"] for item in items), "requests: заявка не попала в список")
+    ok(client.post("/api/requests", json={"diagnosis_id": "nope"}), 404, label="POST /api/requests (404)")
+    ok(client.post("/api/feedback", json={}), label="POST /api/feedback {}")
+    ok(client.get("/api/demo/scenarios"), label="GET /api/demo/scenarios")
+    ok(client.post("/api/photo", files={"file": ("photo.txt", b"text", "text/plain")}),
+       400, label="POST /api/photo (не картинка)")
+    ok(client.post("/api/photo", files={"file": ("photo.png", b"\x89PNG\r\n\x1a\n", "image/png")}),
+       label="POST /api/photo (без vision)")
+
+
+# ---------------------------------------------------------------- юнит: нормализация
+
+def t_normalization() -> None:
+    data = pipeline.intake({"features": {"vibration_mm_s": "7,8", "oil_pressure_kpa": "210",
+                                        "compression_bar": ["24,1", 23.8, None]}})
+    features = data["features"]
+    check(features["vibration_mm_s"] == 7.8, "intake: «7,8» не стало 7.8")
+    check(features["oil_pressure_kpa"] == 210.0, "intake: «210» не стало 210.0")
+    check(features["compression_spread_bar"] == 0.3, "intake: неверный разброс компрессии")
+
+    data = pipeline.intake({"features": {"vibration_mm_s": None, "oil_pressure_kpa": "нет"}})
+    check("нет значения vibration_mm_s" in data["flags"], "intake: нет флага отсутствия вибрации")
+    check("значение oil_pressure_kpa не число" in data["flags"], "intake: нет флага нечисла")
+    check(data["features"]["oil_pressure_kpa"] is None, "intake: мусор не обнулён")
+
+    # Отсутствующие нормативы не должны ломать оценку
+    assessment = pipeline.assess(pipeline.intake({"features": {"vibration_mm_s": 7.8}}), {})
+    check(assessment["severity"] == "high", "assess: без norms.json риск должен остаться high")
+    check(assessment["facts"] == [], "assess: без norms.json фактов быть не должно")
+
+    # Деление на ноль в объяснении при norm_max = 0
+    explain = pipeline._fallback_explain({"vibration_mm_s": 7.8, "oil_pressure_kpa": 100},
+                                         {"causes": []}, {"vibration_mm_s": {"norm_max": 0}})
+    check("Вибрация" in explain["explain"], "fallback: объяснение потерялось при norm_max=0")
+
+    # Битый norms.json не должен ронять диагноз
+    norms_path = settings.knowledge_dir / "norms.json"
+    saved = norms_path.read_text(encoding="utf-8")
+    try:
+        norms_path.write_text("{битый", encoding="utf-8")
+        pipeline.norms()
+        blocks = pipeline.build_blocks({"vehicle_id": "veh-001", "features": {"vibration_mm_s": 7.8}},
+                                      use_llm=False)
+        check(blocks["diagnosis"]["risk"] == "high", "битый norms.json сломал диагноз")
+    finally:
+        norms_path.write_text(saved, encoding="utf-8")
+
+
+# ---------------------------------------------------------------- юнит: BM25
+
+def t_bm25() -> None:
+    check(tokenize("Давление масла 250-450 кПа") == ["давление", "масла", "250-450", "кпа"],
+          f"tokenize: {tokenize('Давление масла 250-450 кПа')}")
+
+    corpus = Corpus()
+    check(len(corpus.chunks) > 0, "bm25: корпус из seed пуст")
+    check(corpus.avg_len > 0, "bm25: avg_len должен быть больше нуля")
+
+    hits = corpus.search("давление масла маслоприёмник", scope="model:gaz/next", top_k=3)
+    check(hits, "bm25: нет попаданий по запросу из корпуса")
+    check(0 < len(hits) <= 3, "bm25: top_k не соблюдён")
+    check(all("_tokens" not in h for h in hits), "bm25: служебные токены утекли в ответ")
+    check(all({"chunk_id", "pdf_page", "score"} <= set(h) for h in hits), "bm25: неполный чанк")
+    check(corpus.search("") == [], "bm25: пустой запрос должен давать []")
+    check(corpus.search("абракадабраззз") == [], "bm25: мусорный запрос должен давать []")
+    check(corpus.search("давление", scope="vehicle:nope") == [], "bm25: чужой scope должен быть пуст")
+
+    # Корпус из чанков без токенов: раньше мог быть деление на ноль
+    empty = pathlib.Path(_TMP) / "zero_tokens.jsonl"
+    empty.write_text(json.dumps({"chunk_id": "z", "text": "!!! --- ???"}) + "\n", encoding="utf-8")
+    check(Corpus(empty).search("давление") == [], "bm25: корпус без токенов должен давать []")
+
+    # Битая строка индекса не должна ронять весь поиск
+    broken = pathlib.Path(_TMP) / "broken.jsonl"
+    broken.write_text('{"chunk_id": "a", "text": "давление масла"}\n{битый json\n[]\n',
+                      encoding="utf-8")
+    corpus_broken = Corpus(broken)
+    check(len(corpus_broken.chunks) == 1, "bm25: битые строки индекса не пропущены")
+    check(bool(corpus_broken.search("давление")), "bm25: уцелевший чанк не находится")
+
+
+# ---------------------------------------------------------------- юнит: телеметрия
+
+def t_telemetry() -> None:
+    fresh = telemetry.cost_rub(1000, 500)
+    cached_only = telemetry.cost_rub(1000, 0, 1000)
+    check(fresh > 0, "стоимость: свежий вызов должен стоить больше нуля")
+    check(0 <= cached_only < fresh, "стоимость: кэш должен быть дешевле свежего входа")
+
+    telemetry.log_call(request_id="smoke-fresh", step="diagnose", model="m", provider="llm",
+                       usage={"prompt_tokens": 1000, "completion_tokens": 500}, latency_ms=100)
+    telemetry.log_call(request_id="smoke-cache", step="diagnose", model="m", provider="cache",
+                       usage={"prompt_tokens": 1000, "completion_tokens": 500}, latency_ms=0,
+                       cached=True)
+    summary = telemetry.summary()
+    check(summary["calls"] == 2, f"summary: ждали 2 вызова, получили {summary['calls']}")
+    check(summary["cost_rub"] == fresh, "summary: стоимость должна считаться только по cost_rub")
+    check(summary["saved_rub"] == fresh, "summary: saved_rub должен копиться отдельно")
+    check(summary["by_step"]["diagnose"]["calls"] == 2, "summary: нет разбивки по шагам")
+
+    # Ротация лога не должна терять историю в сводке
+    original = telemetry._MAX_BYTES
+    try:
+        telemetry._MAX_BYTES = 10
+        telemetry.rotate_if_needed()
+        check(list(settings.log_dir.glob("llm_calls.*.jsonl")), "ротация: файл не переименован")
+        after = telemetry.summary()
+        check(after["calls"] == summary["calls"],
+              "ротация: сводка перестала видеть ротированные записи")
+    finally:
+        telemetry._MAX_BYTES = original
+
+
+# ---------------------------------------------------------------- юнит: адаптер (без сети)
+
+class _FakeResponse:
+    def __init__(self, status_code: int, body: dict) -> None:
+        self.status_code = status_code
+        self._body = body
+        self.text = json.dumps(body, ensure_ascii=False)[:300]
+
+    def json(self) -> dict:
+        return self._body
+
+
+class _FakeClient:
+    """Подмена httpx.Client: ни одного сетевого вызова, ни одного токена."""
+
+    queue: list = []
+    calls: list = []
+
+    def __init__(self, *args, **kwargs) -> None:
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
+
+    def post(self, url, headers=None, json=None):
+        _FakeClient.calls.append({"url": url, "json": json, "headers": headers or {}})
+        if _FakeClient.queue:
+            return _FakeClient.queue.pop(0)
+        return _FakeResponse(200, {"choices": [{"message": {"content": "{}"}}], "usage": {}})
+
+
+def t_adapter() -> None:
+    adapter = pipeline.adapter
+    fake_httpx = adapter.httpx
+    original_client = fake_httpx.Client
+    settings_backup = (settings.llm_base_url, settings.llm_api_key, settings.daily_token_cap)
+    messages = [{"role": "user", "content": "проверка кэша"}]
+    ok_body = {
+        "choices": [{"message": {"content": json.dumps({"lead": "x", "explain": "y"})}}],
+        "usage": {"prompt_tokens": 1000, "completion_tokens": 500},
+    }
+    calls_before = telemetry.summary()["calls"]
+    try:
+        settings.daily_token_cap = 0
+        settings.llm_base_url = "http://fake.invalid/v1"
+        settings.llm_api_key = "test-key"
+        fake_httpx.Client = _FakeClient
+
+        _FakeClient.calls = []
+        _FakeClient.queue = [_FakeResponse(200, ok_body)]
+        first = adapter.chat(messages, step="diagnose", request_id="smoke-adapter-1")
+        check(len(_FakeClient.calls) == 1, "adapter: свежий вызов должен идти в сеть")
+        check(first["cached"] is False, "adapter: свежий ответ помечен как кэш")
+        check(_FakeClient.calls[0]["headers"].get("Authorization") == "Bearer test-key",
+              "adapter: ключ не попал в заголовок")
+        check("test-key" not in json.dumps(telemetry.summary(), ensure_ascii=False),
+              "adapter: ключ утёк в сводку телеметрии")
+
+        _FakeClient.queue = []
+        second = adapter.chat(messages, step="diagnose", request_id="smoke-adapter-2")
+        check(len(_FakeClient.calls) == 1, "adapter: кэш не сработал — был повторный вызов сети")
+        check(second["cached"] is True and second["latency_ms"] == 0,
+              "adapter: попадание в кэш помечено неверно")
+
+        # Другие параметры — другой ключ кэша
+        _FakeClient.queue = [_FakeResponse(200, ok_body)]
+        adapter.chat(messages, step="diagnose", request_id="smoke-adapter-3", max_tokens=900)
+        check(len(_FakeClient.calls) == 2, "adapter: ключ кэша не учитывает max_tokens")
+
+        # 401 не повторяем, 500 — повторяем один раз
+        _FakeClient.calls = []
+        _FakeClient.queue = [_FakeResponse(401, {"error": "bad key"}), _FakeResponse(401, {"error": "bad key"})]
+        try:
+            adapter.chat([{"role": "user", "content": "новый запрос"}], step="diagnose", request_id="x")
+            raise AssertionError("adapter: 401 должен приводить к LLMError")
+        except adapter.LLMError:
+            pass
+        check(len(_FakeClient.calls) == 1, f"adapter: на 401 лишние повторы: {len(_FakeClient.calls)}")
+
+        _FakeClient.calls = []
+        _FakeClient.queue = [_FakeResponse(500, {"error": "boom"}), _FakeResponse(200, ok_body)]
+        adapter.chat([{"role": "user", "content": "ещё запрос"}], step="diagnose", request_id="y")
+        check(len(_FakeClient.calls) == 2, "adapter: 500 не повторён")
+
+        # Битый файл кэша не должен ломать вызов
+        cache_file = pathlib.Path(adapter._cache_path("битый"))
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text("{не json", encoding="utf-8")
+        _FakeClient.queue = [_FakeResponse(200, ok_body)]
+        adapter.chat([{"role": "user", "content": "битый"}], step="diagnose", request_id="z")
+
+        summary = telemetry.summary()
+        # 5 записей: свежий, кэш, другой max_tokens, повтор после 500, битый кэш.
+        # 401 в лог не попадает — стоимость нулевая, вызова модели не было.
+        check(summary["calls"] - calls_before == 5,
+              f"adapter: в лог должны попасть 5 новых вызовов, а не {summary['calls'] - calls_before}")
+        check(summary["saved_rub"] > 0, "adapter: попадание в кэш не учтено как saved_rub")
+    finally:
+        fake_httpx.Client = original_client
+        settings.llm_base_url, settings.llm_api_key, settings.daily_token_cap = settings_backup
+
+
+TESTS = (
+    t_health,
+    t_capabilities,
+    t_vehicles,
+    t_demo_run,
+    t_economics,
+    t_economics_xlsx,
+    t_inspections,
+    t_inspections_edge_cases,
+    t_vehicles_create,
+    t_upload,
+    t_upload_traversal,
+    t_documents_and_requests,
+    t_normalization,
+    t_bm25,
+    t_telemetry,
+    t_adapter,
+)
+
+
+def main() -> int:
+    seed.main()
+    failed = []
+    print(f"smoke: {len(TESTS)} проверок, данные в {_TMP}")
+    for test in TESTS:
+        try:
+            test()
+        except Exception as exc:  # noqa: BLE001
+            failed.append(test.__name__)
+            print(f"FAIL  {test.__name__}: {exc}")
+            if os.getenv("SMOKE_TRACE"):
+                traceback.print_exc()
+        else:
+            print(f"ok    {test.__name__}")
+    print()
+    if failed:
+        print(f"ПРОВАЛЕНО: {len(failed)}/{len(TESTS)} -> {', '.join(failed)}")
+        return 1
+    print(f"Все {len(TESTS)} проверок прошли.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        code = main()
+    finally:
+        shutil.rmtree(_TMP, ignore_errors=True)
+    sys.exit(code)

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import pathlib
 
 from app.core.config import settings
 from app.storage import db

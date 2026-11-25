@@ -66,12 +66,16 @@ def chat(
         ensure_ascii=False, sort_keys=True,
     )
     if use_cache:
-        cached = _cache_path(cache_key)
+        cached_file = _cache_path(cache_key)
+        stored: dict = {}
         try:
-            stored = json.load(open(cached, encoding="utf-8"))
-            data = stored.get("raw") or {}
-            if not data:
-                raise FileNotFoundError
+            with open(cached_file, encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            stored = loaded if isinstance(loaded, dict) else {}
+        except (OSError, ValueError):
+            stored = {}
+        data = stored.get("raw") or {}
+        if isinstance(data, dict) and data:
             telemetry.log_call(
                 request_id=request_id, step=step, model=settings.llm_model,
                 provider="cache", usage=data.get("usage", {}), latency_ms=0,
@@ -80,12 +84,15 @@ def chat(
             data["cached"] = True
             data["latency_ms"] = 0
             return data
-        except FileNotFoundError:
-            pass
 
     last_error: Exception | None = None
+    cap = settings.daily_token_cap
+    if cap > 0 and telemetry.tokens_today() >= cap:
+        raise LLMError("дневной лимит токенов исчерпан")  # кэш уже проверен выше — он бесплатный
     started = time.perf_counter()
+    data: dict | None = None
     for attempt in range(2):
+        retryable = True
         try:
             with httpx.Client(timeout=90.0) as client:
                 r = client.post(
@@ -93,14 +100,18 @@ def chat(
                     headers=_headers(session_id),
                     json=payload,
                 )
-            if r.status_code != 200:
-                raise LLMError(f"HTTP {r.status_code}: {r.text[:300]}")
-            data = r.json()
-            break
+            if r.status_code == 200:
+                body = r.json()
+                data = body if isinstance(body, dict) else {}
+                break
+            last_error = LLMError(f"HTTP {r.status_code}: {r.text[:300]}")
+            retryable = r.status_code == 429 or r.status_code >= 500
         except Exception as exc:  # noqa: BLE001
             last_error = exc
-            time.sleep(1.5 * (attempt + 1))
-    else:
+        if attempt > 0 or not retryable:
+            break
+        time.sleep(1.5)  # пауза только перед реальной повторной попыткой
+    if data is None:
         raise LLMError(str(last_error))
 
     latency_ms = int((time.perf_counter() - started) * 1000)

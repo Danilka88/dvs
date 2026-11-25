@@ -5,6 +5,7 @@ import json
 import sqlite3
 import threading
 import uuid
+from contextlib import closing
 from datetime import datetime, timezone
 
 from app.core.config import settings
@@ -53,8 +54,9 @@ def connect() -> sqlite3.Connection:
 
 
 def init() -> None:
-    with _lock, connect() as conn:
+    with _lock, closing(connect()) as conn:
         conn.executescript(SCHEMA)
+        conn.commit()
 
 
 def new_id(prefix: str) -> str:
@@ -62,7 +64,7 @@ def new_id(prefix: str) -> str:
 
 
 def rows(sql: str, params: tuple = ()) -> list[dict]:
-    with connect() as conn:
+    with closing(connect()) as conn:
         return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
 
@@ -72,8 +74,9 @@ def one(sql: str, params: tuple = ()) -> dict | None:
 
 
 def execute(sql: str, params: tuple = ()) -> None:
-    with _lock, connect() as conn:
-        conn.execute(sql, params)
+    with _lock, closing(connect()) as conn:
+        with conn:
+            conn.execute(sql, params)
 
 
 def save_vehicle(v: dict) -> None:
@@ -97,14 +100,19 @@ def save_document(d: dict) -> None:
 
 def save_diagnosis(diagnosis_id: str, inspection_id: str, vehicle_id: str, blocks: dict) -> None:
     ts = now()
-    existing = one("SELECT id FROM diagnoses WHERE id=?", (diagnosis_id,))
-    if existing:
-        execute("UPDATE diagnoses SET blocks=?, updated_at=? WHERE id=?", (json.dumps(blocks, ensure_ascii=False), ts, diagnosis_id))
-    else:
-        execute(
-            "INSERT INTO diagnoses (id,inspection_id,vehicle_id,blocks,created_at,updated_at) VALUES (?,?,?,?,?,?)",
-            (diagnosis_id, inspection_id, vehicle_id, json.dumps(blocks, ensure_ascii=False), ts, ts),
-        )
+    payload = json.dumps(blocks, ensure_ascii=False)
+    # UPDATE-then-INSERT в одной транзакции: два параллельных сохранения не создадут дубль по PK
+    with _lock, closing(connect()) as conn:
+        with conn:
+            updated = conn.execute(
+                "UPDATE diagnoses SET blocks=?, updated_at=? WHERE id=?", (payload, ts, diagnosis_id)
+            ).rowcount
+            if not updated:
+                conn.execute(
+                    "INSERT INTO diagnoses (id,inspection_id,vehicle_id,blocks,created_at,updated_at)"
+                    " VALUES (?,?,?,?,?,?)",
+                    (diagnosis_id, inspection_id, vehicle_id, payload, ts, ts),
+                )
 
 
 def get_diagnosis(diagnosis_id: str) -> dict | None:
