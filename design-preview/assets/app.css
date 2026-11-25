@@ -1473,3 +1473,21 @@ html { scroll-padding-block-end: calc(var(--act-h) + 16px); }
   .actions .mic-btn, .actions .expand-btn { order: 4; }
   .composer .input { min-width: 44px; }
 }
+
+/* 1366×768: освободить 30 px у диагноза, чтобы 4 пункта чек-листа и 3 быстрых
+   действия были видны целиком, без внутренней прокрутки и обрезки. */
+@media (max-height: 899px) {
+  .diagnosis { padding-top: 8px; }
+  .dx-hero { padding: 8px 16px 8px 12px; }
+  .dx-text { margin-top: 4px; }
+  .dx-causes { margin-top: 4px; }
+  .consequence { margin: 4px 0; }
+}
+
+@media (max-height: 899px) {
+  :root .diagnosis { padding-top: 8px; }
+  :root .dx-hero { padding: 8px 16px 8px 12px; }
+  :root .dx-text { margin-top: 4px; }
+  :root .dx-causes { margin-top: 4px; }
+  :root .consequence { margin: 4px 0; }
+}
