@@ -59,6 +59,7 @@
     <div class="wiz-cols wiz-cols--docs">
 
       <div class="wiz-col">
+        <input type="file" id="wizFile" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
         <button class="dropzone" type="button" id="dropzone">
           <span class="ic" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
@@ -133,8 +134,11 @@
 <script>
   (function () {
     var dz = document.getElementById('dropzone');
-    dz.addEventListener('click', function () {
-      dz.querySelector('.t').textContent = 'Выберите файлы в диалоге — в прототипе он не открывается';
+    var wizFile = document.getElementById('wizFile');
+    dz.addEventListener('click', function () { wizFile.click(); });
+    wizFile.addEventListener('change', function () {
+      var n = wizFile.files ? wizFile.files.length : 0;
+      if (n) dz.querySelector('.t').textContent = 'Выбрано файлов: ' + n;
     });
   })();
 </script>

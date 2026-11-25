@@ -92,7 +92,7 @@
                 <span class="rank" aria-hidden="true">2.</span>
                 <span class="name">Засорён маслоприёмник</span>
                 <span class="pct">21%</span>
-                <button class="link-btn link-btn--plain probe" type="button">Проверить</button>
+                <a class="link-btn link-btn--plain probe" href="source.html?doc=gen&amp;page=104">Проверить</a>
               </li>
               <li class="cause">
                 <span class="rank" aria-hidden="true">3.</span>
@@ -341,7 +341,7 @@
 
             <li class="group-head group--ext">
               <span class="gicon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3"/><path d="M15 7V3"/><path d="M7 7h10v3a5 5 0 0 1-10 0z"/><path d="M12 15v4"/><path d="M9 21h6"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m6.4 6.4 2.8 2.8"/><path d="M2 12h4"/><circle cx="12" cy="14" r="4"/><path d="M12 22v-2"/></svg>
               </span>
               Внешние источники
               <span class="gcount">2</span>
@@ -373,6 +373,7 @@
             </li>
           </ul>
           <div class="docs-foot">
+            <input type="file" id="docFile" accept=".pdf,.jpg,.jpeg,.png" hidden>
             <button class="btn btn--soft" type="button" id="uploadDoc">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
               Загрузить документ
@@ -674,7 +675,7 @@
 
     <div class="q-foot">
       <span class="q-count" id="qCount">0 из 2 отвечено</span>
-      <button class="btn btn--primary" type="button" data-close>Ответить на все</button>
+      <button class="btn btn--primary" type="button" id="answerAll">Ответить на все</button>
     </div>
   </div>
 </dialog>
@@ -795,6 +796,7 @@
 
   <div class="modal-foot">
     <button class="btn btn--primary" type="button" data-close>Открыть в 1С</button>
+    <a class="btn" href="feedback.html">Оставить обратную связь</a>
     <button class="btn" type="button" data-close>Вернуться к машине</button>
   </div>
 </dialog>
@@ -1004,11 +1006,42 @@
         syncProgress();
       });
     });
+    var uploadDoc = byId('uploadDoc');
+    var docFile = byId('docFile');
+    if (uploadDoc && docFile) {
+      uploadDoc.addEventListener('click', function () { docFile.click(); });
+      docFile.addEventListener('change', function () {
+        var f = docFile.files && docFile.files[0];
+        if (!f) return;
+        uploadDoc.textContent = 'Файл: ' + f.name;
+      });
+    }
+
     document.querySelectorAll('.fact-add').forEach(function (b) {
       b.addEventListener('click', function () {
+        var fact = b.closest('.fact');
+        var name = fact ? fact.querySelector('.ft').textContent.trim() : 'Пункт из источника';
+        var val = fact ? fact.querySelector('.fv').textContent.trim() : '';
+        var row = document.createElement('div');
+        row.className = 'check-row';
+        row.innerHTML = '<button class="cbx" type="button" aria-pressed="false" aria-label="Отметить пункт">' +
+          '<span class="box"><svg class="mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>' +
+          '<div class="what"><p class="t">' + name + '</p><p class="s">из источника</p>' +
+          (val && val !== 'Риск' ? '<p class="n"><span class="norm">Норма: ' + val + '</span></p>' : '') +
+          '</div><a class="link-btn link-btn--plain ref" href="source.html?doc=gen&amp;page=142">стр. 142</a>';
+        var list = document.querySelector('.checklist');
+        if (list) list.appendChild(row);
+        var cb = row.querySelector('.cbx');
+        rows.push(row);
+        boxes.push(cb);
+        cb.addEventListener('click', function () {
+          cb.setAttribute('aria-pressed', cb.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+          syncProgress();
+        });
         b.textContent = 'Добавлено';
         b.disabled = true;
         b.classList.add('is-done');
+        syncProgress();
       });
     });
 
@@ -1198,6 +1231,12 @@
         else if (!card.querySelector('.q-opt[aria-pressed="true"]')) card.classList.remove('is-answered');
         syncQuestions();
       });
+    });
+    var answerAll = byId('answerAll');
+    if (answerAll) answerAll.addEventListener('click', function () {
+      qCards.forEach(function (card) { card.classList.add('is-answered'); });
+      syncQuestions();
+      closeAll();
     });
     syncQuestions();
 

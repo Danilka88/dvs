@@ -228,7 +228,7 @@
       </table>
       <div class="state-actions">
         <a class="btn btn--primary" href="source.html#zh">Открыть оригинал</a>
-        <button class="btn" type="button">Оставить перевод</button>
+        <button class="btn" type="button" id="keepTrans">Оставить перевод</button>
       </div>
       <p class="state-foot">Расхождение числа — не мелкий шум, а пометка на странице. Перевод не выдаётся за оригинал.</p>
     </section>
@@ -367,6 +367,30 @@
     <span class="hint">Самое частое и самое дорогое состояние — «отказ»: мастер должен уйти с конкретным ручным планом, а не с пустым экраном.</span>
     <a class="btn" href="cockpit.html">Вернуться в кокпит</a>
   </div>
+  <script>
+    document.querySelectorAll('button:not([data-bound])').forEach(function (b) {
+      if (b.closest('a')) return;
+      b.dataset.bound = '1';
+      b.addEventListener('click', function () {
+        if (b.id === 'keepTrans') { b.textContent = 'Перевод оставлен'; b.disabled = true; return; }
+        toast('Демо-состояние: действие не подключено');
+      });
+    });
+    function toast(msg) {
+      var t = document.getElementById('demoToast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'demoToast';
+        t.className = 'demo-toast';
+        t.setAttribute('role', 'status');
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.classList.add('is-on');
+      clearTimeout(t._t);
+      t._t = setTimeout(function () { t.classList.remove('is-on'); }, 2200);
+    }
+  </script>
 </main>
 </body>
 </html>

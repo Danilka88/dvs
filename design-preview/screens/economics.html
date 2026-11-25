@@ -21,9 +21,9 @@
       <p class="sub">Считается из телеметрии каждого вызова модели, а не из оценок</p>
     </div>
     <div class="end">
-      <button class="btn" type="button">
+      <button class="btn" type="button" data-export>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-        Выгрузить xlsx
+        Выгрузить CSV
       </button>
     </div>
   </div>
@@ -110,11 +110,37 @@
   <div class="next-step">
     <span class="label">Дальше</span>
     <span class="hint">Сверьте итог с ручным расчётом в README: цифры должны совпадать, включая оговорку про токенизатор.</span>
-    <button class="btn btn--primary" type="button">
+    <button class="btn btn--primary" type="button" data-export>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-      Выгрузить xlsx
+      Выгрузить CSV
     </button>
   </div>
 </main>
+
+<script>
+  document.querySelectorAll('[data-export]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var rows = [['Показатель', 'Значение']];
+      document.querySelectorAll('.kpi').forEach(function (k) {
+        var l = k.querySelector('.lbl'), v = k.querySelector('.num');
+        if (l && v) rows.push([l.textContent.trim(), v.textContent.trim()]);
+      });
+      document.querySelectorAll('.bar-row').forEach(function (r) {
+        var t = r.querySelector('.top span'), v = r.querySelector('.top b');
+        if (t && v) rows.push([t.textContent.trim(), v.textContent.trim()]);
+      });
+      var csv = '\ufeff' + rows.map(function (r) {
+        return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';');
+      }).join('\r\n');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'economics.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+  });
+</script>
 </body>
 </html>

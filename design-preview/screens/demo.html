@@ -54,11 +54,11 @@
   </div>
 
   <div class="run">
-    <button class="btn btn--primary btn--hero" type="button">
+    <button class="btn btn--primary btn--hero" type="button" id="runDemo">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
       Запустить демо
     </button>
-    <span class="hint-line">Без подготовки: данные и документы уже загружены</span>
+    <span class="hint-line" id="runStatus">Без подготовки: данные и документы уже загружены</span>
   </div>
 
   <h2 class="section-title">Что произошло на самом деле</h2>
@@ -102,6 +102,20 @@
       document.querySelectorAll('.scen-card').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
       c.setAttribute('aria-pressed', 'true');
     });
+  });
+  var runDemo = document.getElementById('runDemo');
+  var runStatus = document.getElementById('runStatus');
+  var running = false;
+  runDemo.addEventListener('click', function () {
+    if (running) return;
+    running = true;
+    var scen = document.querySelector('.scen-card[aria-pressed="true"] .t');
+    var mode = document.getElementById('live').getAttribute('aria-pressed') === 'true' ? 'LIVE' : 'REPLAY';
+    runStatus.textContent = 'Запущено: ' + (scen ? scen.textContent.trim() : 'сценарий') + ' · ' + mode + ' · идёт запись шагов…';
+    setTimeout(function () {
+      runStatus.textContent = 'Готово: 4 шага, 4,12 ₽. Трассировка ниже — можно сверять.';
+      running = false;
+    }, 1400);
   });
 </script>
 </body>

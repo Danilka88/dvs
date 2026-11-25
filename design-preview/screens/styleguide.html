@@ -386,5 +386,26 @@
     <a class="btn" href="cockpit.html">Открыть кокпит</a>
   </div>
 </main>
+
+<script>
+  document.querySelectorAll('button:not([data-bound])').forEach(function (b) {
+    b.dataset.bound = '1';
+    b.addEventListener('click', function () {
+      if (b.disabled) return;
+      var t = document.getElementById('demoToast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'demoToast';
+        t.className = 'demo-toast';
+        t.setAttribute('role', 'status');
+        document.body.appendChild(t);
+      }
+      t.textContent = 'Витрина компонентов: состояние показано, действие не подключено';
+      t.classList.add('is-on');
+      clearTimeout(t._t);
+      t._t = setTimeout(function () { t.classList.remove('is-on'); }, 2200);
+    });
+  });
+</script>
 </body>
 </html>

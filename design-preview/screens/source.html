@@ -427,6 +427,11 @@
       var marked = state.doc === 'gen' && state.page === 142;
       var genHit = document.getElementById('ruHit');
       if (genHit) genHit.hidden = !marked;
+      var copyBtn = document.getElementById('copyQuote');
+      if (copyBtn) {
+        copyBtn.disabled = !marked;
+        copyBtn.title = marked ? '' : 'На этой странице нет размеченной цитаты';
+      }
       var unmarkedRu = document.getElementById('unmarkedRu');
       if (unmarkedRu) unmarkedRu.hidden = marked;
 

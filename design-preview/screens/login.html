@@ -76,6 +76,10 @@
 </main>
 
 <script>
+  document.querySelector('.login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    location.href = 'fleet.html';
+  });
   document.querySelectorAll('.role').forEach(function (r) {
     r.addEventListener('click', function () {
       document.querySelectorAll('.role').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
