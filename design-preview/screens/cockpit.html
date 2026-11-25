@@ -423,27 +423,40 @@
 
           <div class="quote" aria-labelledby="quoteTitle">
             <div class="quote-head">
-              <div>
-                <h3 id="quoteTitle">Цитата из руководства</h3>
-                <p class="quote-sub">Фрагмент, на который опирается диагноз</p>
-              </div>
-              <div class="quote-badges">
-                <span class="scope scope--model">Модель</span>
-                <span class="lang-badge">RU</span>
-              </div>
+              <h3 id="quoteTitle">Цитата из руководства</h3>
+              <p class="quote-sub">Фрагмент, на который опирается диагноз</p>
             </div>
             <div class="quote-meta">
               <span>Руководство · § 7.4.2</span>
               <span>стр. 142</span>
+              <span>Модель</span>
+              <span>RU</span>
             </div>
-            <p class="quote-text">Проверьте осевой люфт шкива генератора при снятом ремне. Номинальный люфт не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</p>
-            <p class="quote-trace">score 0,87 · чанк 4/12</p>
+            <p class="quote-text is-clamped" id="quoteText">Проверьте осевой люфт шкива генератора при снятом ремне. Номинальный люфт не должен превышать <mark>0,5 мм</mark>. При большем значении подшипник подлежит замене в сборе с передней крышкой.</p>
+            <div class="quote-foot">
+              <button class="link-btn link-btn--plain quote-toggle" type="button" aria-expanded="false" aria-controls="quoteText">Показать полностью</button>
+              <span class="quote-trace">score 0,87 · чанк 4/12</span>
+            </div>
             <a class="btn btn--soft src-open" href="source.html?doc=gen&amp;page=142">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
               Открыть источник
             </a>
           </div>
 
+          <section class="src-block src-block--facts">
+            <button class="btn btn--soft facts-toggle" type="button" data-acc="factsBody" aria-expanded="false" aria-controls="factsBody">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
+              <span class="facts-toggle-lines">
+                <span class="facts-toggle-top">
+                  <span class="facts-toggle-head">Что здесь важно</span>
+                  <span class="facts-count">3</span>
+                  <span class="facts-show">Показать</span>
+                  <span class="facts-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+                </span>
+                <span class="facts-toggle-text">≤ 0,5 мм · 85 Н·м · не эксплуатировать</span>
+              </span>
+            </button>
+            <div class="acc-body" id="factsBody" hidden>
           <aside class="src-card" aria-labelledby="factsTitle">
             <div class="src-card-head">
               <span class="ic" aria-hidden="true">
@@ -468,6 +481,9 @@
             </ul>
           </aside>
 
+            </div>
+          </section>
+
           <section class="src-block src-block--acc">
             <button class="btn btn--soft cases-toggle" type="button" data-acc="casesBody" aria-expanded="false" aria-controls="casesBody">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg>
@@ -475,6 +491,7 @@
                 <span class="cases-toggle-head">Похожие случаи · 12 машин</span>
                 <span class="cases-toggle-text">Показать похожие случаи</span>
               </span>
+              <span class="facts-chev cases-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
             </button>
             <div class="acc-body" id="casesBody" hidden>
               <ul class="cases">
@@ -1058,24 +1075,54 @@
     });
 
     var accRows = Array.prototype.slice.call(document.querySelectorAll('[data-acc]'));
+    var quoteText = byId('quoteText');
+    var quoteToggle = document.querySelector('.quote-toggle');
+
+    function setQuoteClamped(clamped) {
+      if (!quoteText || !quoteToggle) return;
+      quoteText.classList.toggle('is-clamped', clamped);
+      quoteToggle.textContent = clamped ? 'Показать полностью' : 'Свернуть текст';
+      quoteToggle.setAttribute('aria-expanded', String(!clamped));
+    }
+    function closeAccRows() {
+      accRows.forEach(function (x) {
+        x.setAttribute('aria-expanded', 'false');
+        var body = byId(x.dataset.acc);
+        if (body) body.hidden = true;
+        var casesLbl = x.querySelector('.cases-toggle-text');
+        if (casesLbl) casesLbl.textContent = 'Показать похожие случаи';
+        var factsLbl = x.querySelector('.facts-show');
+        if (factsLbl) factsLbl.textContent = 'Показать';
+      });
+    }
     accRows.forEach(function (r) {
       r.addEventListener('click', function () {
         var open = r.getAttribute('aria-expanded') === 'true';
-        accRows.forEach(function (x) {
-          x.setAttribute('aria-expanded', 'false');
-          var body = byId(x.dataset.acc);
-          if (body) body.hidden = true;
-          var lbl2 = x.querySelector('.cases-toggle-text');
-          if (lbl2) lbl2.textContent = 'Показать похожие случаи';
-        });
+        closeAccRows();
         if (!open) {
           r.setAttribute('aria-expanded', 'true');
           var body = byId(r.dataset.acc);
           if (body) body.hidden = false;
+          if (r.dataset.acc === 'casesBody') {
+            var casesLbl = r.querySelector('.cases-toggle-text');
+            if (casesLbl) casesLbl.textContent = 'Свернуть похожие случаи';
+          }
+          if (r.dataset.acc === 'factsBody') {
+            var factsLbl = r.querySelector('.facts-show');
+            if (factsLbl) factsLbl.textContent = 'Свернуть';
+          }
+          setQuoteClamped(true);
         }
-        var lbl = r.querySelector('.cases-toggle-text');
-        if (lbl) lbl.textContent = open ? 'Показать похожие случаи' : 'Свернуть похожие случаи';
       });
+    });
+    if (quoteToggle) quoteToggle.addEventListener('click', function () {
+      var expanded = quoteToggle.getAttribute('aria-expanded') === 'true';
+      if (expanded) {
+        setQuoteClamped(true);
+      } else {
+        closeAccRows();
+        setQuoteClamped(false);
+      }
     });
 
     var showChecks = byId('showChecks');

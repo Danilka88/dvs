@@ -583,21 +583,24 @@ button.group-head:focus-visible { outline: 2px solid var(--c-focus); outline-off
 
 .source { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .quote {
-  padding: 12px 14px;
+  padding: 4px 12px;
   margin: 0;
   border-radius: var(--r-2);
   background: var(--c-surface);
   border: 1px solid var(--c-line-card);
-  display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: 0;
   min-height: 0;
 }
 .quote-head h3 { font-size: var(--fs-body); font-weight: 650; line-height: var(--lh-tight); }
 .quote-sub { font-size: var(--fs-sm); color: var(--c-ink-3); line-height: var(--lh-tight); }
-.quote-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); color: var(--c-ink-3); }
+.quote-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); color: var(--c-ink-3); line-height: 1; }
 .quote .src-open { margin-top: 0; }
-.quote-text { line-height: var(--lh-body); }
+.quote-text { line-height: 1.2; }
+.quote-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.quote-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.quote-toggle { padding: 0; min-height: 44px; }
 .quote-ref { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--c-ink-3); font-weight: 600; line-height: var(--lh-tight); }
-.quote-text { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--c-ink-2); }
+.quote-text { font-size: var(--fs-sm); line-height: 1.15; color: var(--c-ink-2); padding-bottom: 2px; }
 .quote-text mark { font-weight: 650; }
 
 /* --- правая колонка: табы «Документы» / «Источник» ----------------------- */
