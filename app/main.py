@@ -56,9 +56,16 @@ class LoginIn(BaseModel):
     mode: str = "local"
 
 
+ALLOWED_ROLES = {"mechanic", "manager", "admin"}
+
+
 @app.post("/api/auth/login")
 def login(payload: LoginIn) -> dict:
-    return {"ok": True, "user": payload.login, "role": payload.role, "mode": payload.mode}
+    # Учётных записей в проекте нет: вход демонстрационный, пароль не проверяется
+    role = payload.role if payload.role in ALLOWED_ROLES else "mechanic"
+    return {"ok": True, "user": payload.login, "role": role,
+            "mode": settings.mode, "verified": False,
+            "note": "демо-вход без проверки пароля"}
 
 
 # ------------------------------------------------------------------ vehicles
@@ -93,7 +100,11 @@ def vehicle(vehicle_id: str) -> dict:
     if not item:
         raise HTTPException(404, "vehicle not found")
     item["documents"] = db.rows("SELECT * FROM documents WHERE vehicle_id=? OR vehicle_id=''", (vehicle_id,))
-    item["history"] = db.rows("SELECT * FROM history WHERE vehicle_id=? ORDER BY date DESC", (vehicle_id,))
+    item["history"] = db.rows(
+        "SELECT * FROM history WHERE vehicle_id=?"
+        " ORDER BY substr(date,7,4)||substr(date,4,2)||substr(date,1,2) DESC",
+        (vehicle_id,),
+    )
     return item
 
 
@@ -105,7 +116,14 @@ def create_vehicle(payload: dict) -> dict:
     vid = payload.get("id") or db.new_id("veh")
     if not isinstance(vid, str) or not vid.strip():
         raise HTTPException(400, "id должен быть непустой строкой")
-    body = dict(payload, id=vid, name=name.strip())
+    # существующую машину не затираем частичным payload: новые поля (vin, is_demo)
+    # иначе потерялись бы при повторном создании с тем же id
+    existing = db.one("SELECT * FROM vehicles WHERE id=?", (vid,))
+    body = {**existing, **payload, "id": vid, "name": name.strip()} if existing \
+        else dict(payload, id=vid, name=name.strip())
+    if not existing:
+        # всё, что создано в демо-режиме, — демо-данные; в local это настоящая запись
+        body.setdefault("is_demo", 1 if settings.mode == "demo" else 0)
     for key in ("year", "mileage"):
         if body.get(key) is None:
             continue
@@ -114,7 +132,7 @@ def create_vehicle(payload: dict) -> dict:
         except (TypeError, ValueError):
             raise HTTPException(400, f"{key} должно быть числом")
     db.save_vehicle(body)
-    return {"id": vid}
+    return {"id": vid, "updated": bool(existing)}
 
 
 # ------------------------------------------------------------------ inspections / diagnosis
@@ -141,7 +159,8 @@ def get_diagnosis(diagnosis_id: str) -> dict:
     row = db.get_diagnosis(diagnosis_id)
     if not row:
         raise HTTPException(404, "diagnosis not found")
-    return {"diagnosis_id": diagnosis_id, "vehicle_id": row["vehicle_id"], "blocks": pipeline.enrich(row["blocks"])}
+    return {"diagnosis_id": diagnosis_id, "vehicle_id": row["vehicle_id"],
+            "blocks": pipeline.enrich(row["blocks"], row["vehicle_id"])}
 
 
 class AnswersIn(BaseModel):
@@ -159,15 +178,28 @@ def post_answers(diagnosis_id: str, payload: AnswersIn) -> dict:
     if not isinstance(diagnosis, dict):
         raise HTTPException(409, "диагноз повреждён — повторите осмотр")
     diff = []
+    changed = 0
     for question in blocks.get("questions", []):
         qid = question.get("id")
-        if qid is not None and qid in answers:
-            diff.append({"question": question.get("text", ""), "answer": answers[qid]})
-            question["answered"] = True
-    if answers:
-        diagnosis["confidence"] = round(min(0.95, diagnosis.get("confidence", 0.5) + 0.05), 2)
+        if qid is None or qid not in answers:
+            continue
+        previous = question.get("answer")
+        diff.append({"question": question.get("text", ""), "answer": answers[qid]})
+        question["answered"] = True
+        question["answer"] = answers[qid]
+        if previous != answers[qid]:
+            changed += 1
+    if diff and changed:
+        # уверенность растёт только за новые ответы на реальные вопросы, а не за сам факт POST
+        diagnosis["confidence"] = round(min(0.95, diagnosis.get("confidence", 0.5) + 0.05 * changed), 2)
         blocks["diff"] = {"changed": True, "items": diff,
-                          "note": "Ответы учтены, уверенность повышена."}
+                          "note": f"Учтено новых ответов: {changed}. Уверенность повышена."}
+    elif diff:
+        blocks["diff"] = {"changed": False, "items": diff,
+                          "note": "Эти ответы уже учтены — уверенность не меняется."}
+    elif answers:
+        blocks["diff"] = {"changed": False, "items": [],
+                          "note": "Ответы не сопоставлены с вопросами этого диагноза."}
     db.save_diagnosis(diagnosis_id, row["inspection_id"], row["vehicle_id"], blocks)
     return {"diagnosis_id": diagnosis_id, "blocks": blocks}
 
@@ -193,7 +225,7 @@ def latest_diagnosis(vehicle_id: str) -> dict:
     row = db.one("SELECT * FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (vehicle_id,))
     if not row:
         raise HTTPException(404, "diagnosis not found")
-    row["blocks"] = pipeline.enrich(_json_dict(row["blocks"]))
+    row["blocks"] = pipeline.enrich(_json_dict(row["blocks"]), vehicle_id)
     return {"diagnosis_id": row["id"], "vehicle_id": vehicle_id, "blocks": row["blocks"]}
 
 
@@ -212,7 +244,9 @@ def source_page(source_id: str, page: int) -> dict:
               if c["source_id"] == source_id and c["pdf_page"] == page]
     if not chunks:
         raise HTTPException(404, "page not found")
-    return {"source_id": source_id, "page": page, "chunks": chunks}
+    # служебные токены BM25 не должны уходить в API
+    public = [{k: v for k, v in c.items() if not k.startswith("_")} for c in chunks]
+    return {"source_id": source_id, "page": page, "chunks": public}
 
 
 # ------------------------------------------------------------------ requests / feedback
@@ -240,8 +274,11 @@ def send_request(request_id: str) -> dict:
     if not row:
         raise HTTPException(404, "request not found")
     db.execute("UPDATE requests SET status='sent', sent_at=? WHERE id=?", (db.now(), request_id))
+    # Внешняя система не подключена: статус меняем локально, доставку не изображаем
     return {"id": request_id, "status": "sent", "system": "1С:ТОиР",
-            "number": "ТОиР-" + request_id.split("-")[-1].upper(), "sent_at": db.now()}
+            "number": "ТОиР-" + request_id.split("-")[-1].upper(), "sent_at": db.now(),
+            "delivered": False, "simulated": True,
+            "note": "интеграция с 1С:ТОиР не подключена — заявка сохранена локально"}
 
 
 @app.get("/api/requests")
@@ -282,12 +319,14 @@ async def photo(file: UploadFile = File(...)) -> dict:
         raise HTTPException(400, "ожидается изображение")
     description = vision.describe(data)
     if description:
-        return {"ok": True, "source": "vision", "description": description}
+        return {"ok": True, "source": "vision", "analyzed": True, "description": description}
     return {
         "ok": True,
         "source": "demo",
-        "description": "Фото принято. Vision-модель на этом стенде выключена, "
-                       "описание доступно на локальной машине. Проверьте: шкив, ремень, следы износа.",
+        "analyzed": False,
+        "capability": "vision",
+        "description": "Фото получено, но разбор не выполнялся: vision-модель в этом окружении "
+                       "выключена (см. /api/capabilities). Снимок не анализировался.",
     }
 
 
@@ -355,6 +394,8 @@ def demo_run(vehicle_id: str = "veh-001") -> dict:
 @app.get("/api/sources/{source_id}")
 def source_outline(source_id: str) -> dict:
     chunks = [c for c in pipeline.corpus().chunks if c["source_id"] == source_id]
+    if not chunks:
+        raise HTTPException(404, "source not found")
     chunks.sort(key=lambda c: c["pdf_page"])
     pages = [{"page": c["pdf_page"], "section": c["section"]} for c in chunks]
     title = chunks[0]["title"] if chunks else source_id
@@ -370,6 +411,8 @@ def economics() -> dict:
 
 @app.get("/api/economics/calls")
 def economics_calls(limit: int = 200) -> dict:
+    # отрицательный limit раньше отрезал хвост истории, а не возвращал пусто/всё
+    limit = min(max(limit, 1), 1000)
     return {"items": telemetry.calls(limit)}
 
 

@@ -14,7 +14,8 @@ PROMPT = (
 
 
 def describe(image_bytes: bytes) -> str | None:
-    if settings.mode == "hosted" or settings.vision_provider != "ollama":
+    # demo — только фикстуры: в демо-режиме никаких сетевых вызовов
+    if settings.mode in ("hosted", "demo") or settings.vision_provider != "ollama":
         return None
     payload = {
         "model": settings.vision_model,

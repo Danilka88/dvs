@@ -42,16 +42,6 @@ def _log_path() -> pathlib.Path:
     return settings.log_dir / "llm_calls.jsonl"
 
 
-def _log_files() -> list[pathlib.Path]:
-    """Текущий лог и все ротации — иначе сводка теряет историю после ротации."""
-    base = _log_path()
-    files: list[pathlib.Path] = []
-    if base.parent.exists():
-        files.extend(sorted(base.parent.glob("llm_calls.*.jsonl")))
-    files.append(base)
-    return files
-
-
 def rotate_if_needed() -> None:
     p = _log_path()
     try:

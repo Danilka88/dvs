@@ -11,6 +11,9 @@ _cache: dict = {"at": 0.0, "ollama": None, "models": []}
 
 
 def _ollama_state() -> tuple[bool, list[str]]:
+    # демо работает без сети: локальные модели не опрашиваем
+    if settings.mode == "demo":
+        return False, []
     now = time.time()
     if _cache["ollama"] is not None and now - _cache["at"] < 30:
         return _cache["ollama"], _cache["models"]
@@ -29,6 +32,16 @@ def _has(model: str, names: list[str]) -> bool:
     return any(n == model or n.startswith(model.split(":")[0]) for n in names)
 
 
+def _has_translated_docs() -> bool:
+    """Перевод «заранее» — только если такой документ реально есть в базе."""
+    try:
+        from app.storage import db
+        row = db.one("SELECT COUNT(*) AS n FROM documents WHERE translated=1")
+        return bool(row and int(row.get("n") or 0))
+    except Exception:
+        return False
+
+
 def capabilities() -> dict:
     demo = settings.mode == "demo"
     hosted = settings.mode == "hosted"
@@ -44,7 +57,17 @@ def capabilities() -> dict:
         "" if settings.llm_enabled and not demo else ("демо-режим" if demo else "не задан LLM_API_KEY"),
         "" if settings.llm_enabled and not demo else "ответы берутся из подготовленных примеров",
     ))
-    caps.append(item("bm25", "Поиск по руководствам", "on", "", "точные обозначения и номера страниц"))
+    index_path = settings.knowledge_dir / "index.jsonl"
+    try:
+        has_index = index_path.exists() and index_path.stat().st_size > 0
+    except OSError:
+        has_index = False
+    caps.append(item(
+        "bm25", "Поиск по руководствам",
+        "on" if has_index else "off",
+        "" if has_index else "индекс не собран — запустите scripts.seed",
+        "точные обозначения и номера страниц" if has_index else "цитат и страниц не будет",
+    ))
     vector_status = "off"
     vector_reason = "нет Ollama на этой машине"
     if demo:
@@ -58,25 +81,35 @@ def capabilities() -> dict:
         "vector", "Векторный поиск", vector_status, vector_reason,
         "хуже на формулировках вроде «стук на холодную»" if vector_status == "off" else "гибрид BM25 + вектор",
     ))
-    ocr_status = "precomputed"
-    if not demo and not hosted and ollama_ok and settings.ocr_provider == "ollama" and _has(settings.ocr_model, names):
-        ocr_status = "on"
+    # OCR в проекте не реализован: текстовый слой PDF читает pypdf, сканы без текста
+    # не индексируются. Поэтому «on» здесь был бы неправдой в любом режиме.
     caps.append(item(
-        "ocr", "Распознавание сканов", ocr_status,
-        "" if ocr_status == "on" else ("на стенде OCR выполнен заранее" if hosted else "модель OCR недоступна"),
-        "" if ocr_status == "on" else "новые сканы обрабатываются только на локальной машине",
+        "ocr", "Распознавание сканов", "off",
+        "модуль OCR не реализован — сканы не распознаются",
+        "индексируется только текстовый слой PDF и текстовые файлы",
     ))
-    vis_status = "precomputed"
-    if not demo and not hosted and ollama_ok and settings.vision_provider == "ollama" and _has(settings.vision_model, names):
+    vis_status = "off"
+    vis_reason = "нет vision-модели"
+    if demo:
+        vis_reason = "демо-режим: фото не анализируется"
+    elif hosted:
+        vis_reason = "на стенде vision-модель недоступна"
+    elif ollama_ok and settings.vision_provider == "ollama" and _has(settings.vision_model, names):
         vis_status = "on"
+        vis_reason = ""
     caps.append(item(
-        "vision", "Разбор фото детали", vis_status,
-        "" if vis_status == "on" else ("на стенде vision-модель недоступна" if hosted else "нет vision-модели"),
-        "" if vis_status == "on" else "фото принимается, ответ из подготовленного примера",
+        "vision", "Разбор фото детали", vis_status, vis_reason,
+        "" if vis_status == "on" else "фото принимается без разбора — ответ не формируется",
     ))
-    caps.append(item("translate", "Перевод руководств", "precomputed", "перевод выполнен заранее",
-                     "переключатель оригинала работает, новый перевод — нет"))
-    caps.append(item("voice", "Голосовой ввод", "on", "", "браузерное распознавание или записанный транскрипт"))
+    translated = _has_translated_docs()
+    caps.append(item("translate", "Перевод руководств",
+                     "precomputed" if translated else "off",
+                     "" if translated else "переведённых документов нет",
+                     "переключатель оригинала работает, новый перевод — нет"
+                     if translated else "перевод не выполняется"))
+    caps.append(item("voice", "Голосовой ввод", "on",
+                     "браузерное распознавание речи",
+                     "работает в браузерах с SpeechRecognition, иначе кнопка сообщит об ограничении"))
     return {
         "mode": settings.mode,
         "llm_model": settings.llm_model if settings.llm_enabled else None,
