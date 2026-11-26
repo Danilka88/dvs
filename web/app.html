@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261127f">
+<link rel="stylesheet" href="static/app.css?v=20261127g">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -504,19 +504,38 @@ async function renderCockpit(id){
             <div class="causes-head">
               <h2>${noFindings?'Причины':(mlCauses?'Отклонение по ML':'Вероятные причины')}</h2>
               <span class="sub">${noFindings?'ранжировать нечего — отклонений нет':(mlCauses?`оценка ${fmtNum(d.ml_score)} · уверенность ML ${Math.round((d.ml_confidence||0)*100)}% — не вероятность причины`:'оценка модели по осмотру')}</span>
-              ${causes.some(c=>c.basis)?`<button class="link" style="margin-left:auto" onclick="showCauseBasis()">Обоснование</button>`:''}
+              ${causes.some(c=>c.basis)&&!mlCauses?`<button class="link" style="margin-left:auto" onclick="showCauseBasis()">Обоснование</button>`:''}
             </div>
             ${noFindings
               ? `<p class="muted" style="margin-top:4px">${causes.length
                   ? esc(causes[0]?.name||'Причин не выявлено')+' — проценты не показываются, потому что '+(/не загружен/i.test(causes[0]?.name||'')?'нет таблицы нормативов для этой модели':'данные осмотра в пределах норм')+'.'
                   : 'Причины не рассчитаны: сервис диагностики не вернул список.'}</p>`
+              : (mlCauses ? (() => {
+                  const c = causes[0] || {};
+                  const score = Number(d.ml_score || 0);
+                  const conf = Math.round((d.ml_confidence || 0) * 100);
+                  return `<div class="ml-cause ${esc(d.risk||'medium')}">
+                    <div class="ml-head">
+                      <span class="ml-type">${esc(c.type || (currentSession()||{}).anomaly_type || 'ML')}</span>
+                      <span class="ml-title">${esc(c.name || d.lead || 'Отклонение')}</span>
+                      <span class="ml-score" title="Оценка отклонения от 0 до 1">${fmtNum(score)}</span>
+                    </div>
+                    <div class="ml-bar" role="img" aria-label="Оценка отклонения ${fmtNum(score)} из 1">
+                      <i style="width:${Math.round(score*100)}%"></i></div>
+                    <div class="ml-foot">
+                      <span>Оценка отклонения <b>${fmtNum(score)}</b> из 1</span>
+                      <span>Уверенность ML <b>${conf}%</b></span>
+                      <button class="link" onclick="showCauseBasis(0)">Почему такой вывод</button>
+                    </div>
+                  </div>`;
+                })()
               : `<ol class="causes">${causes.map((c,i)=>`
-              <li class="cause"><span class="rank">${i+1}.</span><span class="name" title="${esc(c.name)}">${esc(c.kind==='ml'&&c.type?c.type+' · '+c.name:c.name)}</span>
-                <span class="pct" title="${mlCauses?'Оценка отклонения от 0 до 1':'Вероятность причины'}">${mlCauses?Number(c.p||0).toFixed(2).replace('.',','):Math.round((c.p||0)*100)+'%'}</span>
+              <li class="cause"><span class="rank">${i+1}.</span><span class="name" title="${esc(c.name)}">${esc(c.name)}</span>
+                <span class="pct" title="Вероятность причины">${Math.round((c.p||0)*100)}%</span>
                 ${c.check
                   ? `<button class="link" onclick="openCause(${i})" title="${esc(c.basis||'')}">Проверить</button>`
                   : `<button class="link" onclick="openCause(${i})" title="Почему такая оценка" aria-label="Почему: ${esc(c.name)}">Почему</button>`}</li>`).join('')}
-            </ol>`}
+            </ol>`)}
           </div>
           ${d.consequence?`<p class="consequence${status==='normal'?' ok':''}"><span class="ci" aria-hidden="true">${status==='normal'?'✓':'⚠'}</span>
             <span><b>${status==='normal'?'Можно продолжать:':'Если не проверить:'}</b> ${esc(d.consequence)}</span></p>`:''}
