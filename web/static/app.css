@@ -285,7 +285,7 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .checklist::-webkit-scrollbar{width:8px}
 .checklist::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px}
-.check{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:start;
+.check{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 8px;align-items:start;
   flex:none;min-height:56px;padding:8px 8px;background:var(--card);
   border:1px solid var(--line3);border-radius:var(--r2);
   transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
@@ -308,9 +308,10 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   color:var(--ink3);white-space:nowrap}
 .vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
 .vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
-.check .ref{height:44px;padding:0 4px;display:inline-flex;align-items:center;align-self:center;
-  color:var(--accent-ink);font-size:16px;font-weight:600;background:none;border:0;
-  cursor:pointer;white-space:nowrap;flex:none}
+.check .cb{grid-row:1 / span 2}
+.check .ref{grid-column:2;justify-self:start;height:44px;padding:0;margin:0 0 -6px;
+  display:inline-flex;align-items:center;color:var(--accent-ink);font-size:16px;
+  font-weight:600;background:none;border:0;cursor:pointer;white-space:nowrap}
 .check .ref.muted{cursor:default;color:var(--ink3);font-weight:400}
 .check.done{background:var(--surface3);border-color:transparent}
 .check.done .t{color:var(--ink2)}
@@ -493,9 +494,7 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .diagnosis{padding:12px}
   .dx-lead{font-size:20px}
   .check{grid-template-columns:44px minmax(0,1fr);row-gap:2px;padding:6px}
-  .check{grid-template-columns:44px minmax(0,1fr)}
-  .check .cb{grid-row:1 / span 2}
-  .check .ref{grid-column:2;justify-self:start;margin:0;padding:0}
+  .check .ref{margin:0 0 -6px}
   .cause{grid-template-columns:22px minmax(0,1fr) auto}
   .cause .name{white-space:normal}
   .cause .link{display:none}
