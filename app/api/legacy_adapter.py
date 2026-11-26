@@ -377,8 +377,8 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             "ml_confidence": verdict["ml"].get("confidence"),
             "risk_rule": ("Высокий риск: оценка отклонения ≥ 0,70 и уверенность ML ≥ 0,70. "
                           "Средний: оценка ≥ 0,50."),
-            "consequence": (f"Риск {risk_word(verdict['risk'])}. Проверки из руководства ниже "
-                            "покажут, нужен ли ремонт."),
+            "consequence": (f"Риск {risk_word(verdict['risk'])}. Начните с проверок "
+                            "в блоке «Что проверить»."),
             "source": "ml",
             "causes_note": "вердикт Mock ML и руководство",
             "confidence_basis": "уверенность ML",
