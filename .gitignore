@@ -13,7 +13,9 @@ data/app.db
 data/cache/
 data/knowledge/sources/
 data/knowledge/index.jsonl
-web/static/
+web/static/*
+!web/static/app.css
+!web/static/.gitkeep
 *.xlsx
 data/knowledge/vectors.jsonl
 data/*.bak
