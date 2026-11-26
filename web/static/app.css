@@ -785,7 +785,7 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   padding:10px;overflow:hidden}
 .rv-top{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px}
 .rv-id{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 320px}
-.rv-doc{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-doc-name{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .rv-jump{display:flex;align-items:center;gap:4px}
 .rv-jump .input{width:88px;height:44px;text-align:center}
