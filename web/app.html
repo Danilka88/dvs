@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126d">
+<link rel="stylesheet" href="static/app.css?v=20261126e">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -1399,9 +1399,6 @@ async function renderSource(sourceId, page){
   let view = S.readerView || defaultView;
   if(!hasImages) view = 'text';
   if(!chunks.length && hasImages && !S.readerView) view = 'original';
-  const numRe = new RegExp('(\\d{1,3}(?:[ \\u00A0]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)\\s?'+NORM_UNIT,'g');
-  const norms = [...new Set((chunks.map(c=>c.text).join(' ').replace(/\u00A0/g,' ')
-    .match(numRe)||[]).map(v=>v.replace(/\s+/g,' ').trim()))].slice(0,8);
   const title = outline.title || chunks[0]?.title || sourceId;
   const prevPage = page > 1 ? page - 1 : 0;
   const nextPage = page < maxPage ? page + 1 : 0;
@@ -1475,18 +1472,10 @@ async function renderSource(sourceId, page){
             ${imageBody}
           </div>
         </div>
-        <p class="rv-legend">${chunks.length?'Жёлтым выделены числа с единицами. Остальные цифры — нумерация рисунков и пунктов.':'Текст не распознан — оригинал страницы показан без текстового слоя.'}</p>
+        <p class="rv-legend">${chunks.length?'Жёлтым выделены числа с единицами. Остальные цифры — нумерация рисунков и пунктов.':'Текст не распознан — оригинал страницы показан без текстового слоя.'}
+          <button class="link rv-add-page" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Всю страницу в чек-лист</button></p>
         <div id="fullDoc" style="display:none;margin-top:16px"></div>
       </section>
-      <aside class="card rv-norms">
-        <div class="rv-out-head"><h2>Что здесь важно</h2><span class="badge">${norms.length}</span></div>
-        <p class="muted">Числовые нормативы на этой странице</p>
-        <div class="rv-norm-list">${norms.length?norms.map(v=>`<div class="rv-norm">
-          <span class="norm">${esc(v)}</span>
-          <button class="btn sm soft" onclick="addFromSource(this.dataset.v, ${page}, '${esc(sourceId)}')" data-v="${esc(v)}">В чек-лист</button></div>`).join('')
-          : `<p class="muted">${chunks.length?'Числовых нормативов с единицами на странице нет.':'Текстовых нормативов нет — смотрите оригинал.'}</p>`}</div>
-        <button class="btn soft rv-all" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Всю страницу в чек-лист</button>
-      </aside>
     </div>
   </div>`;
 }
