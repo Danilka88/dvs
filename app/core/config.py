@@ -51,8 +51,12 @@ class Settings:
     ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
     embed_provider = os.getenv("EMBED_PROVIDER", "none").strip().lower()
     embed_model = os.getenv("EMBED_MODEL", "qwen3-embedding:0.6b").strip()
+    hybrid_search = os.getenv("HYBRID_SEARCH", "1").strip().lower() not in (
+        "0", "false", "off", "no")
     ocr_provider = os.getenv("OCR_PROVIDER", "none").strip().lower()
     ocr_model = os.getenv("OCR_MODEL", "deepseek-ocr").strip()
+    translate_provider = os.getenv("TRANSLATE_PROVIDER", "ollama").strip().lower()
+    translate_model = os.getenv("TRANSLATE_MODEL", "gemma4:e4b-mlx").strip()
     vision_provider = os.getenv("VISION_PROVIDER", "none").strip().lower()
     vision_model = os.getenv("VISION_MODEL", "qwen3-vl:2b").strip()
 

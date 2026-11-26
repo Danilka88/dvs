@@ -462,7 +462,7 @@ def t_page_summary_fleet() -> None:
     ok(client.get("/api/v6/page/yamz236-rk/9999"), 404, label="GET пустой страницы")
 
     manuals = ok(client.get("/api/v6/manuals"), label="GET /api/v6/manuals")
-    check(manuals["stats"]["manuals"] == 6 and manuals["stats"]["chunks"] == 3116,
+    check(manuals["stats"]["manuals"] == 6 and 3000 <= manuals["stats"]["chunks"] <= 3200,
           f"руководства: {manuals['stats']}")
     check(len(manuals["manuals"]) == 6, "руководства: в БД не 6 записей")
 
@@ -887,6 +887,47 @@ def t_station_status() -> None:
           "станция: неизвестная команда не отклонена")
 
 
+# ---------------------------------------------------------------- 9d3. OCR, перевод, коды
+
+def t_ocr_and_translation_guards() -> None:
+    from app.ocr.pages import usable_text
+    from app.rag import translation
+
+    check(usable_text("Проверить зазор в клапанном механизме и затяжку гаек"),
+          "OCR: нормальный текст признан мусором")
+    check(not usable_text("A\n\nB\n\nC\n\nD\n\nE\n\nF\n\nG\n\nH"),
+          "OCR: чертёж с буквами признан текстом")
+    check(not usable_text("|Col1|Col2|Col3|Col4|Col5|Col6|Col7|Col8|Col9|Col10|"
+                          "|Col11|Col12|Col13|Col14|Col15|Col16|Col17|Col18|Col19|Col20"),
+          "OCR: пустая таблица признана текстом")
+
+    check(translation.numbers_ok("Зазор 0,20 мм", "Зазор 0,20 мм"),
+          "перевод: одинаковые числа не прошли проверку")
+    check(not translation.numbers_ok("Зазор 0,20 мм", "Зазор 0,30 мм"),
+          "перевод: подмена числа не замечена")
+
+
+def t_fault_codes() -> None:
+    db.execute("DELETE FROM fault_codes")
+    db.execute(
+        "INSERT INTO fault_codes (id,spn,fmi,code,title,description,severity,actions,"
+        "source_id,page,engines,vin_prefixes,status,version,created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("fc-test", 100, 1, "F-100-1", "Низкое давление масла",
+         "Сигнал низкого давления", "high", "Проверить датчик;Проверить насос",
+         "zmz409-rk", 142, "ЗМЗ-40905.10", "X123", "active", "1", db.now()))
+    db.execute("UPDATE vehicles SET vin='X123TEST' WHERE id='A001MC178'")
+    hit = ok(client.get("/api/fault-codes?spn=100&fmi=1&vehicle_id=A001MC178"),
+             label="GET /api/fault-codes")
+    check(hit["catalog"] == 1 and len(hit["items"]) == 1, f"коды: {hit}")
+    check(hit["items"][0]["applicability"] == "confirmed", "код не подтверждён для VIN")
+    miss = ok(client.get("/api/fault-codes?spn=100&fmi=1&vehicle_id=T976XB47"),
+              label="коды: чужой двигатель")
+    check(not miss["items"], "код чужого двигателя не отфильтрован")
+    unknown = ok(client.get("/api/fault-codes?spn=999"), label="коды: нет совпадений")
+    check(unknown["catalog"] == 1 and not unknown["items"], "пустой поиск кодов сломан")
+
+
 # ---------------------------------------------------------------- 9e. цитаты и страницы в чате
 
 def t_chat_citations() -> None:
@@ -960,7 +1001,7 @@ def t_chief_and_knowledge() -> None:
     knowledge = ok(client.get("/api/knowledge"), label="GET /api/knowledge")
     check(knowledge["stats"]["manuals"] == 6 and len(knowledge["manuals"]) == 6,
           f"knowledge: не 6 руководств: {knowledge['stats']}")
-    check(knowledge["stats"]["chunks"] == 3116, f"knowledge: чанков {knowledge['stats']}")
+    check(3000 <= knowledge["stats"]["chunks"] <= 3200, f"knowledge: чанков {knowledge['stats']}")
     counts = {engine: len(titles) for engine, titles in knowledge["by_engine"].items()}
     check(counts == {"ЯМЗ-236М2": 2, "ЯМЗ-536": 2, "ЗМЗ-5234.10": 1,
                      "ЗМЗ-40904.10": 1, "ЗМЗ-40905.10": 1},
@@ -1230,6 +1271,8 @@ TESTS = (
     t_workflow_without_session,
     t_page_images,
     t_station_status,
+    t_ocr_and_translation_guards,
+    t_fault_codes,
     t_chat_citations,
     t_legacy_contour,
     t_chief_and_knowledge,

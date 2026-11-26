@@ -356,6 +356,7 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             "citation_id": citation_by_page.get(page),
             "minutes": 10,
             "verified": check.get("numbers_verified"),
+            "ocr": bool(check.get("ocr")),
         })
     if checklist:
         checklist = check_writer.rewrite(vehicle, verdict, checklist)
@@ -601,6 +602,8 @@ def add_vehicle_document(vehicle_id: str, filename: str, data: bytes) -> dict:
         pages = _pdf_pages(data) if suffix == ".pdf" else _text_pages(data)
     except Exception as exc:  # noqa: BLE001
         raise IngestError(f"не удалось разобрать файл: {str(exc)[:120]}") from exc
+    sample = " ".join(text for _, text in pages)[:4000]
+    lang = _guess_lang(sample)
     doc_id = db.new_id("doc")
     source_id = f"{vehicle_id}-{doc_id}"
     target = settings.knowledge_dir / "sources" / vehicle_id
@@ -616,14 +619,14 @@ def add_vehicle_document(vehicle_id: str, filename: str, data: bytes) -> dict:
                     "manual_id": source_id, "manual": filename,
                     "title": filename, "engines": [vehicle.get("engine", "")],
                     "engine": vehicle.get("engine", ""), "pdf_page": number,
-                    "vehicle_id": vehicle_id, "text": chunk,
+                    "vehicle_id": vehicle_id, "text": chunk, "lang": lang,
                 }, ensure_ascii=False) + "\n")
                 written += 1
     index.reload()
     db.save_document({"id": doc_id, "vehicle_id": vehicle_id, "source_id": source_id,
                       "title": filename, "kind": suffix.lstrip(".") or "текст",
                       "pages": len(pages), "scope": f"vehicle:{vehicle_id}",
-                      "lang": "RU", "status": "в индексе" if written else "не распознан"})
+                      "lang": lang, "status": "в индексе" if written else "не распознан"})
     return {"document_id": doc_id, "source_id": source_id, "pages": len(pages),
             "chunks": written, "status": "в индексе" if written else "не распознан"}
 
@@ -663,6 +666,19 @@ def delete_vehicle_document(vehicle_id: str, doc_id: str) -> dict | None:
     page_images.invalidate(source_id)
     return {"deleted": True, "document_id": doc_id, "source_id": source_id,
             "chunks_removed": removed}
+
+
+def _guess_lang(text: str) -> str:
+    """Грубая оценка языка документа: для выбора слоя перевода."""
+    sample = text or ""
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", sample))
+    cyrillic = len(re.findall(r"[А-Яа-яЁё]", sample))
+    letters = len(re.findall(r"[A-Za-zА-Яа-яЁё]", sample)) or 1
+    if cjk > max(5, letters * 0.2):
+        return "ZH"
+    if cyrillic / letters >= 0.2:
+        return "RU"
+    return "EN"
 
 
 def _chunk_text(text: str, size: int = 900, overlap: int = 120) -> list[str]:

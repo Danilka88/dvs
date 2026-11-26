@@ -69,6 +69,11 @@ CREATE TABLE IF NOT EXISTS inspection_runs (
 CREATE TABLE IF NOT EXISTS inspection_requests (
   id TEXT PRIMARY KEY, vehicle_id TEXT, status TEXT, created_at TEXT, updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS fault_codes (
+  id TEXT PRIMARY KEY, spn INTEGER, fmi INTEGER, code TEXT, title TEXT,
+  description TEXT, severity TEXT, actions TEXT, source_id TEXT, page INTEGER,
+  engines TEXT, vin_prefixes TEXT, status TEXT, version TEXT, created_at TEXT
+);
 """
 
 # Один запуск проверки на машину: двойной клик и две вкладки не должны

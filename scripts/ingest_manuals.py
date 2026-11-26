@@ -9,6 +9,7 @@ import re
 from pypdf import PdfReader
 
 from app.core.config import settings
+from app.ocr import pages as ocr_store
 from app.storage import db
 
 MANUALS = [
@@ -104,9 +105,12 @@ def main() -> None:
                 continue
             if row.get("vehicle_id"):
                 preserved.append(row)
-    stats = {"manuals": [], "chunks": 0, "empty_pages": 0, "preserved_chunks": len(preserved)}
+    stats = {"manuals": [], "chunks": 0, "empty_pages": 0,
+             "ocr_pages": 0, "ocr_chunks": 0, "preserved_chunks": len(preserved)}
     total_chunks = 0
     empty_pages = 0
+    ocr_page_count = 0
+    ocr_chunks = 0
     per_manual: dict[str, int] = {}
     with open(out, "w", encoding="utf-8") as fh:
         for spec in available:
@@ -122,9 +126,17 @@ def main() -> None:
                     text = page.extract_text() or ""
                 except Exception:
                     text = ""
+                from_ocr = False
                 if len(text.strip()) < 40:
-                    empty_pages += 1
-                    continue
+                    cached = ocr_store.read_cache(str(spec["id"]), number)
+                    if cached:
+                        text = cached
+                        from_ocr = True
+                    else:
+                        empty_pages += 1
+                        continue
+                if from_ocr:
+                    ocr_page_count += 1
                 for index, chunk in enumerate(chunk_page(text)):
                     row = {
                         "chunk_id": f"{spec['id']}-p{number:04d}-{index:02d}",
@@ -135,7 +147,12 @@ def main() -> None:
                         "engine": spec["engines"][0],
                         "pdf_page": number,
                         "text": chunk,
+                        "lang": spec.get("lang", "RU"),
                     }
+                    if from_ocr:
+                        row["ocr"] = True
+                        row["ocr_model"] = settings.ocr_model
+                        ocr_chunks += 1
                     fh.write(json.dumps(row, ensure_ascii=False) + "\n")
                     total_chunks += 1
                     per_manual[spec["id"]] = per_manual.get(spec["id"], 0) + 1
@@ -149,11 +166,14 @@ def main() -> None:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     stats["chunks"] = total_chunks
     stats["empty_pages"] = empty_pages
+    stats["ocr_pages"] = ocr_page_count
+    stats["ocr_chunks"] = ocr_chunks
     for item in stats["manuals"]:
         item["chunks"] = per_manual.get(item["id"], 0)
     (settings.knowledge_dir / "stats.json").write_text(
         json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"итого чанков: {total_chunks}, пустых страниц: {empty_pages}, "
+          f"OCR-страниц: {ocr_page_count}, OCR-чанков: {ocr_chunks}, "
           f"сохранено документов машин: {len(preserved)}")
 
 

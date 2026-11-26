@@ -1,6 +1,7 @@
 """Векторный слой: эмбеддинги чанков и запросов, косинус, слияние с BM25."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import pathlib
@@ -36,26 +37,57 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / (na * nb) if na and nb else 0.0
 
 
+def _text_hash(text: str) -> str:
+    return hashlib.sha1((text or "").encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
+def _records() -> dict[str, dict]:
+    records: dict[str, dict] = {}
+    p = path()
+    if not p.exists():
+        return records
+    for line in p.read_text(encoding="utf-8").splitlines():
+        try:
+            item = json.loads(line)
+            if item.get("chunk_id") and item.get("v"):
+                records[item["chunk_id"]] = item
+        except (json.JSONDecodeError, KeyError):
+            continue
+    return records
+
+
 def build(chunks: list[dict], force: bool = False) -> int:
-    """Считает эмбеддинги для чанков и сохраняет в vectors.jsonl."""
-    existing = {} if force else load()
+    """Считает эмбеддинги и перестраивает vectors.jsonl атомарно."""
+    records = {} if force else _records()
     written = 0
-    with open(path(), "a", encoding="utf-8") as fh:
-        for chunk in chunks:
-            cid = chunk["chunk_id"]
-            if cid in existing:
-                continue
-            vector = adapter.embed(chunk.get("text", ""))
-            if not vector:
-                continue
-            fh.write(json.dumps({"chunk_id": cid, "v": vector}, ensure_ascii=False) + "\n")
-            written += 1
+    for chunk in chunks:
+        cid = chunk["chunk_id"]
+        digest = _text_hash(chunk.get("text", ""))
+        current = records.get(cid)
+        if current and not force and current.get("text_hash") == digest:
+            continue
+        vector = adapter.embed(chunk.get("text", ""))
+        if not vector:
+            continue
+        records[cid] = {"chunk_id": cid, "v": vector, "text_hash": digest}
+        written += 1
+    p = path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text("\n".join(json.dumps(item, ensure_ascii=False)
+                             for item in records.values()) + ("\n" if records else ""),
+                   encoding="utf-8")
+    tmp.replace(p)
     return written
+
+
+def available() -> bool:
+    return settings.embed_provider == "ollama" and path().is_file()
 
 
 def search(query: str, chunks: list[dict], top_k: int = 20) -> list[tuple[str, float]]:
     from app.core.config import settings
-    if settings.mode == "hosted":
+    if settings.mode == "hosted" or not available():
         return []
     vectors = load()
     if not vectors:

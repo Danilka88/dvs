@@ -108,6 +108,7 @@ const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: []
            stationError: '',
            readerView: localStorage.getItem('dm_reader_view') || '',
            readerZoom: Number(localStorage.getItem('dm_reader_zoom') || 100),
+           readerTranslated: false,
            wizard: {step:1, data:{}, files:[], info:null}};
 
 /* ---------------------------------------------------------------- utils */
@@ -644,12 +645,15 @@ async function renderCockpit(id){
               ${checks.length ? checks.map((c,i)=>{ const checked=!!(S.done[c.action] || c.done);
                 const nums=(c.numbers||[]).slice(0,3).join(' · ');
                 const hasNums = (c.numbers||[]).length > 0;
-                const vLabel = c.verified===true ? 'сверено'
-                  : (c.verified===false || hasNums) ? 'сверьте' : 'без чисел';
-                const vTitle = c.verified===true ? 'Числа проверены по тексту указанной страницы'
-                  : (c.verified===false || hasNums) ? 'Числа нужно сверить по странице'
-                  : 'В проверке нет числовых нормативов';
-                const vClass = c.verified===true ? 'ok' : (c.verified===false || hasNums) ? 'mid' : '';
+                const vLabel = c.ocr ? 'OCR, сверьте'
+                  : c.verified===true ? 'сверено'
+                    : (c.verified===false || hasNums) ? 'сверьте' : 'без чисел';
+                const vTitle = c.ocr ? 'Страница распознана OCR — число могло быть искажено, сверьте с оригиналом'
+                  : c.verified===true ? 'Числа проверены по тексту указанной страницы'
+                    : (c.verified===false || hasNums) ? 'Числа нужно сверить по странице'
+                      : 'В проверке нет числовых нормативов';
+                const vClass = c.ocr ? 'mid' : c.verified===true ? 'ok'
+                  : (c.verified===false || hasNums) ? 'mid' : '';
                 const full = c.full || c.action || '';
                 const meta = c.source || 'Руководство не указано';
                 return `<div class="check${checked?' done':''}" data-i="${i}" data-page="${c.page||''}">
@@ -760,6 +764,20 @@ async function renderCockpit(id){
           </div>
           ${d.consequence?`<p class="consequence${status==='normal'?' ok':''}"><span class="ci" aria-hidden="true">${status==='normal'?'✓':'⚠'}</span>
             <span><b>${status==='normal'?'Можно продолжать:':'Если не проверить:'}</b> ${esc(d.consequence)}</span></p>`:''}
+          <details class="acc fc-block">
+            <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Коды SPN/FMI</span></span>
+              <span class="acc-hint">привязка к двигателю и VIN</span></span></summary>
+            <div class="body">
+              <div class="fc-search">
+                <input class="input" id="fcSpn" type="number" inputmode="numeric" placeholder="SPN" aria-label="SPN">
+                <input class="input" id="fcFmi" type="number" inputmode="numeric" placeholder="FMI" aria-label="FMI">
+                <button class="btn sm" onclick="lookupFaultCodes()">Найти</button>
+              </div>
+              <div id="fcResults" class="fc-results" aria-live="polite">
+                <p class="muted">Введите SPN и/или FMI. Справочник подключается из файла заказчика.</p>
+              </div>
+            </div>
+          </details>
         </div>
         ` : S.tab==='src' ? `
           <div class="quote">
@@ -878,6 +896,47 @@ function showSessionReport(sessionId){
     <p class="muted" style="margin:0">Это запись акустической диагностики: она хранится в истории машины и используется как основа вердикта. Скан акта или наряда можно загрузить отдельно.</p>`,
     `<button class="btn primary" onclick="closeDlg()">Понятно</button>
      <button class="btn" onclick="closeDlg();go('#/vehicle/${esc(S.vehicle.id)}')">К карточке</button>`);
+}
+
+/* ---------------------------------------------------------------- коды SPN/FMI */
+async function lookupFaultCodes(){
+  const box=$('fcResults');
+  const spn=($('fcSpn')?.value||'').trim();
+  const fmi=($('fcFmi')?.value||'').trim();
+  if(!box) return;
+  if(!spn && !fmi) return toast('Укажите SPN или FMI');
+  const params=new URLSearchParams();
+  if(spn) params.set('spn',spn);
+  if(fmi) params.set('fmi',fmi);
+  if(S.vehicle) params.set('vehicle_id',S.vehicle.id);
+  try{
+    const d=await api('/api/fault-codes?'+params.toString());
+    if(!d.catalog){
+      box.innerHTML='<p class="muted">Справочник SPN/FMI не загружен. Импортируйте файл заказчика: scripts/import_fault_codes.py.</p>';
+      return;
+    }
+    if(!d.items.length){
+      box.innerHTML='<p class="muted">Совпадений нет. Проверьте SPN/FMI или применимость к двигателю.</p>';
+      return;
+    }
+    box.innerHTML=d.items.map(item=>{
+      const app=item.applicability==='confirmed'?'подходит'
+        :item.applicability==='unknown'?'VIN не подтверждён'
+        :item.applicability==='vin_mismatch'?'VIN не совпал'
+        :'каталог';
+      return `<div class="fc-item">
+        <div class="fc-head"><b>SPN ${esc(item.spn??'—')} / FMI ${esc(item.fmi??'—')}</b>
+          <span class="badge">${esc(app)}</span></div>
+        <p class="fc-title">${esc(item.title||item.code||'')}</p>
+        ${item.description?`<p class="muted">${esc(item.description)}</p>`:''}
+        ${item.actions?.length?`<ul class="fc-actions">${item.actions.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}
+        <div class="fc-foot">${item.engines?.length?`<span class="badge">${esc(item.engines.join(', '))}</span>`:''}
+          ${item.source_id&&item.page?`<button class="link" onclick="openDoc('${esc(item.source_id)}',${Number(item.page)})">стр. ${item.page}</button>`:''}</div>
+      </div>`;
+    }).join('');
+  }catch(e){
+    box.innerHTML=`<p class="muted">Справочник недоступен: ${esc(e.message||'')}</p>`;
+  }
 }
 
 /* ---------------------------------------------------------------- станция */
@@ -1534,6 +1593,9 @@ const pageImageUrl = (sid, page, variant='full') =>
 function setReaderView(view){
   S.readerView=view; localStorage.setItem('dm_reader_view', view); render();
 }
+function setReaderTranslation(value){
+  S.readerTranslated=!!value; render();
+}
 function setReaderZoom(zoom){
   S.readerZoom=Number(zoom)||100; localStorage.setItem('dm_reader_zoom', String(S.readerZoom)); render();
 }
@@ -1562,6 +1624,10 @@ async function renderSource(sourceId, page){
   const pages = [...new Map((outline.pages||[]).map(p=>[p.page,p])).values()]
     .sort((a,b)=>a.page-b.page);
   const chunks = data.chunks || [];
+  const hasTranslation = chunks.some(c=>c.text_translated);
+  const showTranslation = S.readerTranslated && hasTranslation;
+  const translationUnsafe = showTranslation
+    && chunks.some(c=>c.text_translated && c.translation_numbers_ok===false);
   const current = pages.find(p=>p.page===page);
   const pageCount = Number(outline.page_count || data.page_count || 0)
     || (pages.length ? pages[pages.length-1].page : page);
@@ -1587,8 +1653,12 @@ async function renderSource(sourceId, page){
       <button class="rv-vbtn ${view==='original'?'on':''}" onclick="setReaderView('original')">Оригинал</button>
       <button class="rv-vbtn both ${view==='both'?'on':''}" onclick="setReaderView('both')">Оба</button>
     </div>` : '';
+  const translationSwitch = hasTranslation ? `<div class="rv-view" role="group" aria-label="Язык текста">
+      <button class="rv-vbtn ${showTranslation?'':'on'}" onclick="setReaderTranslation(false)">Оригинал</button>
+      <button class="rv-vbtn ${showTranslation?'on':''}" onclick="setReaderTranslation(true)">Перевод</button>
+    </div>` : '';
   const textBody = chunks.length
-    ? `<div class="rv-doc-text" id="docText"><p>${markNorms(mergePageText(chunks.map(c=>c.text)))}</p></div>`
+    ? `<div class="rv-doc-text" id="docText"><p>${markNorms(mergePageText(chunks.map(c=>showTranslation && c.text_translated?c.text_translated:c.text)))}</p></div>`
     : `<div class="rv-doc-text" id="docText"><p class="muted">Текст на этой странице не распознан: это может быть схема, рисунок или таблица-изображение.</p>
         ${hasImages?`<button class="btn soft" onclick="setReaderView('original')">Открыть оригинал страницы</button>`:''}</div>`;
   const imageBody = hasImages ? `<div class="rv-orig-body" id="origBody">
@@ -1636,6 +1706,9 @@ async function renderSource(sourceId, page){
       <section class="card rv-doc">
         <header class="rv-doc-head">
           <p class="rv-sec">${esc(current?.section || title)}</p>
+          ${translationSwitch}
+          ${showTranslation?`<span class="badge" title="Локальный перевод; оригинал сохранён">перевод</span>`:''}
+          ${translationUnsafe?`<span class="badge" title="Числа в переводе не совпали с оригиналом — сверьте страницу">числа не сверены</span>`:''}
           ${viewSwitch}
           <span class="rv-page">стр. ${page}</span>
         </header>
@@ -1646,7 +1719,7 @@ async function renderSource(sourceId, page){
             ${imageBody}
           </div>
         </div>
-        <p class="rv-legend">${chunks.length?'Жёлтым выделены числа с единицами. Остальные цифры — нумерация рисунков и пунктов.':'Текст не распознан — оригинал страницы показан без текстового слоя.'}
+        <p class="rv-legend">${showTranslation?'Локальный перевод. Числа и единицы сверяются с оригиналом. ':''}${chunks.length?'Жёлтым выделены числа с единицами. Остальные цифры — нумерация рисунков и пунктов.':'Текст не распознан — оригинал страницы показан без текстового слоя.'}
           <button class="link rv-add-page" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Всю страницу в чек-лист</button></p>
         <div id="fullDoc" style="display:none;margin-top:16px"></div>
       </section>

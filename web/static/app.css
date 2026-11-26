@@ -396,6 +396,21 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 .tab-line.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:var(--sh1)}
 
+/* ---------------------------------------------------------------- коды SPN/FMI */
+.fc-block{margin-top:8px}
+.fc-search{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:8px}
+.fc-search .input{height:40px;min-width:0}
+.fc-results{display:flex;flex-direction:column;gap:8px}
+.fc-item{border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px;background:var(--card)}
+.fc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fc-title{margin:4px 0 0;font-size:16px;font-weight:650;line-height:1.3}
+.fc-actions{margin:4px 0 0 18px;padding:0;font-size:15px;line-height:1.35;color:var(--ink2)}
+.fc-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+@media(max-width:700px){
+  .fc-search{grid-template-columns:1fr 1fr}
+  .fc-search .btn{grid-column:1 / -1;width:100%}
+}
+
 /* ---------------------------------------------------------------- станция */
 .station{display:flex;flex-direction:column;gap:10px;min-width:0}
 .stn-hero{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--accent-line);

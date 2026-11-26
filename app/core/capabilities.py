@@ -35,6 +35,9 @@ def _has(model: str, names: list[str]) -> bool:
 def _has_translated_docs() -> bool:
     """Перевод «заранее» — только если такой документ реально есть в базе."""
     try:
+        from app.rag import translation
+        if translation.load():
+            return True
         from app.storage import db
         row = db.one("SELECT COUNT(*) AS n FROM documents WHERE translated=1")
         return bool(row and int(row.get("n") or 0))
@@ -82,12 +85,20 @@ def capabilities() -> dict:
         "vector", "Векторный поиск", vector_status, vector_reason,
         "хуже на формулировках вроде «стук на холодную»" if vector_status == "off" else "гибрид BM25 + вектор",
     ))
-    # OCR в проекте не реализован: текстовый слой PDF читает pypdf, сканы без текста
-    # не индексируются. Поэтому «on» здесь был бы неправдой в любом режиме.
+    ocr_status = "off"
+    ocr_reason = "OCR не настроен"
+    if demo:
+        ocr_reason = "демо-режим: OCR не вызывается"
+    elif hosted:
+        ocr_reason = "на стенде OCR не вызывается"
+    elif settings.ocr_provider == "ollama" and ollama_ok and _has(settings.ocr_model, names):
+        ocr_status, ocr_reason = "on", ""
+    elif settings.ocr_provider == "ollama":
+        ocr_reason = "модель OCR не найдена в Ollama"
     caps.append(item(
-        "ocr", "Распознавание сканов", "off",
-        "модуль OCR не реализован — сканы не распознаются",
-        "индексируется только текстовый слой PDF и текстовые файлы",
+        "ocr", "Распознавание сканов", ocr_status, ocr_reason,
+        "страницы без текста распознаются локально" if ocr_status == "on"
+        else "индексируется только текстовый слой PDF и текстовые файлы",
     ))
     vis_status = "off"
     vis_reason = "нет vision-модели"

@@ -309,9 +309,14 @@ def verify_numbers(checks: list[dict]) -> list[dict]:
     for item in checks:
         pages = index.page(_manual_id(item["manual"]), item["page"])
         text = " ".join(p["text"] for p in pages) if pages else ""
+        ocr_only = bool(pages) and all(p.get("ocr") for p in pages)
         numbers = NUM.findall(item["text"])
         ok = all(_number_in_text(n, text) for n in numbers) if numbers else None
-        verified.append({**item, "numbers": numbers, "numbers_verified": ok})
+        if numbers and ocr_only:
+            # OCR — не независимая сверка: число могло быть распознано с ошибкой
+            ok = False
+        verified.append({**item, "numbers": numbers, "numbers_verified": ok,
+                         "ocr": ocr_only})
     return verified
 
 

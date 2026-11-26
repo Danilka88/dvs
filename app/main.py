@@ -7,7 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import routes_content, routes_system, routes_vehicles, routes_v6, station
+from app.api import (routes_codes, routes_content, routes_system, routes_vehicles,
+                     routes_v6, station)
 from app.core.config import settings
 from app.storage import db
 from mocks import ml as mock_ml, toir as mock_toir
@@ -20,6 +21,7 @@ app.include_router(routes_system.router)
 app.include_router(routes_v6.router)
 app.include_router(routes_vehicles.router)
 app.include_router(routes_content.router)
+app.include_router(routes_codes.router)
 
 
 @app.exception_handler(mock_toir.LegacyTicket)
