@@ -459,7 +459,7 @@ async function renderCockpit(id){
   const q0 = scored.find(c=>c.scope==='model') || scored[0] || cites[0] || null;
   const validIds = validSourceIds();
   const facts=(b.facts||[]).filter(f=>!f.source_id || !validIds.size || validIds.has(f.source_id));
-  const cases=b.cases||[], ext=b.external||[], sug=b.suggestions||[];
+  const cases=b.cases||[], ext=b.external||[];
   const docs=(S.vehicle.documents||[]).filter(x=>x.vehicle_id===id || !x.vehicle_id);
   const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
   const modelDocs=docs.filter(x=>(x.scope||'').startsWith('model:'));
@@ -561,19 +561,6 @@ async function renderCockpit(id){
                   : (status==='normal'?'Проверок не требуется: отклонений нет.':'Проверок нет.')); })()}</p>
           </section>
 
-          <section class="quick" aria-labelledby="quickTitle">
-            <div class="quick-head"><h2 id="quickTitle">Быстрые действия</h2>
-              <span class="sub">агент предлагает — вы решаете</span></div>
-            <div class="quick-list">
-              ${sug.length ? sug.map((x,i)=>`<div class="quick-row">
-                <div class="ln"><span class="qnum">${i+1}</span>
-                  <div><div class="t" title="${esc(x.title)}">${esc(x.title)}</div><div class="w" title="${esc(x.why||'')}">${esc(x.why||'')}</div></div></div>
-                <button class="btn soft" data-analytics="quick-action" onclick="runSuggestion(${i})"
-                  aria-label="${esc(x.title)} · ${x.action==='create_request'?'Сделать':(x.page||/^source:\d+$/.test(String(x.target||''))||x.action==='check_pipe')?'Проверить':'Открыть'}">
-                  ${x.action==='create_request'?'Сделать':(x.page||/^source:\d+$/.test(String(x.target||''))||x.action==='check_pipe')?'Проверить':'Открыть'}</button></div>`).join('')
-              : '<p class="muted">Подсказок нет: для этой машины не нашлось связанных случаев и истории.</p>'}
-            </div>
-          </section>
         </div>
       </section>
     </div>
@@ -908,34 +895,6 @@ function showCauseBasis(only){
         <span class="spacer"></span><b>${Math.round((c.p||0)*100)}%</b></div>
       <p class="muted" style="margin-top:4px">${esc(c.basis||'Обоснование не сохранено.')}</p>
     </div>`).join('')}`, `<button class="btn primary" onclick="closeDlg()">Понятно</button>`);
-}
-
-async function runSuggestion(i){
-  const x = (S.blocks?.suggestions||[])[i];
-  if(!x) return;
-  if(x.action==='create_request') return createRequest();
-  if(x.action==='history' || x.action==='open_act' || x.target==='history') return showVehicle();
-  if(x.action==='repeat') return repeatRecording();
-  if(x.source_id && x.page) return openSourcePage(Number(x.page), x.source_id);
-  const target = String(x.target||'');
-  const ref = target.startsWith('source:') ? target.slice(7) : '';
-  const parts = ref.split(':');
-  if(parts.length>1 && /^\d+$/.test(parts[parts.length-1])){
-    const page = Number(parts.pop());
-    return openSourcePage(page, parts.join(':') || null);
-  }
-  if(ref && /^\d+$/.test(ref)) return openSourcePage(Number(ref));
-  if(ref){
-    const docs = S.vehicle?.documents||[];
-    const doc = docs.find(d => (d.source_id||'').includes(ref) || (d.kind||'')===ref || (d.id||'').includes(ref));
-    if(doc) return openDoc(doc.source_id, 1);
-    return toast('Документ для этого действия не найден');
-  }
-  if(x.action==='open_source'){
-    const c=validCitations(S.blocks?.citations||[])[0];
-    if(c) return openSourcePage(c.pdf_page, c.source_id);
-  }
-  toast('Для этого действия нет открытого источника');
 }
 
 function uploadDocDialog(){
