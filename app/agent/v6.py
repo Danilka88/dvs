@@ -16,7 +16,7 @@ FAULT_QUERIES = {
     "F02": "давление масла масляный насос вкладыши",
     "F03": "перегрев охлаждающая жидкость температура",
     "F04": "ремень привод агрегатов натяжение",
-    "F05": "генератор подшипник ремень",
+    "F05": "генератор подшипник ремень натяжение напряжение зарядка амперметр",
     "F06": "сцепление выжимной подшипник",
     "F07": "коробка передач подшипник шестерни",
     "F08": "топливоподача форсунки тнвд дымный выхлоп",
@@ -165,7 +165,29 @@ ACTION_STEMS = ("провер", "замен", "осмотр", "снят", "ус�
                 "устран", "слит", "залить", "смаз", "осмотреть")
 BAD_START = ("продолжение таблицы", "таблица", "причины неисправности",
              "способ устранения", "основные параметры", "общие сведения",
-             "технические характеристики", "предисловие")
+             "технические характеристики", "предисловие", "установка", "монтаж")
+DIAG_STEMS = ("провер", "осмотр", "замер", "измер", "прослуш", "контрол",
+              "диагност", "испыт", "тест")
+NORM_STEMS = ("должн", "необходим", "следует", "регулир", "натяж", "креплен",
+              "зазор", "люфт", "давлен", "напряжен", "сопротивл", "уровень",
+              "состояни", "герметич", "износ", "расход")
+REPAIR_STEMS = ("установ", "снят", "сборк", "разборк", "замен", "ремонт", "демонтаж")
+
+
+def _intent_score(text: str) -> int:
+    """Для «Что проверить» важнее диагностика, а не монтаж или замена."""
+    low = text.strip().lower()
+    score = 0
+    head = low[:70]
+    if any(stem in head for stem in DIAG_STEMS):
+        score += 4
+    if any(stem in head for stem in NORM_STEMS):
+        score += 2
+    if any(stem in head for stem in REPAIR_STEMS):
+        score -= 5
+    if any(stem in low for stem in DIAG_STEMS):
+        score += 1
+    return score
 
 
 def _actionable(text: str) -> bool:
@@ -179,11 +201,15 @@ def _actionable(text: str) -> bool:
     letters = [ch for ch in text if ch.isalpha()]
     if letters and sum(ch.isupper() for ch in letters) / len(letters) > 0.65:
         return False
-    positions = [low.find(stem) for stem in ACTION_STEMS if stem in low]
-    if not positions:
+    if low.count(" - ") >= 2:
+        return False  # подпись рисунка или строка таблицы
+    if any(stem in low[:30] for stem in ("установ", "монтаж")):
+        return False  # инструкция по монтажу — не проверка
+    useful = [low.find(stem) for stem in (DIAG_STEMS + NORM_STEMS + REPAIR_STEMS) if stem in low]
+    if not useful:
         return False
-    # действие должно стоять в начале фразы, а не в конце табличного абзаца
-    return min(positions) <= 70
+    # действие или норматив должны стоять в начале фразы
+    return min(useful) <= 70
 
 
 def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: int = 5,
@@ -195,23 +221,28 @@ def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: i
         for sentence in _sentences(chunk["text"]):
             if not _actionable(sentence):
                 continue
-            score = _score_sentence(sentence, keywords)
+            base = _score_sentence(sentence, keywords)
+            if base < 3:
+                continue
+            score = base + _intent_score(sentence)
             if own and score > 0:
                 score += 3  # документ этой машины важнее общего руководства
-            if score >= 3:
-                scored.append((score, sentence, chunk))
+            scored.append((score, sentence, chunk))
     scored.sort(key=lambda item: item[0], reverse=True)
     result, seen = [], set()
+    preferred, fallback = [], []
     for score, sentence, chunk in scored:
         key = sentence[:60].lower()
         if key in seen:
             continue
         seen.add(key)
-        result.append({"text": sentence, "manual": chunk["manual"],
-                       "manual_id": chunk["manual_id"], "page": chunk["pdf_page"],
-                       "vehicle_id": chunk.get("vehicle_id", ""), "relevance": score})
-        if len(result) >= limit:
-            break
+        item = {"text": sentence, "manual": chunk["manual"],
+                "manual_id": chunk["manual_id"], "page": chunk["pdf_page"],
+                "vehicle_id": chunk.get("vehicle_id", ""), "relevance": score}
+        (fallback if _intent_score(sentence) < 0 else preferred).append(item)
+    result = preferred[:limit]
+    if len(result) < limit:
+        result += fallback[:limit - len(result)]
     return result
 
 
@@ -337,7 +368,7 @@ def answer_question(vehicle: dict, result: dict | None, message: str) -> dict:
         for sentence in _sentences(chunk["text"]):
             if not _usable(sentence):
                 continue
-            score = _score_sentence(sentence, keywords)
+            score = _score_sentence(sentence, keywords) + _intent_score(sentence)
             if own and score > 0:
                 score += 3
             if score >= 3:

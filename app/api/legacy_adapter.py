@@ -22,6 +22,8 @@ _NUM_RUN = re.compile(r"(?:\b\d+\b[\s,.;]*){3,}")
 _SECTION = re.compile(r"(?<=\s)\d{1,2}\.\d{1,2}(?=\s+[А-ЯЁ])")
 _STEP = re.compile(r"\b\d{1,2}\s+(?=(?:Проверить|Проверьте|Заменить|Снять|Установить|"
                    r"Отрегулировать|Очистить|Осмотреть|Замерить|Подтянуть|Затянуть)\b)", re.I)
+_VERB = re.compile(r"\b(Проверить|Проверьте|Осмотреть|Замерить|Измерить|Прослушать|"
+                   r"Очистить|Прочистить|Отрегулировать)\b", re.I)
 
 
 def _trim(text: str, limit: int) -> str:
@@ -60,6 +62,11 @@ def _clean_action(text: str, limit: int = 120) -> str:
     value = re.sub(r"\s+:", ":", value)
     value = re.sub(r"(?<=[А-Яа-яЁё])-\s+", "-", value)
     value = _SPACES.sub(" ", value).strip(" ,;.")
+    verb = _VERB.search(value)
+    if verb and verb.start() > 0:
+        prefix = value[:verb.start()]
+        if len(prefix) <= 80 and not re.search(r"[.!?]\s", prefix):
+            value = value[verb.start():]
     if "Порядок работ" in value:
         head, tail = value.split("Порядок работ", 1)
         tail = re.sub(r"^[\s\d.)]+", "", tail).strip()
@@ -308,6 +315,8 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             page_facts[key] = unique[:4]
         full_text = _clean_action(check["text"], limit=400)
         action, context = _split_action(full_text)
+        if not action or action[0].islower():
+            continue  # обрывок таблицы, а не действие
         checklist.append({
             "action": action,
             "full": full_text,

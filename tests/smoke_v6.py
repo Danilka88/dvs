@@ -485,6 +485,20 @@ def t_page_summary_fleet() -> None:
 
 # ---------------------------------------------------------------- 8. импорт
 
+def t_checklist_quality() -> None:
+    """Для генератора в чек-лист попадает диагностика, а не монтаж."""
+    session = db.one("SELECT * FROM sessions WHERE anomaly_type='F05' AND status='anomaly' LIMIT 1")
+    check(session, "нет ни одной сессии F05 для проверки качества чек-листа")
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (session["vehicle_id"],))
+    verdict = v6.build_verdict(vehicle, session)
+    checks = verdict["checks"]
+    check(len(checks) >= 1, "F05: чек-лист пуст")
+    low = " ".join(c["text"].lower() for c in checks)
+    check("установк" not in low, f"F05: в проверки попал монтаж: {[c['text'][:60] for c in checks]}")
+    check(any(word in low for word in ("провер", "натяж", "креплен", "цеп")),
+          f"F05: нет диагностических действий: {[c['text'][:60] for c in checks]}")
+
+
 def t_check_feedback() -> None:
     """Результат мастера по пункту сохраняется вместе с комментарием."""
     vehicle = last_with("anomaly")
@@ -912,6 +926,7 @@ TESTS = (
     t_three_statuses,
     t_risk_rules,
     t_check_feedback,
+    t_checklist_quality,
     t_ticket_409_and_anomaly,
     t_refusal,
     t_engine_isolation,

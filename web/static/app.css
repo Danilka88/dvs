@@ -646,3 +646,10 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .check-result.help{border-color:var(--risk-hi-line);background:var(--risk-hi-soft)}
 .check-result .cmt{margin-top:4px;color:var(--ink)}
 .result-opts{display:flex;gap:8px;flex-wrap:wrap}
+
+/* пояснение перед чек-листом */
+.checks-intro{flex:none;margin:6px 0 8px;padding:8px 10px;border-radius:var(--r1);
+  border-left:3px solid var(--accent-line);background:var(--surface2)}
+.checks-intro p{margin:0;font-size:16px;line-height:1.4;color:var(--ink2)}
+.checks-intro p+p{margin-top:3px}
+.checks-intro b{color:var(--ink)}
