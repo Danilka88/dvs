@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261130f">
+<link rel="stylesheet" href="static/app.css?v=20261130g">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -42,7 +42,7 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 .req-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;
   padding:8px 10px;border:1px solid var(--line);border-radius:var(--r2);min-height:52px}
 .req-row .n{font-weight:700;font-size:16px}
-#dlgRoot [role="dialog"]{min-width:0;max-width:calc(100vw - 24px)}
+#dlgRoot .dlg-panel,#dlgRoot .chat-drawer{min-width:0;max-width:100vw}
 #dlgRoot [role="dialog"] > *{min-width:0}
 #dlgRoot [role="dialog"] .btn{white-space:normal;text-align:center;max-width:100%}
 #dlgRoot .chat-drawer{max-width:100vw}
@@ -1469,17 +1469,16 @@ async function renderEconomics(){
 let dlgPrev = null;
 function dialog(title, body, footer){
   dlgPrev = document.activeElement;
-  $('dlgRoot').innerHTML = `<div role="presentation" style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;
-    place-items:center;z-index:50" onclick="if(event.target===this)closeDlg()">
-    <div role="dialog" aria-modal="true" aria-labelledby="dlgTitle" style="background:#fff;border-radius:16px;max-width:640px;width:calc(100% - 32px);max-height:88vh;
-      display:flex;flex-direction:column;box-shadow:0 30px 60px -20px rgba(15,23,42,.5)">
-      <div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)">
-        <h3 id="dlgTitle" style="margin:0;font-size:20px">${esc(title)}</h3><span class="spacer"></span>
-        <button class="btn sm" onclick="closeDlg()">Закрыть</button></div>
-      <div style="padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:12px">${body}</div>
-      <div style="padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap">${footer||''}</div>
-    </div></div>`;
-  const first = $('dlgRoot').querySelector('input,textarea,select,button');
+  $('dlgRoot').innerHTML = `<div class="dlg-backdrop" onclick="if(event.target===this)closeDlg()">
+    <aside class="dlg-panel" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+      <header class="dlg-head">
+        <h3 id="dlgTitle">${title}</h3>
+        <button class="btn sm ghost icon" onclick="closeDlg()" aria-label="Закрыть" title="Закрыть">×</button>
+      </header>
+      <div class="dlg-body">${body}</div>
+      ${footer?`<footer class="dlg-foot">${footer}</footer>`:''}
+    </aside></div>`;
+  const first = $('dlgRoot').querySelector('.dlg-body input,.dlg-body textarea,.dlg-body select,.dlg-body button,.dlg-foot .btn.primary');
   if(first) setTimeout(()=>{ try{ first.focus(); }catch(e){} }, 0);
 }
 function closeDlg(){
@@ -1505,7 +1504,7 @@ function showTrace(){
     RETRIEVE:'Поиск по руководству', VERIFY:'Сверка чисел', VERDICT:'Вердикт',
     DEMO:'Демо', TOOL:'Инструмент'}[st] || st);
   const body = `
-    <p class="muted" style="margin:0">Это цепочка, по которой получен ответ: что дала
+    <p class="dlg-intro">Это цепочка, по которой получен ответ: что дала
       акустическая диагностика, где искали нормы, что сверили и как приняли решение.
       Каждый шаг опирается на данные, а не на догадку.</p>
     <div class="trace-list">${t.map((x,i)=>`<div class="trace-step">
@@ -1643,7 +1642,7 @@ function showFeedback(){
   fbChoice='yes';
   dialog('Обратная связь после ремонта', `
     <div class="field"><label>Причина подтвердилась?</label>
-      <div style="display:flex;gap:8px"><button class="btn soft" onclick="fbPick(this,'yes')">Да</button>
+      <div class="fb-opts"><button class="btn primary" onclick="fbPick(this,'yes')">Да</button>
       <button class="btn soft" onclick="fbPick(this,'no')">Нет</button>
       <button class="btn soft" onclick="fbPick(this,'other')">Другая</button></div></div>
     <div class="field"><label for="fb_work">Что сделали</label><input class="input" id="fb_work" placeholder="что заменили или отрегулировали"></div>
@@ -1695,15 +1694,16 @@ S.chatFor = null;
 
 function checkResultDialogHTML(c){
   const states=[['done','Выполнено'],['issue','Есть замечание']];
-  return `<p style="margin:0"><b>${esc(c.action||'')}</b></p>
+  return `<div class="dlg-lead"><b>${esc(c.action||'')}</b>
+      ${c.detail?`<span>${esc(c.detail)}</span>`:''}</div>
     <div class="result-opts" role="radiogroup" aria-label="Результат проверки">
       ${states.map(([v,l])=>`<button class="btn ${c.result===v?'primary':'soft'}" type="button"
         data-result="${v}" onclick="pickCheckResult(this)">${l}</button>`).join('')}
     </div>
-    <label class="muted" for="checkComment" style="font-size:16px">Что сделали или что выявили</label>
+    <label class="dlg-label" for="checkComment">Что сделали или что выявили</label>
     <textarea class="input" id="checkComment" rows="4" style="height:auto;padding:10px 12px"
       placeholder="Например: подтянул хомут, люфта нет">${esc(c.comment||'')}</textarea>
-    <p class="muted" style="margin:0;font-size:16px">Результат сохранится в карточке проверки с автором и временем.</p>`;
+    <p class="dlg-note">Результат сохранится в карточке проверки с автором и временем.</p>`;
 }
 function openCheckResult(i){
   const c=(S.blocks?.checklist||[])[i]; if(!c) return;
