@@ -65,15 +65,115 @@ def _facts(citations: list[dict]) -> list[dict]:
     return facts
 
 
-def verdict_blocks(vehicle: dict, session: dict) -> dict:
+
+STATUS_RU = {"normal": "норма", "anomaly": "отклонение", "check_failed": "сбой проверки"}
+QUALITY_RU = {"good": "хорошее", "bad": "плохое", "medium": "среднее"}
+
+
+def _trace(vehicle: dict, session: dict, verdict: dict, citations: list[dict],
+           checklist: list[dict], demo: bool = False) -> list[dict]:
+    """Пошаговая трассировка: что сделал каждый этап и что это значит для механика."""
+    ml = verdict.get("ml") or {}
+    status = verdict["status"]
+    engine = vehicle.get("engine", "")
+    score = ml.get("anomaly_score")
+    parts = [f"статус {STATUS_RU.get(status, status)}"]
+    if ml.get("anomaly_type"):
+        parts.append(f"{ml['anomaly_type']} «{ml.get('anomaly_title', '')}»")
+    if score is not None:
+        parts.append(f"оценка отклонения {score:.2f}".replace(".", ","))
+    parts.append(f"уверенность {round((ml.get('confidence') or 0) * 100)}%")
+    parts.append(f"качество сигнала {QUALITY_RU.get(ml.get('signal_quality'), ml.get('signal_quality') or '—')}")
+    meanings = {
+        "anomaly": ("ML находит отклонение в записи и определяет его тип. "
+                    "Он не назначает ремонт и не подставляет нормативы — это делает следующий шаг."),
+        "normal": ("ML подтверждает, что запись соответствует исправному двигателю. "
+                   "Ремонт не требуется, поэтому нормы и процедуры не ищутся."),
+        "check_failed": ("ML не смог разобрать запись: сигнал непригоден. "
+                         "Это не дефект двигателя, поэтому вердикта и заявки нет."),
+    }
+    steps: list[dict] = [{
+        "stage": "ML",
+        "title": "Акустическая диагностика",
+        "detail": "Mock ML: " + "; ".join(parts) + ".",
+        "meaning": meanings.get(status, meanings["anomaly"]),
+        "source": f"Mock ML · проверка {session.get('session_id', '')}",
+    }]
+    if status == "anomaly":
+        unique_pages = {(c["source"], c["pdf_page"]) for c in citations}
+        pages = ", ".join(f"{src} стр. {page}" for src, page in list(unique_pages)[:4])
+        steps.append({
+            "stage": "RAG",
+            "title": "Поиск в руководстве двигателя",
+            "detail": (f"{engine}: опорных страниц — {len(unique_pages)}"
+                       + (f" ({pages})." if pages else ".")),
+            "meaning": ("Поиск ограничен руководством этого двигателя. "
+                        "Нормативы другой модели в ответ не попадают."),
+            "source": "manuals.jsonl",
+        })
+        verified = sum(1 for c in checklist if c.get("verified") is True)
+        without = sum(1 for c in checklist if c.get("verified") is None)
+        detail = f"Проверок: {len(checklist)}; числа подтверждены на указанной странице: {verified} из {len(checklist)}"
+        if without:
+            detail += f"; без числовых нормативов: {without}"
+        steps.append({
+            "stage": "VERIFY",
+            "title": "Сверка чисел со страницей",
+            "detail": detail + ".",
+            "meaning": ("Каждое число проверяется на вхождение в текст указанной страницы. "
+                        "Если числа там нет, оно не выдаётся как норматив."),
+            "source": "текст PDF",
+        })
+        steps.append({
+            "stage": "VERDICT",
+            "title": "Вердикт и заявка",
+            "detail": (f"Риск {risk_word(verdict.get('risk', 'low'))}. "
+                       + ("Заявка разрешена: есть проверки и источники."
+                          if verdict.get("request_allowed")
+                          else "Заявка не формируется для этого статуса.")),
+            "meaning": ("Вердикт собирается из результата ML и проверок руководства. "
+                        "Заявка создаётся только при отклонении и только при наличии источников."),
+            "source": "правила агента",
+        })
+    elif status == "normal":
+        steps.append({
+            "stage": "VERDICT",
+            "title": "Вердикт",
+            "detail": "Отклонений не выявлено. Заявка не требуется, процедуры ремонта не ищутся.",
+            "meaning": "При норме агенту нечего проверять по руководству: это не дефект.",
+            "source": "правила агента",
+        })
+    else:
+        steps.append({
+            "stage": "VERDICT",
+            "title": "Вердикт",
+            "detail": (f"Качество сигнала {QUALITY_RU.get(ml.get('signal_quality'), ml.get('signal_quality') or '—')}. "
+                       "Заключение не формируется, заявка не создаётся."),
+            "meaning": ("Сбой проверки — это не дефект двигателя, а непригодная запись. "
+                        "Нужна повторная проверка."),
+            "source": "правила агента",
+        })
+    if demo:
+        steps.append({
+            "stage": "DEMO",
+            "title": "Демо-режим",
+            "detail": "Ответ собран из записанной проверки. Модель не вызывалась, стоимость 0 ₽.",
+            "meaning": "Демо показывает тот же вердикт без сети и расхода лимитов.",
+            "source": "фикстура",
+        })
+    return steps
+
+
+def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> dict:
     verdict = v6.build_verdict(vehicle, session)
     mapping = manual_map()
     status = verdict["status"]
+    demo = settings.mode == "demo" if demo is None else demo
     base = {
         "request_id": f"v6-{vehicle['id']}-{session['session_id']}",
         "model": vehicle.get("engine", ""),
         "session_id": session["session_id"],
-        "demo": settings.mode == "demo",
+        "demo": demo,
         "inspection": {"vehicle_id": vehicle["id"],
                        "features": {}, "flags": []},
         "cost": {"rub": 0.0},
@@ -95,7 +195,7 @@ def verdict_blocks(vehicle: dict, session: dict) -> dict:
             "citations": [], "checklist": [], "questions": [], "facts": [], "cases": [],
             "suggestions": [{"action": "open_act", "title": "История проверок машины",
                              "why": "прошлые сессии", "target": "history"}],
-            "trace": [{"stage": "ML", "detail": f"статус {status}", "ms": 0}],
+            "trace": _trace(vehicle, session, verdict, [], [], demo),
         })
         return base
     if status == "check_failed":
@@ -114,7 +214,7 @@ def verdict_blocks(vehicle: dict, session: dict) -> dict:
             "citations": [], "checklist": [], "questions": [], "facts": [], "cases": [],
             "suggestions": [{"action": "repeat", "title": "Повторить запись",
                              "why": "сбой проверки", "target": "repeat"}],
-            "trace": [{"stage": "ML", "detail": f"статус {status}", "ms": 0}],
+            "trace": _trace(vehicle, session, verdict, [], [], demo),
         })
         return base
 
@@ -175,14 +275,13 @@ def verdict_blocks(vehicle: dict, session: dict) -> dict:
         "facts": _facts(citations),
         "cases": [dict(row) for row in db.rows("SELECT count, title, note FROM cases ORDER BY count DESC LIMIT 3")],
         "suggestions": suggestions,
-        "trace": [{"stage": "ML", "detail": f"статус anomaly, {verdict['ml'].get('anomaly_type')}", "ms": 0},
-                  {"stage": "RETRIEVE", "detail": f"цитат: {len(citations)}", "ms": 0}],
+        "trace": _trace(vehicle, session, verdict, citations, checklist, demo),
     })
     return base
 
 
-def store(vehicle: dict, session: dict) -> tuple[str, dict]:
-    blocks = verdict_blocks(vehicle, session)
+def store(vehicle: dict, session: dict, demo: bool | None = None) -> tuple[str, dict]:
+    blocks = verdict_blocks(vehicle, session, demo)
     diagnosis_id = db.new_id("diag")
     db.save_diagnosis(diagnosis_id, f"v6-{session['session_id']}", vehicle["id"], blocks)
     return diagnosis_id, blocks

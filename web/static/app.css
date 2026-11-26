@@ -512,3 +512,21 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .trow .num{font-variant-numeric:tabular-nums;text-align:right}
 .trow.cached{background:#F8FAFC}
 .trow .cache{font-size:16px;color:var(--ok)}
+
+/* ---------------------------------------------------------------- трассировка ответа */
+.trace-list{display:flex;flex-direction:column;gap:10px}
+.trace-step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;
+  padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card)}
+.trace-num{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);
+  color:var(--accent-ink);border:1px solid var(--accent-line);display:grid;place-items:center;
+  font-size:16px;font-weight:700}
+.trace-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trace-detail{margin:4px 0 0;font-size:16px;line-height:1.4;color:var(--ink)}
+.trace-meaning{margin:6px 0 0;font-size:16px;line-height:1.45;color:var(--ink2);
+  background:var(--surface2);border-radius:8px;padding:8px 10px}
+.trace-meaning b{color:var(--ink)}
+.trace-source{margin:6px 0 0;font-size:16px;color:var(--ink3)}
+@media(max-width:480px){
+  .trace-step{grid-template-columns:minmax(0,1fr)}
+  .trace-num{display:none}
+}

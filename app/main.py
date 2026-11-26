@@ -666,10 +666,8 @@ def demo_run(vehicle_id: str = "") -> dict:
     session = legacy.latest_session(vehicle_id)
     if not session:
         raise HTTPException(409, "у этой машины нет записи акустической диагностики")
-    diagnosis_id, blocks = legacy.store(vehicle, session)
-    blocks["demo"] = True
+    diagnosis_id, blocks = legacy.store(vehicle, session, demo=True)
     blocks["cost"] = {"rub": 0.0}
-    blocks["trace"].append({"stage": "DEMO", "detail": "ответ из записанной проверки ML", "ms": 0})
     db.save_diagnosis(diagnosis_id, f"demo-{session['session_id']}", vehicle_id, blocks)
     return {"diagnosis_id": diagnosis_id, "blocks": blocks}
 
