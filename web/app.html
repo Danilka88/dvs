@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261127i">
+<link rel="stylesheet" href="static/app.css?v=20261127m">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -451,6 +451,8 @@ async function renderCockpit(id){
   const status = last.status;                 // normal | anomaly — источник правды
   const b=S.blocks, d=b.diagnosis||{};
   const cites = validCitations(b.citations||[]);
+  const citeKey = c => `${c.source}|${c.pdf_page}`;
+  const uniqueCites = cites.filter((c,i,arr)=>arr.findIndex(x=>citeKey(x)===citeKey(c))===i);
   const scored = cites.filter(c=>Number(c.score)>0).slice().sort((x,y)=>Number(y.score)-Number(x.score));
   const q0 = scored.find(c=>c.scope==='model') || scored[0] || cites[0] || null;
   const validIds = validSourceIds();
@@ -588,8 +590,9 @@ async function renderCockpit(id){
                   ? 'Проверок не требуется: отклонений не выявлено.'
                   : 'Проверок нет: для этой машины не нашлось процедуры в документации.'}</p>`}
             </div>
-            <p class="checks-hint" id="checksHint">${(()=>{ const next=checks.find(c=>!S.done[c.action]);
-              return next ? `Дальше: <b>${esc(next.action)}</b>${next.page?' — стр. '+next.page:''}`
+            <p class="checks-hint" id="checksHint">${(()=>{ const idx=checks.findIndex(c=>!S.done[c.action]);
+              const next=idx>=0?checks[idx]:null;
+              return next ? `Дальше: проверка ${idx+1} из ${checks.length}${next.page?' · стр. '+next.page:''}`
                 : (checks.length ? 'Все проверки выполнены — можно переходить к уточнениям и заявке.'
                   : (status==='normal'?'Проверок не требуется: отклонений нет.':'Проверок нет.')); })()}</p>
           </section>
@@ -623,11 +626,11 @@ async function renderCockpit(id){
             </div>
           </div>
           <button class="btn soft" ${q0?`onclick="openDoc('${esc(q0.source_id)}',${Number(q0.pdf_page)})"`:'disabled title="Источника нет"'}>Открыть источник</button>
-          ${cites.length?`<details class="acc" open>
+          ${uniqueCites.length?`<details class="acc" open>
             <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Источники вердикта</span>
-              <span class="badge">${cites.length}</span></span>
-              <span class="acc-hint">${cites.slice(0,2).map(c=>esc(c.source)).join(' · ')}</span></span></summary>
-            <div class="body">${cites.map(c=>`<div class="fact">
+              <span class="badge">${uniqueCites.length}</span></span>
+              <span class="acc-hint">${[...new Set(uniqueCites.map(c=>c.source))].join(' · ')}</span></span></summary>
+            <div class="body">${uniqueCites.map(c=>`<div class="fact">
               <span>${esc(c.source)} · стр. ${c.pdf_page}</span>
               <span class="badge ${c.scope==='vehicle'?'car':'model'}">${c.scope==='vehicle'?'Авто':'Модель'}</span>
               <button class="link" onclick="openDoc('${esc(c.source_id)}',${Number(c.pdf_page)})">Открыть</button>
