@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126k">
+<link rel="stylesheet" href="static/app.css?v=20261126r">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -36,9 +36,6 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 .doc-btn{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .doc-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .doc-btn .go{font-size:16px;font-weight:650;color:var(--accent-ink);white-space:nowrap}
-@media (max-width:1600px){ .vehicle-line .vl-rest{display:none} }
-/* Риск уже показан в карточке диагноза; в шапке он освобождает место длинному имени */
-@media (max-width:1500px){ #riskChip{display:none} }
 .state-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .recap{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .recap .doc{min-height:52px}
@@ -46,8 +43,6 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
   border-top:1px solid var(--line3);padding-top:6px}
 .chat-cites .link{min-height:44px;text-align:left;white-space:normal}
 .chat-msg{font-size:16px;line-height:1.45;white-space:pre-wrap}
-.check .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-  overflow:hidden;padding:2px 0}
 .req-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;
   padding:8px 10px;border:1px solid var(--line);border-radius:var(--r2);min-height:52px}
 .req-row .n{font-weight:700;font-size:16px}
@@ -62,36 +57,9 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
   .reader .docpage{order:1}
   .reader .aside-norms{order:2}
   .reader .outline{order:3}
-  header.top{height:auto;min-height:0;flex-wrap:wrap;padding:6px var(--pad);row-gap:6px;overflow:visible}
-  header.top .sep{display:none}
-  header.top .vehicle-line{display:none}
-  header.top #vehicleDetails,
-  header.top #riskChip{display:none}
-  header.top > .btn.icon{display:none}
-  header.top button.badge{cursor:pointer;font-family:inherit;height:44px}
-  header.top .brand{order:1;min-height:44px}
-  header.top .back{order:2;padding:0 10px}
-  header.top .spacer{order:3}
-  header.top .badge{order:4}
-  .topnav{order:6;width:100%;margin-top:2px}
-  .topnav .btn{flex:1 1 0;padding:0 10px;min-width:0}
 }
 
 @media (max-width:700px){
-  header.top{height:auto;min-height:0;flex-wrap:wrap;padding:6px var(--pad);row-gap:6px;overflow:visible}
-  header.top .sep{display:none}
-  header.top .brand{min-height:44px;order:1}
-  header.top .brand-name{font-size:17px;white-space:nowrap;max-width:none}
-  header.top .spacer{order:3}
-  header.top .badge{order:4}
-  header.top > .btn.icon{order:5;display:none}
-  header.top button.badge{cursor:pointer;font-family:inherit;height:44px}
-  header.top #vehicleDetails,
-  header.top #riskChip{display:none}
-  header.top .back{order:2;padding:0;width:44px;flex:none}
-  header.top .back .back-label{display:none}
-  .topnav{order:6;width:100%;display:flex;gap:6px}
-  .topnav .btn{flex:1 1 0;padding:0 8px;min-width:0}
   .dx-lead{font-size:20px}
   .causes-head{flex-wrap:wrap;row-gap:2px}
   .causes-head .sub{display:none}
@@ -103,8 +71,6 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
   .zone-head{flex-wrap:wrap;row-gap:2px}
   .zone-head h2{white-space:normal}
   .zone-head .link{margin-left:0;width:100%;margin-top:0;margin-bottom:0}
-  .check .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-    overflow:hidden;padding:2px 0}
   .row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:12px}
   .row > div:first-child{grid-column:1 / -1}
   .row > .lead-clamp{grid-column:1;grid-row:2}
@@ -190,26 +156,54 @@ async function boot(){
 }
 
 function header(active){
+  const page = active==='cockpit' ? 'vehicle' : (active==='econ' ? 'economics' : active);
   const v = S.vehicle;
-  const modeLabel = S.mode==='demo' ? 'Демо' : 'ИИ';
+  const modeLabel = S.mode==='demo' ? 'Демо' : (S.mode==='hosted' ? 'Стенд' : 'ИИ');
   const modeTitle = S.mode==='demo' ? 'Демо: записанные ответы, без сети'
     : (S.mode==='hosted' ? 'Стенд с ИИ: живая модель' : 'Полный набор: модель, поиск, OCR, vision, перевод');
-  return `<header class="top">
-    <a class="brand" href="#/fleet" data-analytics="nav-fleet"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="brand-name">Цифровой механик</span></a>
-    ${active!=='fleet' ? `<button class="btn sm ghost back" onclick="go('#/fleet')" aria-label="Мои автомобили" title="Мои автомобили"><span aria-hidden="true">←</span><span class="back-label">Мои автомобили</span></button>` : ''}
-    <nav class="topnav" aria-label="Разделы">
-      <button class="btn sm ghost" onclick="go('#/chief')">Главный механик</button>
-      <button class="btn sm ghost" onclick="go('#/knowledge')">База знаний</button>
-    </nav>
-    ${v ? `<div class="vehicle-line" title="${esc(v.name)} · ${esc(v.plate)}">
-      <span class="v-name">${esc(v.name)}</span><span class="plate">${esc(v.plate)}</span>
-      ${[v.year, v.engine, (v.mileage!=null? Number(v.mileage).toLocaleString('ru-RU')+' км':'')]
-        .filter(Boolean).map(part=>`<span class="dot vl-rest">·</span><span class="vl-meta vl-rest">${esc(part)}</span>`).join('')}</div>` : ''}
-    <span class="spacer"></span>
-    <button class="badge ${S.mode==='demo'?'demo':'mode'}" onclick="showCaps()" aria-label="${modeLabel} · режим и возможности стенда" title="${esc(modeTitle)}">${modeLabel}</button>
-    ${v && S.blocks?.diagnosis?.risk && (S.vehicle?.sessions||[])[0]?.status==='anomaly' ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : ''}
-    ${v ? `<button class="btn sm soft" id="vehicleDetails" onclick="showVehicle()">Подробнее об авто</button>` : ''}
-    <button class="btn sm ghost icon" onclick="showCaps()" aria-label="Возможности стенда" title="Возможности стенда">ⓘ</button>
+  const sections = {
+    fleet: {title:'Парк', desc:'Машины, поиск и последние проверки'},
+    vehicle: {title:'Карточка автомобиля', desc:'Вердикт, проверки и заявка'},
+    chief: {title:'Главный механик', desc:'Сводка парка и приоритетные машины'},
+    knowledge: {title:'База знаний', desc:'Руководства по двигателям и покрытие индекса'},
+    economics: {title:'Экономика запросов', desc:'Вызовы модели, токены и стоимость'},
+    new: {title:'Новый автомобиль', desc:'Данные машины, история и документы'},
+    source: {title:'Руководство', desc:'Страница документа'},
+  };
+  const sec = sections[page] || sections.fleet;
+  const navKey = (page==='vehicle' || page==='source') ? 'fleet' : page;
+  const navItem = (key, href, label) =>
+    `<button class="btn sm ghost nav-item${navKey===key?' on':''}" ${navKey===key?'aria-current="page"':''}
+      onclick="go('${href}')">${label}</button>`;
+  const vehicleCtx = !!(v && (page==='vehicle' || page==='source'));
+  const risk = (vehicleCtx && S.blocks?.diagnosis?.risk && (S.vehicle?.sessions||[])[0]?.status==='anomaly')
+    ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : '';
+  return `<header class="top" data-page="${page}">
+    <div class="top-bar">
+      <a class="brand" href="#/fleet" data-analytics="nav-fleet"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="brand-name">Цифровой механик</span></a>
+      <nav class="topnav" aria-label="Разделы">
+        ${navItem('fleet','#/fleet','Парк')}
+        ${navItem('chief','#/chief','Главный механик')}
+        ${navItem('knowledge','#/knowledge','База знаний')}
+      </nav>
+      <span class="spacer"></span>
+      <button class="badge ${S.mode==='demo'?'demo':'mode'} mode-btn" onclick="showCaps()"
+        aria-label="Режим: ${modeLabel}. Возможности стенда" title="${esc(modeTitle)}">
+        <span class="mode-label">Режим: ${modeLabel}</span></button>
+      <button class="btn sm ghost icon" onclick="showCaps()" aria-label="Возможности стенда" title="Что работает на стенде">ⓘ</button>
+    </div>
+    <div class="top-sub">
+      <span class="ctx-label">Раздел</span>
+      <span class="ctx-title ctx-section">${esc(sec.title)}</span>
+      ${vehicleCtx ? `<span class="ctx-sep" aria-hidden="true"></span>
+        <span class="ctx-label">Авто</span>
+        <span class="ctx-title">${esc(v.name)}</span>
+        <span class="plate">${esc(v.plate)}</span>
+        ${v.engine?`<span class="ctx-meta">${esc(v.engine)}</span>`:''}` : `<span class="ctx-desc">${esc(sec.desc)}</span>`}
+      <span class="spacer"></span>
+      ${risk}
+      ${vehicleCtx ? `<button class="btn sm soft" id="vehicleDetails" onclick="showVehicle()">Подробнее об авто</button>` : ''}
+    </div>
   </header>`;
 }
 

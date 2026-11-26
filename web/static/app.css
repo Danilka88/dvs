@@ -71,11 +71,25 @@ h3{font-size:18px;line-height:1.3;font-weight:650}
 
 /* ------------------------------------------------------------------ шапка */
 header.top{
-  flex:none;display:flex;align-items:center;gap:8px;
-  height:var(--top-h);padding:0 var(--pad);
-  background:var(--card);border-bottom:1px solid var(--line);
-  min-width:0;overflow:hidden;
+  flex:none;display:flex;flex-direction:column;align-items:stretch;
+  height:auto;padding:0;background:var(--card);border-bottom:1px solid var(--line);
+  min-width:0;
 }
+.top-bar{display:flex;align-items:center;gap:8px;height:var(--top-h);
+  padding:0 var(--pad);min-width:0;overflow:hidden}
+.top-sub{display:flex;align-items:center;gap:8px;min-height:44px;padding:2px var(--pad);
+  background:var(--surface2);border-top:1px solid var(--line);min-width:0;overflow:hidden;flex-wrap:wrap}
+.topnav{display:flex;align-items:center;gap:2px;min-width:0}
+.topnav .nav-item.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.ctx-label{font-size:16px;color:var(--ink3);flex:none;white-space:nowrap}
+.ctx-title{font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:240px;flex:none}
+.ctx-desc{font-size:16px;color:var(--ink3);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0}
+.ctx-meta{font-size:16px;color:var(--ink3);white-space:nowrap;flex:none}
+.ctx-sep{width:1px;height:22px;background:var(--line2);flex:none;margin:0 4px}
+.top-sub .plate{font-size:16px;font-variant-numeric:tabular-nums;color:var(--ink2);
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r1);padding:1px 8px;flex:none}
 .brand{display:flex;align-items:center;gap:8px;min-height:44px;flex:none;
   font-size:17px;font-weight:700;white-space:nowrap;cursor:pointer;border-radius:var(--r2)}
 .logo{width:32px;height:32px;border-radius:var(--r1);background:var(--accent);color:#fff;
@@ -489,9 +503,16 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 }
 
 @media (max-width:700px){
-  header.top{height:auto;min-height:var(--top-h);flex-wrap:wrap;padding:6px var(--pad);row-gap:6px}
-  .vehicle-line{display:none}
-  .back-label{display:none}
+  .top-bar{height:auto;min-height:52px;flex-wrap:wrap;padding:6px var(--pad);row-gap:4px}
+  .topnav{order:3;width:100%;overflow-x:auto;padding-bottom:2px}
+  .topnav .nav-item{flex:none}
+  .brand-name{display:none}
+  .top-sub{padding:4px var(--pad);flex-wrap:nowrap}
+  .ctx-desc,.ctx-label,.ctx-sep,.ctx-meta{display:none}
+  .ctx-title{max-width:180px}
+  header.top[data-page="vehicle"] .ctx-section,
+  header.top[data-page="source"] .ctx-section{display:none}
+  #vehicleDetails{display:none}
   .diagnosis{padding:12px}
   .dx-lead{font-size:20px}
   .check{grid-template-columns:44px minmax(0,1fr);row-gap:2px;padding:6px}
