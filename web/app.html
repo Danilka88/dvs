@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126r">
+<link rel="stylesheet" href="static/app.css?v=20261126v">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -622,7 +622,11 @@ async function renderCockpit(id){
             <div class="rows">${vehDocs.map(doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
               <span><span style="font-weight:650">${esc(doc.title)}</span>
                 <div class="s">${esc(doc.kind)} · ${doc.pages} стр. · ${esc(doc.status||'')}</div></span>
-              <span class="go">Открыть</span></button>`).join('') || '<p class="muted">Документов этой машины пока нет: акты ТО и наряды сюда не загружали.</p>'}</div>
+              <span class="go">Открыть</span></button>`).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
+          </details>
+          <details class="grp" open>
+            <summary>История проверок <span class="badge">${(S.vehicle.sessions||[]).length}</span></summary>
+            <div class="rows">${sessionRows(S.vehicle.sessions)}</div>
           </details>
           <details class="grp">
             <summary>Марка и модель · ${esc(S.vehicle.engine||'')} <span class="badge">${modelDocs.length}</span></summary>
@@ -674,6 +678,40 @@ function historyList(sessions, limit=5){
     ${statusChip(s.status)}</div>`).join('');
   return rows || '<p class="muted">Записей пока нет.</p>';
 }
+function sessionRows(sessions, limit=6){
+  const rows=(sessions||[]).slice(0,limit).map(s=>{
+    const subtitle = s.status==='anomaly' ? (s.anomaly_title||'Отклонение')
+      : s.status==='check_failed' ? 'Запись непригодна — нужна повторная'
+      : 'Без отклонений';
+    return `<button class="doc doc-btn" onclick="showSessionReport('${esc(s.session_id)}')"
+      title="Открыть проверку ${esc(s.session_id)}">
+    <span><span style="font-weight:650">${esc((s.checked_at||'').slice(0,10))} · ${esc(s.session_id)}</span>
+      <div class="s">${esc(subtitle)}${s.anomaly_score!=null?' · score '+Number(s.anomaly_score).toFixed(2).replace('.',','):''}</div></span>
+    ${statusChip(s.status)}</button>`;
+  }).join('');
+  return rows || '<p class="muted">Проверок ещё не было.</p>';
+}
+
+function showSessionReport(sessionId){
+  const s=(S.vehicle?.sessions||[]).find(x=>x.session_id===sessionId);
+  if(!s) return toast('Проверка не найдена');
+  const status={normal:'Норма', anomaly:'Отклонение', check_failed:'Сбой проверки'}[s.status]||s.status;
+  const rows=[
+    ['Дата', (s.checked_at||'').slice(0,16).replace('T',' ')],
+    ['Статус', status],
+    ['Тип отклонения', s.anomaly_type ? `${s.anomaly_type}${s.anomaly_title?' — '+s.anomaly_title:''}` : '—'],
+    ['Оценка отклонения', s.anomaly_score!=null ? Number(s.anomaly_score).toFixed(2).replace('.',',') : '—'],
+    ['Уверенность', s.confidence!=null ? Math.round(s.confidence*100)+'%' : '—'],
+    ['Качество сигнала', {good:'хорошее', bad:'плохое', medium:'среднее'}[s.signal_quality]||s.signal_quality||'—'],
+  ].map(([k,v])=>`<div class="field"><label>${esc(k)}</label><div>${esc(v)}</div></div>`).join('');
+  dialog('Проверка '+sessionId, `
+    <div class="card soft">${rows}</div>
+    ${s.description?`<p class="muted" style="margin:0">${esc(s.description)}</p>`:''}
+    <p class="muted" style="margin:0">Это запись акустической диагностики: она хранится в истории машины и используется как основа вердикта. Скан акта или наряда можно загрузить отдельно.</p>`,
+    `<button class="btn primary" onclick="closeDlg()">Понятно</button>
+     <button class="btn" onclick="closeDlg();go('#/vehicle/${esc(S.vehicle.id)}')">К карточке</button>`);
+}
+
 function docsPanel(){
   const docs=(S.vehicle?.documents||[]);
   const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
@@ -688,7 +726,11 @@ function docsPanel(){
       <p class="muted">${esc(S.vehicle?.engine||'')}</p>
       <details class="grp" open>
         <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
-        <div class="rows">${vehDocs.map(docBtn).join('') || '<p class="muted">Документов этой машины пока нет.</p>'}</div>
+        <div class="rows">${vehDocs.map(docBtn).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
+      </details>
+      <details class="grp" open>
+        <summary>История проверок <span class="badge">${(S.vehicle?.sessions||[]).length}</span></summary>
+        <div class="rows">${sessionRows(S.vehicle?.sessions)}</div>
       </details>
       <details class="grp" open>
         <summary>Марка и модель · ${esc(S.vehicle?.engine||'')} <span class="badge">${modelDocs.length}</span></summary>

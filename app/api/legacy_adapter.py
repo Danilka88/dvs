@@ -351,8 +351,7 @@ def vehicle_payload(vehicle_id: str) -> dict | None:
     if not vehicle:
         return None
     vehicle["sessions"] = db.rows(
-        "SELECT session_id, status, anomaly_type, anomaly_title, anomaly_score, confidence,"
-        " checked_at FROM sessions WHERE vehicle_id=? ORDER BY checked_at DESC", (vehicle_id,))
+        "SELECT * FROM sessions WHERE vehicle_id=? ORDER BY checked_at DESC", (vehicle_id,))
     vehicle["documents"] = manual_documents(vehicle)
     vehicle["history"] = []
     vehicle["tickets"] = db.rows("SELECT ticket_id, session_id, created_at FROM tickets"
