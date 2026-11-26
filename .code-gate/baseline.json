@@ -1,0 +1,209 @@
+{
+ "accepted": {},
+ "configs": {},
+ "counts": {
+  "ADAPTER-BANDIT": 14,
+  "ADAPTER-MYPY": 86,
+  "ADAPTER-RUFF": 1,
+  "ADAPTER-SECRETS": 1,
+  "ADAPTER-SEMGREP": 2,
+  "DOC-PUBLIC": 40,
+  "DUP-CODE": 1,
+  "INTEGRITY-SUPPRESSION": 30,
+  "META-TRUNCATED": 1,
+  "REL-SWALLOW": 10,
+  "STRUCT-FILE-SIZE": 6,
+  "STRUCT-FUNC-SIZE": 19,
+  "STRUCT-NESTING": 16
+ },
+ "coverage": null,
+ "created": "2026-11-26T19:59:40Z",
+ "suppressions": [
+  {
+   "key": "e97c131f18301c3e",
+   "kind": "noqa",
+   "line": 163,
+   "path": "app/main.py"
+  },
+  {
+   "key": "e97c131f18301c3e",
+   "kind": "noqa",
+   "line": 204,
+   "path": "app/main.py"
+  },
+  {
+   "key": "e97c131f18301c3e",
+   "kind": "noqa",
+   "line": 214,
+   "path": "app/main.py"
+  },
+  {
+   "key": "da43eb1bb79f2890",
+   "kind": "noqa",
+   "line": 478,
+   "path": "app/main.py"
+  },
+  {
+   "key": "e97c131f18301c3e",
+   "kind": "noqa",
+   "line": 781,
+   "path": "app/main.py"
+  },
+  {
+   "key": "f532bbc31873a242",
+   "kind": "noqa",
+   "line": 104,
+   "path": "app/agent/check_writer.py"
+  },
+  {
+   "key": "ee1fdb1dbf60b9e8",
+   "kind": "noqa",
+   "line": 175,
+   "path": "app/agent/orchestrator.py"
+  },
+  {
+   "key": "ee1fdb1dbf60b9e8",
+   "kind": "noqa",
+   "line": 363,
+   "path": "app/agent/orchestrator.py"
+  },
+  {
+   "key": "f76e3ac2fd13a478",
+   "kind": "noqa",
+   "line": 602,
+   "path": "app/api/legacy_adapter.py"
+  },
+  {
+   "key": "c4bffdee70204b49",
+   "kind": "noqa",
+   "line": 110,
+   "path": "app/llm/adapter.py"
+  },
+  {
+   "key": "7237e077e2316248",
+   "kind": "noqa",
+   "line": 31,
+   "path": "scripts/retrieval_check.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 42,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 44,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 45,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 46,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 47,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 48,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 49,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "07de41dacc98e5d0",
+   "kind": "noqa",
+   "line": 50,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "f44b464bf5ea0c99",
+   "kind": "noqa",
+   "line": 758,
+   "path": "tests/smoke.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 57,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 59,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 60,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 61,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 62,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 63,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 64,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 65,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "41299e9e76888f35",
+   "kind": "noqa",
+   "line": 66,
+   "path": "tests/smoke_v6.py"
+  },
+  {
+   "key": "29f78d0cf89ab615",
+   "kind": "noqa",
+   "line": 1257,
+   "path": "tests/smoke_v6.py"
+  }
+ ],
+ "tests": {
+  "assertions": 0,
+  "count": 2
+ },
+ "updated": "2026-11-26T19:59:56Z",
+ "version": 1
+}

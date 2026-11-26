@@ -1,0 +1,18 @@
+{
+ "adapters": {
+  "disable": [],
+  "timeout": 180
+ },
+ "budget": {
+  "rounds": 3
+ },
+ "exclude": [],
+ "ratchet": {
+  "allow_growth": []
+ },
+ "rules": {
+  "disable": [],
+  "thresholds": {}
+ },
+ "version": 1
+}

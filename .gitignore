@@ -17,6 +17,7 @@ data/knowledge/manuals.jsonl
 data/knowledge/stats.json
 data/knowledge/pages/
 data/knowledge/*.jsonl
+.code-gate/reports/
 web/static/*
 !web/static/app.css
 !web/static/.gitkeep

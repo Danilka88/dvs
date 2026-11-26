@@ -1,0 +1,26 @@
+{
+ "decisions": {
+  "1f3c95dc7e19694a": {
+   "decided_at": "2026-11-26T20:05:34Z",
+   "path": "app/agent/pipeline.py",
+   "reason": "legacy pipeline v1: активный контур v6; разделение требует отдельного поведенческого контракта",
+   "rule": "STRUCT-FILE-SIZE",
+   "status": "wontfix"
+  },
+  "4a4debe880223d3b": {
+   "decided_at": "2026-11-26T20:05:34Z",
+   "path": "tests/smoke_v6.py",
+   "reason": "линейный приёмочный smoke-набор; разделение требует изменения раннера, тесты проходят",
+   "rule": "STRUCT-FILE-SIZE",
+   "status": "wontfix"
+  },
+  "65b93c0c176fe294": {
+   "decided_at": "2026-11-26T20:05:13Z",
+   "path": ".env",
+   "reason": "локальный .env не отслеживается git; секрет не попадает в репозиторий",
+   "rule": "ADAPTER-SECRETS",
+   "status": "wontfix"
+  }
+ },
+ "version": 1
+}
