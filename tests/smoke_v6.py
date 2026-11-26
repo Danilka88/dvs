@@ -802,6 +802,62 @@ def t_workflow_without_session() -> None:
           f"цепочка без записи ML: {wf}")
 
 
+# ---------------------------------------------------------------- 9d. оригиналы страниц
+
+def t_page_images() -> None:
+    from app.rag import page_images
+
+    source = "yamz536-re"
+    if not page_images.pdf_path(source):
+        print("  (пропуск: PDF руководства недоступен локально)")
+        return
+    outline = ok(client.get(f"/api/sources/{source}"), label="GET /api/sources/{id}")
+    check(outline["page_count"] == 285,
+          f"reader: страниц PDF {outline['page_count']}, а не 285")
+    check(outline["has_images"] is True, "reader: PDF найден, но has_images=false")
+
+    image = client.get(f"/api/sources/{source}/pages/281/image")
+    check(image.status_code == 200, f"страница 281: {image.status_code}")
+    check(image.headers.get("content-type", "").startswith("image/webp"),
+          f"страница 281: тип {image.headers.get('content-type')}")
+    check(len(image.content) > 5000, "страница 281: подозрительно маленькая картинка")
+    check(image.headers.get("cache-control") == "private, no-store",
+          "страница 281: документ кэшируется публично")
+    thumb = client.get(f"/api/sources/{source}/pages/281/image?variant=thumb")
+    check(thumb.status_code == 200 and len(thumb.content) < len(image.content),
+          "превью не меньше полной страницы")
+
+    first = page_images.render_page(source, 281, "full")
+    stamp = first.stat().st_mtime
+    page_images.render_page(source, 281, "full")
+    check(first.stat().st_mtime == stamp, "повторный рендер перезаписал кэш")
+
+    text_pages = {p["page"] for p in outline["pages"]}
+    missing = [n for n in range(1, outline["page_count"] + 1) if n not in text_pages]
+    check(missing, "нет страницы без текста для проверки оригинала")
+    empty = missing[0]
+    page = ok(client.get(f"/api/sources/{source}/pages/{empty}"),
+              label="страница без текста")
+    check(page["text_available"] is False and not page["chunks"],
+          "страница без текста вернула текст")
+    check(page["image"] and page["image"]["full"], "у страницы без текста нет оригинала")
+    check(client.get(f"/api/sources/{source}/pages/9999/image").status_code == 404,
+          "картинка вне диапазона не дала 404")
+
+    old = os.environ.get("DOCUMENT_ORIGINALS")
+    os.environ["DOCUMENT_ORIGINALS"] = "off"
+    try:
+        check(client.get(f"/api/sources/{source}").status_code == 404,
+              "при DOCUMENT_ORIGINALS=off оглавление осталось доступно")
+        check(client.get(f"/api/sources/{source}/pages/{empty}/image").status_code == 404,
+              "при DOCUMENT_ORIGINALS=off картинка осталась доступна")
+    finally:
+        if old is None:
+            os.environ.pop("DOCUMENT_ORIGINALS", None)
+        else:
+            os.environ["DOCUMENT_ORIGINALS"] = old
+
+
 # ---------------------------------------------------------------- 10. старый контур
 
 def t_legacy_contour() -> None:
@@ -1093,6 +1149,7 @@ TESTS = (
     t_inspection_request_without_ml,
     t_workflow_chain,
     t_workflow_without_session,
+    t_page_images,
     t_legacy_contour,
     t_chief_and_knowledge,
     t_engine_documents,

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Optional
 
 import json
+import os
 import re
 import time
 
@@ -17,6 +18,7 @@ from pydantic import BaseModel
 from app.agent import orchestrator, pipeline, v6
 from app.api import ingest
 from app.api import legacy_adapter as legacy
+from app.rag import page_images
 from mocks import ml as mock_ml, toir as mock_toir
 from app.llm import vision
 from app.core import telemetry
@@ -685,12 +687,62 @@ def documents(scope: Optional[str] = None, vehicle_id: str = "") -> dict:
     return {"items": items}
 
 
+def _source_content_allowed(request: Request) -> bool:
+    """Текст и страницы руководств — только локально (по умолчанию).
+
+    DOCUMENT_ORIGINALS=local — loopback, off — 404, all — явное разрешение.
+    """
+    policy = (os.getenv("DOCUMENT_ORIGINALS", "local") or "local").strip().lower()
+    if policy == "off":
+        return False
+    if policy == "all":
+        return True
+    host = (request.client.host if request.client else "") or ""
+    return host in {"127.0.0.1", "::1", "localhost", "testclient"}
+
+
+def _require_source_content(request: Request) -> None:
+    if not _source_content_allowed(request):
+        raise HTTPException(404, "source not found")
+
+
 @app.get("/api/sources/{source_id}/pages/{page}")
-def source_page(source_id: str, page: int) -> dict:
+def source_page(source_id: str, page: int, request: Request) -> dict:
+    _require_source_content(request)
     chunks = legacy.source_page(source_id, page)
-    if not chunks:
+    total = page_images.page_count(source_id)
+    if total and not (1 <= page <= total):
         raise HTTPException(404, "page not found")
-    return {"source_id": source_id, "page": page, "chunks": chunks}
+    has_images = page_images.pdf_path(source_id) is not None
+    if not chunks and not has_images:
+        raise HTTPException(404, "page not found")
+    return {
+        "source_id": source_id, "page": page, "chunks": chunks,
+        "page_count": total, "text_available": bool(chunks),
+        "image": ({"full": page_images.image_url(source_id, page, "full"),
+                   "thumb": page_images.image_url(source_id, page, "thumb")}
+                  if has_images else None),
+    }
+
+
+@app.get("/api/sources/{source_id}/pages/{page}/image")
+def source_page_image(source_id: str, page: int, request: Request,
+                      variant: str = "full"):
+    _require_source_content(request)
+    if variant not in page_images.VARIANTS:
+        raise HTTPException(400, "variant должен быть full или thumb")
+    path = page_images.render_page(source_id, page, variant)
+    if not path:
+        raise HTTPException(404, "page image not found")
+    return FileResponse(
+        path, media_type="image/webp",
+        headers={
+            # документы не публикуются: никаких общих кэшей и индексации
+            "Cache-Control": "private, no-store",
+            "X-Robots-Tag": "noindex, nofollow",
+            "Content-Disposition": f'inline; filename="page-{page}.webp"',
+        },
+    )
 
 
 # ------------------------------------------------------------------ requests / feedback
@@ -854,12 +906,15 @@ def demo_run(vehicle_id: str = "") -> dict:
 
 
 @app.get("/api/sources/{source_id}")
-def source_outline(source_id: str) -> dict:
+def source_outline(source_id: str, request: Request) -> dict:
+    _require_source_content(request)
     # реальные руководства и документы машин — из индекса manuals.jsonl
     from app.rag.manuals import index as manual_index
     chunks = [c for c in manual_index.chunks if c["manual_id"] == source_id]
     if not chunks:
         chunks = [c for c in manual_index.chunks if c["manual"] == source_id]
+    total_pages = page_images.page_count(source_id)
+    has_images = page_images.pdf_path(source_id) is not None
     if chunks:
         seen, pages = set(), []
         for chunk in sorted(chunks, key=lambda c: c["pdf_page"]):
@@ -873,7 +928,16 @@ def source_outline(source_id: str) -> dict:
             section = raw[:90].strip() or chunk.get("title") or source_id
             pages.append({"page": chunk["pdf_page"], "section": section})
         return {"source_id": source_id, "title": chunks[0].get("title") or source_id,
-                "pages": pages, "total": len(pages)}
+                "pages": pages, "total": len(pages),
+                "page_count": total_pages or max((p["page"] for p in pages), default=0),
+                "text_pages": len(pages), "has_images": has_images}
+    if has_images and total_pages:
+        # скан без текстового слоя: текст пуст, но оригиналы страниц доступны
+        row = db.one("SELECT title FROM documents WHERE source_id=?", (source_id,)) \
+            or db.one("SELECT title FROM manuals WHERE id=?", (source_id,))
+        return {"source_id": source_id, "title": (row or {}).get("title") or source_id,
+                "pages": [], "total": 0, "page_count": total_pages,
+                "text_pages": 0, "has_images": True}
     # старый демо-корпус: только для записанных примеров
     chunks = [c for c in pipeline.corpus().chunks if c["source_id"] == source_id]
     if not chunks:
@@ -881,7 +945,9 @@ def source_outline(source_id: str) -> dict:
     chunks.sort(key=lambda c: c["pdf_page"])
     pages = [{"page": c["pdf_page"], "section": c["section"]} for c in chunks]
     title = chunks[0]["title"] if chunks else source_id
-    return {"source_id": source_id, "title": title, "pages": pages, "total": len(pages)}
+    return {"source_id": source_id, "title": title, "pages": pages, "total": len(pages),
+            "page_count": total_pages or max((p["page"] for p in pages), default=0),
+            "text_pages": len(pages), "has_images": has_images}
 
 
 # ------------------------------------------------------------------ economics

@@ -659,6 +659,8 @@ def delete_vehicle_document(vehicle_id: str, doc_id: str) -> dict | None:
             target.rmdir()
     db.execute("DELETE FROM documents WHERE id=? AND vehicle_id=?", (doc_id, vehicle_id))
     index.reload()
+    from app.rag import page_images
+    page_images.invalidate(source_id)
     return {"deleted": True, "document_id": doc_id, "source_id": source_id,
             "chunks_removed": removed}
 

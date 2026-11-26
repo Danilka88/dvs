@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261201b">
+<link rel="stylesheet" href="static/app.css?v=20261126d">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -104,6 +104,8 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: [], vehicle: null,
            diagnosisId: null, blocks: null, tab: 'verdict', done: {}, doneFor: null, extraChecks: [],
            running: null, requesting: null, workflow: null,
+           readerView: localStorage.getItem('dm_reader_view') || '',
+           readerZoom: Number(localStorage.getItem('dm_reader_zoom') || 100),
            wizard: {step:1, data:{}, files:[], info:null}};
 
 /* ---------------------------------------------------------------- utils */
@@ -1353,6 +1355,21 @@ async function doUpload(){
 }
 
 /* ---------------------------------------------------------------- source reader */
+const pageImageUrl = (sid, page, variant='full') =>
+  `/api/sources/${encodeURIComponent(sid)}/pages/${page}/image?variant=${variant}`;
+function setReaderView(view){
+  S.readerView=view; localStorage.setItem('dm_reader_view', view); render();
+}
+function setReaderZoom(zoom){
+  S.readerZoom=Number(zoom)||100; localStorage.setItem('dm_reader_zoom', String(S.readerZoom)); render();
+}
+function openPageImage(sid, page, title){
+  const src=pageImageUrl(sid, page, 'full');
+  dialog(`Оригинал · стр. ${page}`, `
+    <p class="muted" style="margin:0 0 8px">${esc(title||'')}</p>
+    <div class="rv-full"><img src="${src}" alt="Оригинал страницы ${page}: ${esc(title||'')}"></div>`,
+    `<button class="btn primary" onclick="closeDlg()">Понятно</button>`);
+}
 async function renderSource(sourceId, page){
   try{ sourceId = decodeURIComponent(sourceId); }catch(e){}
   const sidEnc = encodeURIComponent(sourceId);
@@ -1372,25 +1389,55 @@ async function renderSource(sourceId, page){
     .sort((a,b)=>a.page-b.page);
   const chunks = data.chunks || [];
   const current = pages.find(p=>p.page===page);
-  const prev = [...pages].reverse().find(p=>p.page<page);
-  const next = pages.find(p=>p.page>page);
-  const maxPage = pages.length ? pages[pages.length-1].page : page;
+  const pageCount = Number(outline.page_count || data.page_count || 0)
+    || (pages.length ? pages[pages.length-1].page : page);
+  const maxPage = Math.max(pageCount, page);
+  const hasImages = !!(outline.has_images || data.image);
+  const image = data.image || (hasImages ? {full:pageImageUrl(sourceId,page,'full'),
+    thumb:pageImageUrl(sourceId,page,'thumb')} : null);
+  const defaultView = window.innerWidth >= 1280 ? 'both' : 'text';
+  let view = S.readerView || defaultView;
+  if(!hasImages) view = 'text';
+  if(!chunks.length && hasImages && !S.readerView) view = 'original';
   const numRe = new RegExp('(\\d{1,3}(?:[ \\u00A0]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)\\s?'+NORM_UNIT,'g');
   const norms = [...new Set((chunks.map(c=>c.text).join(' ').replace(/\u00A0/g,' ')
     .match(numRe)||[]).map(v=>v.replace(/\s+/g,' ').trim()))].slice(0,8);
   const title = outline.title || chunks[0]?.title || sourceId;
-  const total = pages.length;
-  const prevBtn = prev
-    ? `<button class="btn sm soft" onclick="go('#/source/${sidEnc}/${prev.page}')">← <span class="rv-pn">${prev.page}</span></button>`
+  const prevPage = page > 1 ? page - 1 : 0;
+  const nextPage = page < maxPage ? page + 1 : 0;
+  const prevBtn = prevPage
+    ? `<button class="btn sm soft" onclick="go('#/source/${sidEnc}/${prevPage}')">← <span class="rv-pn">${prevPage}</span></button>`
     : `<button class="btn sm soft" disabled title="Предыдущей страницы нет">← <span class="rv-pn">—</span></button>`;
-  const nextBtn = next
-    ? `<button class="btn sm soft" onclick="go('#/source/${sidEnc}/${next.page}')"><span class="rv-pn">${next.page}</span> →</button>`
+  const nextBtn = nextPage
+    ? `<button class="btn sm soft" onclick="go('#/source/${sidEnc}/${nextPage}')"><span class="rv-pn">${nextPage}</span> →</button>`
     : `<button class="btn sm soft" disabled title="Следующей страницы нет"><span class="rv-pn">—</span> →</button>`;
+  const viewSwitch = hasImages ? `<div class="rv-view" role="group" aria-label="Вид страницы">
+      <button class="rv-vbtn ${view==='text'?'on':''}" onclick="setReaderView('text')">Текст</button>
+      <button class="rv-vbtn ${view==='original'?'on':''}" onclick="setReaderView('original')">Оригинал</button>
+      <button class="rv-vbtn both ${view==='both'?'on':''}" onclick="setReaderView('both')">Оба</button>
+    </div>` : '';
+  const textBody = chunks.length
+    ? `<div class="rv-doc-text" id="docText"><p>${markNorms(mergePageText(chunks.map(c=>c.text)))}</p></div>`
+    : `<div class="rv-doc-text" id="docText"><p class="muted">Текст на этой странице не распознан: это может быть схема, рисунок или таблица-изображение.</p>
+        ${hasImages?`<button class="btn soft" onclick="setReaderView('original')">Открыть оригинал страницы</button>`:''}</div>`;
+  const imageBody = hasImages ? `<div class="rv-orig-body" id="origBody">
+      <img src="${image.full}" alt="Оригинал страницы ${page}: ${esc(title)}"
+        style="width:${Math.max(50,Math.min(300,S.readerZoom||100))}%"
+        onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+      <p class="muted" hidden>Не удалось загрузить оригинал страницы.</p>
+    </div>` : `<div class="rv-orig-body"><p class="muted">Оригинал недоступен: PDF этого документа не найден локально.</p></div>`;
+  const zoomBar = hasImages ? `<div class="rv-orig-bar">
+      <span class="muted">Масштаб</span>
+      ${[100,150,200].map(z=>`<button class="btn sm ${Number(S.readerZoom)===z?'primary':'soft'}" onclick="setReaderZoom(${z})">${z}%</button>`).join('')}
+      <span class="spacer"></span>
+      <button class="btn sm soft" onclick="openPageImage('${esc(sourceId)}',${page},'${esc(title)}')">Открыть целиком</button>
+    </div>` : '';
   return `${header('source')}
   <div class="reader-v2" role="main">
     <section class="card rv-top">
       <div class="rv-id"><span class="rv-doc-name">${esc(title)}</span>
-        <span class="badge">стр. ${page}${total?' из '+maxPage:''}</span></div>
+        <span class="badge">стр. ${page}${maxPage?' из '+maxPage:''}</span>
+        ${(!chunks.length && hasImages)?`<span class="badge" title="Страница не размечена в текстовом индексе">только оригинал</span>`:''}</div>
       <div class="rv-nav">
         ${prevBtn}
         <div class="rv-jump"><input class="input" id="jumpPage" type="number" inputmode="numeric" min="1" max="${maxPage}" placeholder="Стр." aria-label="Перейти к странице" value="${page}">
@@ -1405,7 +1452,7 @@ async function renderSource(sourceId, page){
     </section>
     <div class="rv-grid">
       <aside class="card rv-outline">
-        <div class="rv-out-head"><h2>Оглавление</h2><span class="badge">${total}</span></div>
+        <div class="rv-out-head"><h2>Оглавление</h2><span class="badge" title="страниц с текстом: ${pages.length}">${maxPage}</span></div>
         <input class="input rv-search" id="outlineSearch" placeholder="Найти раздел или страницу"
           aria-label="Поиск по оглавлению" oninput="filterOutline(this.value)">
         <div class="rv-out-list" id="outlineList">${pages.map(p=>`<button class="rv-out-item ${p.page==page?'on':''}"
@@ -1418,11 +1465,17 @@ async function renderSource(sourceId, page){
       <section class="card rv-doc">
         <header class="rv-doc-head">
           <p class="rv-sec">${esc(current?.section || title)}</p>
+          ${viewSwitch}
           <span class="rv-page">стр. ${page}</span>
         </header>
-        ${chunks.length ? `<div class="rv-doc-text" id="docText"><p>${markNorms(mergePageText(chunks.map(c=>c.text)))}</p></div>`
-          : `<p class="muted">Страница ${page} не размечена в индексе.</p>`}
-        <p class="rv-legend">Жёлтым выделены числа с единицами. Остальные цифры — нумерация рисунков и пунктов.</p>
+        <div class="rv-split ${view}" id="rvSplit">
+          ${textBody}
+          <div class="rv-orig" ${view==='text'?'hidden':''}>
+            ${zoomBar}
+            ${imageBody}
+          </div>
+        </div>
+        <p class="rv-legend">${chunks.length?'Жёлтым выделены числа с единицами. Остальные цифры — нумерация рисунков и пунктов.':'Текст не распознан — оригинал страницы показан без текстового слоя.'}</p>
         <div id="fullDoc" style="display:none;margin-top:16px"></div>
       </section>
       <aside class="card rv-norms">
@@ -1431,12 +1484,13 @@ async function renderSource(sourceId, page){
         <div class="rv-norm-list">${norms.length?norms.map(v=>`<div class="rv-norm">
           <span class="norm">${esc(v)}</span>
           <button class="btn sm soft" onclick="addFromSource(this.dataset.v, ${page}, '${esc(sourceId)}')" data-v="${esc(v)}">В чек-лист</button></div>`).join('')
-          : '<p class="muted">Числовых нормативов с единицами на странице нет.</p>'}</div>
+          : `<p class="muted">${chunks.length?'Числовых нормативов с единицами на странице нет.':'Текстовых нормативов нет — смотрите оригинал.'}</p>`}</div>
         <button class="btn soft rv-all" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Всю страницу в чек-лист</button>
       </aside>
     </div>
   </div>`;
 }
+
 function jumpPage(){
   const v=Number($('jumpPage')?.value||0);
   const m=location.hash.match(/#\/source\/([^/]+)\/\d+/);
