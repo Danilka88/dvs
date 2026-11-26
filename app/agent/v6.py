@@ -427,10 +427,14 @@ def answer_question(vehicle: dict, result: dict | None, message: str) -> dict:
     answer = " ".join(sentence for _, sentence, _ in top)[:700]
     citations = []
     for _, _, chunk in top:
-        item = {"manual": chunk["manual"], "title": chunk["title"], "page": chunk["pdf_page"],
+        item = {"manual": chunk["manual"], "source_id": chunk["manual_id"],
+                "title": chunk["title"], "page": chunk["pdf_page"],
                 "span": chunk["text"][:220]}
         if item not in citations:
             citations.append(item)
+    if citations:
+        refs = "; ".join(f"{c['manual']}, с. {c['page']}" for c in citations[:2])
+        answer = f"{answer} ({refs})"
     return {"answer": answer, "citations": citations, "refused": False}
 
 

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126e">
+<link rel="stylesheet" href="static/app.css?v=20261126f">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -2273,9 +2273,24 @@ function openChat(prefill){
 }
 
 function chatCitationSource(c){
+  if(c.source_id) return c.source_id;
   const docs=S.vehicle?.documents||[];
-  const d=docs.find(x=>x.title===c.title) || docs.find(x=>x.source_id===c.manual) || docs.find(x=>x.id===c.manual);
+  const d=docs.find(x=>c.title && x.title===c.title)
+    || docs.find(x=>x.source_id===c.manual || x.id===c.manual);
   return d?d.source_id:'';
+}
+function linkChatPages(html, m){
+  const byPage={};
+  (m.citations||[]).forEach(c=>{
+    const sid=chatCitationSource(c);
+    if(sid && c.page) byPage[Number(c.page)]=sid;
+  });
+  if(!Object.keys(byPage).length) return html;
+  return html.replace(/(?:стр\.?|с\.)\s*(\d{1,4})(?!\d)/gi,(all,num)=>{
+    const sid=byPage[Number(num)];
+    if(!sid) return all;
+    return `<button class="chat-inline-ref" type="button" title="Открыть страницу ${num}" onclick="closeDlg();openDoc('${esc(sid)}',${Number(num)})">${all}</button>`;
+  });
 }
 function chatFormat(text){
   let s=esc(text||'');
@@ -2284,12 +2299,13 @@ function chatFormat(text){
   s=s.replace(/^[-•]\s*(.+)$/gm,'<div class="ch-li">• $1</div>');
   s=s.replace(/^(\d+)\.\s+(.+)$/gm,'<div class="ch-li"><b>$1.</b> $2</div>');
   s=s.replace(/\n/g,'<br>');
+  s=s.replace(/<\/(div)><br>/g,'</$1>');   // список не должен «дышать» лишними строками
   return s;
 }
 function chatCites(m){
   const seen=new Set();
   const cites=(m.citations||[]).filter(c=>{
-    const key=`${c.manual||c.title}|${c.page}`;
+    const key=`${c.source_id||c.manual||c.title}|${c.page}`;
     if(seen.has(key)) return false;
     seen.add(key); return true;
   });
@@ -2306,8 +2322,10 @@ function chatMessage(m){
   if(m.role==='user'){
     return `<div class="chat-row user"><div class="bubble user">${chatFormat(m.text)}</div></div>`;
   }
+  const warning=m.validation?.warning
+    ? `<p class="chat-warn">${esc(m.validation.warning)}</p>` : '';
   return `<div class="chat-row agent"><span class="chat-avatar" aria-hidden="true">AI</span>
-    <div class="bubble agent">${chatFormat(m.text)}${chatCites(m)}</div></div>`;
+    <div class="bubble agent">${linkChatPages(chatFormat(m.text), m)}${warning}${chatCites(m)}</div></div>`;
 }
 function renderChat(prefill){
   if(!S.vehicle) return;
@@ -2361,7 +2379,8 @@ async function sendChat(text){
     const r=await api('/api/chat',{method:'POST',body:JSON.stringify({
       vehicle_id:S.vehicle.id, diagnosis_id:S.diagnosisId||'', message:text,
       demo:S.mode==='demo'})});
-    S.chat.push({role:'agent', text:r.reply.text, citations:r.reply.citations||[], demo:S.mode==='demo'});
+    S.chat.push({role:'agent', text:r.reply.text, citations:r.reply.citations||[],
+      validation:r.reply.validation||null, demo:S.mode==='demo'});
   }catch(e){
     S.chat.push({role:'agent', text:'Не удалось ответить: '+(e.message||'')});
   }

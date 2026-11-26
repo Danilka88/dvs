@@ -865,6 +865,51 @@ def t_page_images() -> None:
             os.environ["DOCUMENT_ORIGINALS"] = old
 
 
+# ---------------------------------------------------------------- 9e. цитаты и страницы в чате
+
+def t_chat_citations() -> None:
+    vehicle = db.one("SELECT * FROM vehicles WHERE id='A001MC178'")
+    session = db.one("SELECT * FROM sessions WHERE vehicle_id='A001MC178'"
+                     " ORDER BY checked_at DESC LIMIT 1")
+    answer = v6.answer_question(vehicle, session, "Как проверить гидротолкатели?")
+    check(answer.get("answer") and "с. " in answer["answer"],
+          f"детерминированный ответ без ссылки на страницу: {answer.get('answer')}")
+    check(all(c.get("source_id") for c in answer.get("citations", [])),
+          "в цитатах ответа нет source_id")
+
+    hits = orchestrator.call_tool("search_manuals", {
+        "vehicle_id": vehicle["id"], "engine_model": vehicle["engine"],
+        "query": "гидротолкатели"})
+    check(hits.get("results") and all(r.get("source_id") and r.get("title")
+                                     for r in hits["results"]),
+          "поиск не отдаёт source_id/title в результатах")
+
+    page = orchestrator.call_tool("get_page", {
+        "vehicle_id": vehicle["id"], "source_id": "ЗМЗ-40904/40905 РЭ", "page": 142})
+    check(page.get("pages") and page["pages"][0]["source_id"] == "zmz409-rk",
+          f"get_page не прочитал страницу: {page}")
+    check(orchestrator.call_tool("get_page", {
+        "vehicle_id": vehicle["id"], "source_id": "yamz536-re", "page": 1}).get("error"),
+        "get_page разрешил чужой двигатель")
+
+    cites = [{"source_id": "a", "manual": "A", "page": 142, "span": "зазор 0,20 мм"},
+             {"source_id": "b", "manual": "B", "page": 999, "span": "другое"}]
+    final = orchestrator._finalize_answer("Проверить зазор 0,20 мм (с. 142).", cites)
+    check([c["page"] for c in final["citations"]] == [142],
+          f"неиспользованная страница осталась в цитатах: {final['citations']}")
+    check(final["validation"]["numbers_ok"] is True,
+          f"подтверждённое число попало в неподтверждённые: {final['validation']}")
+    bad = orchestrator._finalize_answer("Зазор 0,60 мм (с. 142).", cites)
+    check(bad["validation"]["numbers_ok"] is False,
+          "неподтверждённое число не помечено")
+    rng = orchestrator._finalize_answer(
+        "Прослушать на 2000…3000 об/мин (с. 143).",
+        [{"source_id": "a", "manual": "A", "page": 143,
+          "span": "на изменяющемся интервале 2000…3000 об/мин"}])
+    check(rng["validation"]["numbers_ok"] is True,
+          f"диапазон чисел ошибочно признан неподтверждённым: {rng['validation']}")
+
+
 # ---------------------------------------------------------------- 10. старый контур
 
 def t_legacy_contour() -> None:
@@ -1157,6 +1202,7 @@ TESTS = (
     t_workflow_chain,
     t_workflow_without_session,
     t_page_images,
+    t_chat_citations,
     t_legacy_contour,
     t_chief_and_knowledge,
     t_engine_documents,

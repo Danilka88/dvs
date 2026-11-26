@@ -763,5 +763,6 @@ def chat_reply(vehicle_id: str, diagnosis_id: str, message: str, demo: bool = Fa
     return {"reply": {"text": result.get("answer", ""),
                       "source": "agent",
                       "citations": result.get("citations", []),
+                      "validation": result.get("validation", {}),
                       "tools": result.get("tools", []),
                       "refused": result.get("refused", False)}}

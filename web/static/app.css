@@ -689,6 +689,13 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-line);
   color:var(--accent-ink);font-size:16px;font-weight:600;cursor:pointer;white-space:nowrap}
 .chat-cite.muted{background:var(--surface2);border-color:var(--line);color:var(--ink3);cursor:default}
+.chat-inline-ref{display:inline;padding:0 4px;margin:0 1px;border:0;border-radius:4px;
+  background:var(--accent-soft);color:var(--accent-ink);font-family:inherit;font-size:inherit;
+  font-weight:650;line-height:inherit;text-decoration:underline;text-decoration-style:dotted;
+  cursor:pointer}
+.chat-inline-ref:hover{background:var(--accent-line)}
+.chat-warn{margin:8px 0 0;padding:6px 8px;border-radius:var(--r1);background:var(--risk-mid-soft);
+  border:1px solid var(--risk-mid-line);color:var(--risk-mid);font-size:15px;line-height:1.35}
 .chat-empty{max-width:520px;margin:auto;text-align:center;color:var(--ink3);font-size:16px}
 .chat-empty b{display:block;font-size:18px;color:var(--ink);margin-bottom:4px}
 .chat-empty p{margin:0;line-height:1.45}
