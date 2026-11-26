@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 
-from app.agent import orchestrator, v6
+from app.agent import check_writer, orchestrator, v6
 from app.core.config import settings
 from app.rag.manuals import index
 from app.storage import db
@@ -333,6 +333,8 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             "minutes": 10,
             "verified": check.get("numbers_verified"),
         })
+    if checklist:
+        checklist = check_writer.rewrite(vehicle, verdict, checklist)
     suggestions = []
     if verdict.get("request_allowed"):
         suggestions.append({"action": "create_request", "title": "Сформировать заявку",

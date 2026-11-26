@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261128k">
+<link rel="stylesheet" href="static/app.css?v=20261128l">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -548,7 +548,7 @@ async function renderCockpit(id){
                     <p class="t" title="${esc(full)}">${esc(c.action || full)}</p>
                     ${c.detail?`<p class="d">${esc(c.detail)}</p>`:''}
                     <div class="mrow">
-                      <p class="s"><span class="src" title="${esc(meta)}">${esc(meta)}</span>${c.scope==='vehicle'?'<span class="vbadge">Авто</span>':''}<span class="vbadge ${vClass}" title="${vTitle}">${vLabel}</span></p>
+                      <p class="s"><span class="src" title="${esc(meta)}">${esc(meta)}</span>${c.scope==='vehicle'?'<span class="vbadge">Авто</span>':''}<span class="vbadge ${vClass}" title="${vTitle}">${vLabel}</span>${c.rewritten?'<span class="vbadge ai" title="Формулировка подготовлена ИИ по тексту страницы">ИИ</span>':''}</p>
                     </div>
                     ${nums?`<p class="nums" title="Числа, найденные в тексте страницы">На странице: <b>${esc(nums)}</b></p>`:''}
                     ${c.result?`<div class="check-result ${esc(c.result)}">

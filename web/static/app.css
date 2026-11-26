@@ -340,6 +340,7 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   color:var(--ink3);white-space:nowrap}
 .vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
 .vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
+.vbadge.ai{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
 .check-actions{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,2fr);
   gap:8px;margin-top:8px}
 .check-result-btn{height:48px;padding:0 12px;display:inline-flex;align-items:center;
