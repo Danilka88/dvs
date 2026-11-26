@@ -280,24 +280,26 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
 .consequence .ci{font-size:17px;line-height:1.4}
 
 /* степпер */
-.stepper{flex:none;margin-top:10px;background:var(--stepper);
-  border-top:1px solid var(--accent-line);border-bottom:1px solid var(--accent-line);
-  padding:1px var(--card-pad);overflow:hidden}
-.stepper .st{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 10px;
+.stepper{flex:none;margin-top:10px;background:var(--card);
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:8px var(--card-pad) 10px}
+.stepper-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
+.stepper-title{font-size:16px;font-weight:650;color:var(--ink2)}
+.stepper-count{font-size:16px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.stepper-count b{color:var(--ink);font-weight:700}
+.stepper-row{display:flex;align-items:center;gap:6px;min-width:0}
+.stepper .st{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 8px;
   border:0;border-radius:var(--r1);background:none;font-family:inherit;
-  font-size:16px;font-weight:600;color:var(--ink2);white-space:nowrap;
-  vertical-align:middle;cursor:pointer}
-.stepper{display:flex;align-items:center;gap:2px}
-.stepper .st.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:var(--sh1)}
-.stepper .st:disabled{opacity:.5;cursor:default}
-.stepper .st .n{display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;
+  font-size:16px;font-weight:600;color:var(--ink2);white-space:nowrap;cursor:pointer}
+.stepper .st.on{color:var(--ink);font-weight:700}
+.stepper .st:disabled{opacity:.45;cursor:default}
+.stepper .st .n{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;
   background:var(--card);border:1px solid var(--line2);font-size:16px;font-weight:700;color:var(--ink2)}
 .stepper .st.on .n{background:var(--accent);border-color:var(--accent);color:#fff}
-.stepper .arr{color:var(--ink3);font-size:18px;flex:none}
-.progress{display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:650;
-  color:var(--ink2);font-variant-numeric:tabular-nums}
-.progress i{display:block;width:56px;height:6px;border-radius:999px;background:var(--track);overflow:hidden}
-.progress i b{display:block;height:100%;width:0;background:var(--accent);transition:width var(--dur) var(--ease)}
+.stepper .ln{flex:1 1 auto;height:2px;min-width:10px;border-radius:2px;background:var(--line2)}
+.stepper-bar{height:6px;margin-top:8px;border-radius:999px;background:var(--track);overflow:hidden}
+.stepper-bar i{display:block;height:100%;width:0;background:var(--accent);
+  transition:width var(--dur) var(--ease)}
 
 /* проверки занимают всю ширину: блок быстрых действий убран */
 .bottom-grid{flex:1 1 auto;min-height:0;display:grid;
@@ -359,8 +361,7 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   .causes-head h2{font-size:18px;line-height:1.2}
   .cause{min-height:22px}
   .consequence{margin-top:6px;padding:4px 12px}
-  .stepper{margin-top:6px;padding:0 var(--card-pad)}
-  .stepper .st{height:44px}
+  .stepper{margin-top:6px;padding:6px var(--card-pad) 8px}
   .checks{padding-top:4px}
   .zone-head{padding-bottom:2px}
   .checks-hint{padding:2px 0 0;margin-top:0;border-top:0}
@@ -521,7 +522,7 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .modes{grid-template-columns:1fr}
   .form{grid-template-columns:1fr}
   .row{grid-template-columns:1fr auto}
-  .stepper{overflow-x:auto}
+  .stepper{overflow:visible}
   .page{padding:16px var(--pad) 32px}
 }
 

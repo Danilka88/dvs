@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261127v">
+<link rel="stylesheet" href="static/app.css?v=20261127x">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -64,10 +64,10 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
   .causes-head{flex-wrap:wrap;row-gap:2px}
   .causes-head .sub{display:none}
   .causes-head .link{margin-left:0}
-  .stepper{flex-wrap:wrap;overflow:visible;padding:4px 6px;gap:4px}
-  .stepper .arr{display:none}
-  .stepper .st{flex:1 1 45%;justify-content:flex-start;padding:0 6px;min-width:0}
-  .stepper .st.on{flex-basis:100%}
+  .stepper{overflow:visible;padding:8px 10px 10px}
+  .stepper-row{flex-wrap:wrap;gap:4px}
+  .stepper-row .ln{display:none}
+  .stepper-row .st{flex:1 1 45%;justify-content:flex-start;padding:0 6px;min-width:0}
   .zone-head{flex-wrap:wrap;row-gap:2px}
   .zone-head h2{white-space:normal}
   .zone-head .link{margin-left:0;width:100%;margin-top:0;margin-bottom:0}
@@ -451,8 +451,6 @@ async function renderCockpit(id){
   const status = last.status;                 // normal | anomaly — источник правды
   const b=S.blocks, d=b.diagnosis||{};
   const cites = validCitations(b.citations||[]);
-  const citeKey = c => `${c.source}|${c.pdf_page}`;
-  const uniqueCites = cites.filter((c,i,arr)=>arr.findIndex(x=>citeKey(x)===citeKey(c))===i);
   const scored = cites.filter(c=>Number(c.score)>0).slice().sort((x,y)=>Number(y.score)-Number(x.score));
   const q0 = scored.find(c=>c.scope==='model') || scored[0] || cites[0] || null;
   const validIds = validSourceIds();
@@ -491,14 +489,27 @@ async function renderCockpit(id){
 
 
         ${status==='anomaly'?`<nav class="stepper" aria-label="Этапы работы">
-          <div class="st on" aria-current="step"><span class="n">1</span> Проверки
-            <span class="progress"><i><b style="width:${checks.length?Math.round(doneCount/checks.length*100):0}%"></b></i><span id="progText">${doneCount} из ${checks.length}</span></span></div>
-          <span class="arr" aria-hidden="true">›</span>
-          <button class="st" type="button" onclick="showQuestions()" ${(noFindings||!questions.length)?'disabled title="Уточнений нет"':''}><span class="n">2</span> Уточнения</button>
-          <span class="arr" aria-hidden="true">›</span>
-          <button class="st" type="button" onclick="createRequest()"><span class="n">3</span> Заявка</button>
-          <span class="arr" aria-hidden="true">›</span>
-          <button class="st" type="button" onclick="showFeedback()"><span class="n">4</span> Обратная связь</button>
+          <div class="stepper-head">
+            <span class="stepper-title">Этапы работы</span>
+            <span class="stepper-count">Проверки: <b id="progText">${doneCount} из ${checks.length}</b></span>
+          </div>
+          <div class="stepper-row">
+            <button class="st on" type="button" aria-current="step"
+              onclick="document.getElementById('checksList')?.scrollIntoView({behavior:'smooth',block:'start'})">
+              <span class="n">1</span><span class="lab">Проверки</span></button>
+            <span class="ln" aria-hidden="true"></span>
+            <button class="st" type="button" onclick="showQuestions()"
+              ${(noFindings||!questions.length)?'disabled title="Уточнений нет"':''}>
+              <span class="n">2</span><span class="lab">Уточнения</span></button>
+            <span class="ln" aria-hidden="true"></span>
+            <button class="st" type="button" onclick="createRequest()">
+              <span class="n">3</span><span class="lab">Заявка</span></button>
+            <span class="ln" aria-hidden="true"></span>
+            <button class="st" type="button" onclick="showFeedback()">
+              <span class="n">4</span><span class="lab">Обратная связь</span></button>
+          </div>
+          <div class="stepper-bar" aria-hidden="true">
+            <i style="width:${checks.length?Math.round(doneCount/checks.length*100):0}%"></i></div>
         </nav>`:''}
 
         <div class="bottom-grid">
@@ -631,16 +642,7 @@ async function renderCockpit(id){
             </div>
           </div>
           <button class="btn soft" ${q0?`onclick="openDoc('${esc(q0.source_id)}',${Number(q0.pdf_page)})"`:'disabled title="Источника нет"'}>Открыть источник</button>
-          ${uniqueCites.length?`<details class="acc" open>
-            <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Источники вердикта</span>
-              <span class="badge">${uniqueCites.length}</span></span>
-              <span class="acc-hint">${[...new Set(uniqueCites.map(c=>c.source))].join(' · ')}</span></span></summary>
-            <div class="body">${uniqueCites.map(c=>`<div class="fact">
-              <span>${esc(c.source)} · стр. ${c.pdf_page}</span>
-              <span class="badge ${c.scope==='vehicle'?'car':'model'}">${c.scope==='vehicle'?'Авто':'Модель'}</span>
-              <button class="link" onclick="openDoc('${esc(c.source_id)}',${Number(c.pdf_page)})">Открыть</button>
-            </div>`).join('')}</div>
-          </details>`:''}
+
 
           <details class="acc">
             <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Что здесь важно</span> <span class="badge">${facts.length}</span></span>
@@ -963,13 +965,14 @@ function toggleCheck(btn){
   const done=rows.filter(r=>r.classList.contains('done')).length;
   const total=rows.length;
   const t=$('progText'); if(t) t.textContent = done+' из '+total;
-  const bar=document.querySelector('.stepper .progress b'); if(bar) bar.style.width=(total?done/total*100:0)+'%';
+  const bar=document.querySelector('.stepper-bar i'); if(bar) bar.style.width=(total?done/total*100:0)+'%';
   const next=rows.find(r=>!r.classList.contains('done'));
   const hint=$('checksHint');
   if(hint){
     if(next){
       const page = next.dataset.page || '';
-      hint.innerHTML = 'Дальше: <b>'+next.querySelector('.t').textContent+'</b>'+(page?' — стр. '+page:'');
+      const idx=rows.indexOf(next);
+      hint.innerHTML = 'Дальше: проверка '+(idx+1)+' из '+total+(page?' · стр. '+page:'');
     }else{
       hint.innerHTML = total ? 'Все проверки выполнены — можно переходить к уточнениям и заявке.' : 'Проверок нет.';
     }
