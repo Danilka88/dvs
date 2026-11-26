@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261128h">
+<link rel="stylesheet" href="static/app.css?v=20261128i">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -962,6 +962,21 @@ function toggleQuote(btn){
   btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
 }
 
+async function postCheckState(payload){
+  const send = () => api('/api/diagnosis/'+encodeURIComponent(S.diagnosisId)+'/checks',
+    {method:'POST', body:JSON.stringify(payload)});
+  try{
+    return await send();
+  }catch(e){
+    if(!String(e.message||'').includes('404')) throw e;
+    // диагноз могли пересобрать или удалить — строим заново и повторяем
+    S.diagnosisId = null;
+    await attachDiagnosis(S.vehicle.id);
+    if(!S.diagnosisId) throw e;
+    return await send();
+  }
+}
+
 function toggleCheck(btn){
   const row = btn.closest('.check');
   const key = (row.querySelector('.t')?.textContent||'').trim();
@@ -970,8 +985,8 @@ function toggleCheck(btn){
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   if(on) S.done[key]=true; else delete S.done[key];
   if(S.diagnosisId){
-    api('/api/diagnosis/'+encodeURIComponent(S.diagnosisId)+'/checks',
-        {method:'POST', body: JSON.stringify({action:key, done:on})}).catch(()=>{});
+    postCheckState({action:key, done:on})
+      .catch(e=>toast('Отметка не сохранена: '+(e.message||'').slice(0,60)));
   }
   const rows=[...document.querySelectorAll('.check')];
   const done=rows.filter(r=>r.classList.contains('done')).length;
@@ -1748,12 +1763,12 @@ async function saveCheckResult(i){
   const done=result!=='help';
   if(S.diagnosisId){
     try{
-      await api('/api/diagnosis/'+encodeURIComponent(S.diagnosisId)+'/checks',
-        {method:'POST', body:JSON.stringify({action:c.action, done, comment, result})});
+      await postCheckState({action:c.action, done, comment, result});
     }catch(e){ return toast('Не удалось сохранить: '+(e.message||'').slice(0,60)); }
   }
-  c.done=done; c.comment=comment; c.result=result;
-  c.author='Мастер'; c.reported_at=new Date().toISOString();
+  const target=(S.blocks?.checklist||[]).find(x=>x.action===c.action) || c;
+  target.done=done; target.comment=comment; target.result=result;
+  target.author='Мастер'; target.reported_at=new Date().toISOString();
   S.done[c.action]=done;
   closeDlg(); render();
   toast(result==='help'?'Отмечено: нужна помощь':'Результат сохранён');
