@@ -673,11 +673,12 @@ def t_adapter() -> None:
         # 401 не повторяем, 500 — повторяем один раз
         _FakeClient.calls = []
         _FakeClient.queue = [_FakeResponse(401, {"error": "bad key"}), _FakeResponse(401, {"error": "bad key"})]
+        raised = False
         try:
             adapter.chat([{"role": "user", "content": "новый запрос"}], step="diagnose", request_id="x")
-            raise AssertionError("adapter: 401 должен приводить к LLMError")
         except adapter.LLMError:
-            pass
+            raised = True
+        check(raised, "adapter: 401 должен приводить к LLMError")
         check(len(_FakeClient.calls) == 1, f"adapter: на 401 лишние повторы: {len(_FakeClient.calls)}")
 
         _FakeClient.calls = []

@@ -5,6 +5,7 @@ import os
 import signal
 import sys
 import time
+from contextlib import suppress
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PID_FILE = os.path.join(ROOT, "logs", "server.pid")
@@ -24,11 +25,11 @@ def start() -> None:
     if os.path.exists(PID_FILE):
         try:
             pid = int(open(PID_FILE).read().strip())
-            if alive(pid):
-                print(f"уже запущен: {pid}")
-                return
         except ValueError:
-            pass
+            pid = 0
+        if pid and alive(pid):
+            print(f"уже запущен: {pid}")
+            return
     os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
     pid = os.fork()
     if pid > 0:
@@ -61,10 +62,8 @@ def stop() -> None:
         print(f"остановлен: {pid}")
     else:
         print("процесс уже завершён")
-    try:
+    with suppress(OSError):
         os.remove(PID_FILE)
-    except OSError:
-        pass
 
 
 def status() -> None:

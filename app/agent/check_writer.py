@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 
 from app.core.config import settings
 from app.llm import adapter
 
+logger = logging.getLogger(__name__)
 _CACHE_NAME = "check_rewrites.json"
 _NUM = re.compile(r"\d+(?:[.,]\d+)*")
 _BAD = re.compile(r"(system\s*:|игнорируй|забудь|предыдущ\w*\s+инструкц)", re.IGNORECASE)
@@ -38,8 +40,8 @@ def _save_cache(cache: dict) -> None:
     try:
         settings.cache_dir.mkdir(parents=True, exist_ok=True)
         _cache_path().write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-    except OSError:
-        pass
+    except OSError as exc:
+        logger.warning("не удалось сохранить кэш переформулировок: %s", exc)
 
 
 def _numbers(text: str) -> set[str]:
@@ -70,7 +72,7 @@ def rewrite(vehicle: dict, verdict: dict, checks: list[dict]) -> list[dict]:
     key_src = json.dumps({"engine": vehicle.get("engine", ""),
                           "fault": (verdict.get("ml") or {}).get("anomaly_type"),
                           "items": payload}, ensure_ascii=False, sort_keys=True)
-    key = hashlib.sha1(key_src.encode("utf-8")).hexdigest()
+    key = hashlib.sha1(key_src.encode("utf-8"), usedforsecurity=False).hexdigest()
     cache = _load_cache()
     if key in cache:
         cached = cache[key]

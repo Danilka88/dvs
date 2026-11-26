@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import pathlib
 import threading
 from typing import Any
@@ -11,6 +12,7 @@ import yaml
 
 from app.core.config import settings
 
+logger = logging.getLogger(__name__)
 _lock = threading.Lock()
 _MAX_BYTES = 5 * 1024 * 1024
 
@@ -49,8 +51,8 @@ def rotate_if_needed() -> None:
             return
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         p.rename(p.with_name(f"llm_calls.{stamp}.jsonl"))
-    except OSError:
-        pass
+    except OSError as exc:
+        logger.warning("не удалось повернуть журнал вызовов: %s", exc)
 
 
 def log_call(

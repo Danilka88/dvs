@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from typing import Any
 
@@ -10,6 +11,8 @@ import httpx
 
 from app.core import telemetry
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class LLMError(RuntimeError):
@@ -127,8 +130,8 @@ def chat(
         try:
             with open(_cache_path(cache_key), "w", encoding="utf-8") as fh:
                 json.dump({"usage": usage, "raw": data}, fh, ensure_ascii=False)
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.warning("не удалось сохранить ответ модели в кэш: %s", exc)
     return data
 
 

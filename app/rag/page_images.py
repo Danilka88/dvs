@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import logging
 import pathlib
 import re
 import shutil
@@ -24,6 +25,8 @@ THUMB_SCALE = 0.4         # ~29 DPI: превью для списка стран
 FULL_QUALITY = 82
 THUMB_QUALITY = 75
 VARIANTS = ("full", "thumb")
+
+logger = logging.getLogger(__name__)
 
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
@@ -162,16 +165,16 @@ def render_page(source_id: str, page: int, variant: str = "full",
         try:
             if target.stat().st_mtime >= path.stat().st_mtime:
                 return target
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("не удалось сравнить кэш страницы: %s", exc)
 
     with _lock_for(f"{source_id}:{page}:{variant}"):
         if not force and target.is_file():
             try:
                 if target.stat().st_mtime >= path.stat().st_mtime:
                     return target
-            except OSError:
-                pass
+            except OSError as exc:
+                logger.debug("не удалось сравнить кэш страницы: %s", exc)
         target.parent.mkdir(parents=True, exist_ok=True)
         with _render_guard:
             doc = None
@@ -190,14 +193,16 @@ def render_page(source_id: str, page: int, variant: str = "full",
                            method=4)
                 tmp.replace(target)
                 return target
-            except Exception:
+            except Exception as exc:  # битый PDF не должен ронять API
+                logger.warning("не удалось отрендерить %s стр. %s (%s): %s",
+                               source_id, page, variant, exc)
                 return None
             finally:
                 if doc is not None:
                     try:
                         doc.close()
-                    except Exception:
-                        pass
+                    except Exception as exc:  # закрытие не влияет на ответ
+                        logger.debug("не удалось закрыть PDF %s: %s", source_id, exc)
 
 
 def image_url(source_id: str, page: int, variant: str = "full") -> str:

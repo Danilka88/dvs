@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import pathlib
 import threading
 from datetime import datetime, timezone
@@ -17,6 +18,7 @@ from app.core.config import settings
 
 router = APIRouter(prefix="/api/station", tags=["station"])
 
+logger = logging.getLogger(__name__)
 _lock = threading.Lock()
 _FILE = settings.cache_dir / "station.json"
 
@@ -70,8 +72,8 @@ def _load() -> dict:
         raw = json.loads(_FILE.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
             state.update({k: raw[k] for k in state if k in raw})
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as exc:
+        logger.warning("состояние станции не прочитано, беру значения по умолчанию: %s", exc)
     return state
 
 
