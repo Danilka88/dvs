@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261128a">
+<link rel="stylesheet" href="static/app.css?v=20261128b">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -479,8 +479,10 @@ async function renderCockpit(id){
     : `<button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>
        <button class="btn soft" onclick="go('#/fleet')">К парку</button>`;
   const citeBtn = (page, sid) => page
-    ? `<button class="ref" aria-label="Открыть страницу ${page}" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">стр. ${page}</button>`
-    : `<span class="ref muted">без страницы</span>`;
+    ? `<button class="ref" aria-label="Открыть страницу ${page} руководства" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">
+         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+         Открыть стр. ${page}</button>`
+    : `<span class="ref muted">Источник не указан</span>`;
 
   return `${header('cockpit')}
   <main class="cock">
@@ -537,9 +539,9 @@ async function renderCockpit(id){
                     ${c.detail?`<p class="d">${esc(c.detail)}</p>`:''}
                     <div class="mrow">
                       <p class="s"><span class="src" title="${esc(meta)}">${esc(meta)}</span>${c.scope==='vehicle'?'<span class="vbadge">Авто</span>':''}<span class="vbadge ${vClass}" title="${vTitle}">${vLabel}</span></p>
-                      ${citeBtn(c.page, c.source_id || '')}
                     </div>
                     ${nums?`<p class="nums" title="Числа, найденные в тексте страницы">На странице: <b>${esc(nums)}</b></p>`:''}
+                    ${citeBtn(c.page, c.source_id || '')}
                   </div>
                 </div>`; }).join('')
               : `<p class="muted">${status==='normal'

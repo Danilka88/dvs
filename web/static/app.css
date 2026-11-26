@@ -340,10 +340,13 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   color:var(--ink3);white-space:nowrap}
 .vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
 .vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
-.check .ref{height:44px;padding:0 12px;margin:-8px 0 -8px auto;
-  display:inline-flex;align-items:center;gap:6px;color:var(--accent-ink);font-size:16px;
-  font-weight:700;background:var(--accent-soft);border:1px solid var(--accent-line);
-  border-radius:var(--r1);cursor:pointer;white-space:nowrap;flex:none}
+.check .ref{width:100%;height:46px;margin:8px 0 0;padding:0 12px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  color:var(--accent-ink);font-size:16px;font-weight:700;background:var(--accent-soft);
+  border:1px solid var(--accent-line);border-radius:var(--r1);cursor:pointer;
+  white-space:nowrap}
+.check .ref.muted{background:var(--surface2);border-color:var(--line);color:var(--ink3);
+  cursor:default}
 .check .ref.muted{cursor:default;color:var(--ink3);font-weight:400}
 .check.done{background:var(--surface3);border-color:transparent}
 .check.done .t{color:var(--ink2)}
