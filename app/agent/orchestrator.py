@@ -213,7 +213,8 @@ def _deterministic(message: str, vehicle_id: str, session_id: str) -> dict:
     return answer
 
 
-_PAGE_REF = re.compile(r"(?:стр\.?|с\.)\s*(\d{1,4})(?!\d)", re.I)
+_PAGE_REF = re.compile(
+    r"(?:стр\.?|с\.)\s*(\d{1,4})(?:\s*[…–—-]\s*(\d{1,4}))?", re.I)
 _NUM_UNIT = re.compile(
     r"\d+(?:[.,]\d+)?(?:\s*[…–—-]\s*\d+(?:[.,]\d+)?)?\s*"
     r"(?:мм/с|кПа|МПа|бар|кгс/см2|Н·м|Нм|км|мм|°C|%|об/мин|мин|с)(?![а-яёa-z])",
@@ -257,7 +258,7 @@ def _finalize_answer(answer: str, citations: list[dict]) -> dict:
     указанными страницами. Неиспользованные источники в чипы не попадают.
     """
     citations = _dedupe_citations(citations)
-    pages = {int(n) for n in _PAGE_REF.findall(answer or "")}
+    pages = {int(n) for pair in _PAGE_REF.findall(answer or "") for n in pair if n}
     if pages:
         relevant = [c for c in citations if int(c["page"]) in pages]
         if relevant:

@@ -908,6 +908,11 @@ def t_chat_citations() -> None:
           "span": "на изменяющемся интервале 2000…3000 об/мин"}])
     check(rng["validation"]["numbers_ok"] is True,
           f"диапазон чисел ошибочно признан неподтверждённым: {rng['validation']}")
+    span_cites = [{"source_id": "a", "manual": "A", "page": 142, "span": "текст"},
+                  {"source_id": "a", "manual": "A", "page": 143, "span": "текст"}]
+    span = orchestrator._finalize_answer("См. стр. 142–143.", span_cites)
+    check([c["page"] for c in span["citations"]] == [142, 143],
+          f"диапазон страниц потерял вторую страницу: {span['citations']}")
 
 
 # ---------------------------------------------------------------- 10. старый контур

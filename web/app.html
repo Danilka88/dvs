@@ -2286,10 +2286,15 @@ function linkChatPages(html, m){
     if(sid && c.page) byPage[Number(c.page)]=sid;
   });
   if(!Object.keys(byPage).length) return html;
-  return html.replace(/(?:стр\.?|с\.)\s*(\d{1,4})(?!\d)/gi,(all,num)=>{
-    const sid=byPage[Number(num)];
-    if(!sid) return all;
-    return `<button class="chat-inline-ref" type="button" title="Открыть страницу ${num}" onclick="closeDlg();openDoc('${esc(sid)}',${Number(num)})">${all}</button>`;
+  const btn=(num,label)=>`<button class="chat-inline-ref" type="button" title="Открыть страницу ${num}" onclick="closeDlg();openDoc('${esc(byPage[num])}',${Number(num)})">${label}</button>`;
+  return html.replace(/((?:стр\.?|с\.)\s*)(\d{1,4})(?:\s*([…–—-])\s*(\d{1,4}))?/gi,(all,prefix,a,dash,b)=>{
+    const first=byPage[Number(a)];
+    const second=b?byPage[Number(b)]:'';
+    if(!first && !second) return all;
+    const left=first?btn(a,prefix+a):prefix+a;
+    if(!b) return left;
+    const right=second?btn(b,b):b;
+    return `${left}${dash||'–'}${right}`;
   });
 }
 function chatFormat(text){
