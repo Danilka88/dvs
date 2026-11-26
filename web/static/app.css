@@ -463,27 +463,46 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .docs-status svg{flex:none}
 
 /* -------------------------------------------------------------- панель низа */
-.actions{
-  flex:none;display:flex;align-items:center;gap:12px;
-  height:var(--act-h);padding:0 var(--pad);
-  background:var(--card);border-top:1px solid var(--line);min-width:0;overflow:hidden;
-}
-.actions .btn{flex:none}
-  border-radius:999px;background:var(--risk-mid-soft);border:1px solid var(--risk-mid-line);
-  color:var(--risk-mid);font-size:16px;font-weight:700;line-height:1}
-.composer{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:240px}
-.composer .input{flex:1 1 auto;min-width:0;height:56px}
-.send,.mic{width:56px;height:56px;flex:none;border-radius:var(--r2);display:grid;place-items:center;
+.actions{flex:none;display:flex;align-items:center;gap:10px;min-height:var(--act-h);
+  padding:8px var(--pad);background:var(--card);border-top:1px solid var(--line);min-width:0}
+.actions-left{display:flex;align-items:center;gap:8px;flex:none}
+.actions-left .btn{height:48px;padding:0 16px}
+.askbar{flex:1 1 auto;min-width:220px;display:flex;align-items:center;gap:4px;
+  height:52px;padding:0 4px 0 12px;border:1px solid var(--line2);border-radius:999px;
+  background:var(--surface2);transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.askbar:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ask-ico{color:var(--ink3);flex:none}
+.ask-input{flex:1 1 auto;min-width:0;height:100%;padding:0 6px;border:0;background:transparent;
+  font-family:inherit;font-size:16px;color:var(--ink)}
+.ask-input:focus{outline:none}
+.send,.mic{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;
   cursor:pointer;padding:0}
 .send{border:1px solid var(--accent);background:var(--accent);color:#fff}
-.mic{border:1px solid var(--line2);background:var(--card);color:var(--ink2);font-size:20px}
+.mic{border:1px solid var(--line2);background:var(--card);color:var(--ink2)}
 @media (hover:hover){
   .send:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
   .mic:hover{background:var(--surface3)}
 }
-.cost{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cost-label{font-size:16px;color:var(--ink3);white-space:nowrap}
-
+.actions-meta{display:flex;align-items:center;gap:10px;flex:none}
+.cost-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;
+  border-radius:999px;background:var(--surface2);border:1px solid var(--line);
+  color:var(--ink3);font-size:16px;white-space:nowrap}
+.cost-chip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.footer-links{display:flex;align-items:center;gap:4px}
+.footer-links .link{min-height:44px;padding:0 6px;display:inline-flex;align-items:center;font-size:16px}
+@media (max-width:1100px){
+  .cost-chip{display:none}
+}
+@media (max-width:700px){
+  #app{padding-bottom:176px}
+  .actions{position:fixed;left:0;right:0;bottom:0;z-index:20;flex-wrap:wrap;gap:8px;padding:8px}
+  .actions-left{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .actions-left .btn{width:100%;padding:0 8px}
+  .actions-left .btn.soft{display:none}
+  .askbar{order:3;width:100%;height:50px;min-width:0}
+  .actions-meta{order:4;width:100%;justify-content:flex-end}
+  .footer-links .link{min-height:44px}
+}
 /* ------------------------------------------------------------------- визард */
 .steps{display:flex;gap:8px;margin:16px 0}
 .step{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:var(--r2);
@@ -523,6 +542,7 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   header.top{position:sticky;top:0;z-index:30}
   .cock{display:flex;flex-direction:column;overflow:visible;padding:var(--pad)}
   .cock .col.rail{order:-1}
+  .rail-diagnosis .verdict-actions{display:none}
   .card.work,.card.side{display:block;overflow:visible}
   .bottom-grid{display:block}
   .checks{padding:12px var(--pad);border-bottom:1px solid var(--line)}
@@ -531,9 +551,9 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .reader{display:block;overflow:visible;padding:var(--pad)}
   .reader > .card{overflow:visible;margin-bottom:12px}
   .docpage{overflow:visible}
-  .actions{position:sticky;bottom:0;z-index:20;height:auto;padding:8px var(--pad);
-    background:var(--card);flex-wrap:wrap}
-  .composer{flex:1 1 100%;min-width:0}
+  #app{padding-bottom:120px}
+  .actions{position:fixed;left:0;right:0;bottom:0;z-index:20;height:auto;
+    padding:8px var(--pad);background:var(--card);flex-wrap:wrap}
   .modes{grid-template-columns:1fr}
   .form{grid-template-columns:1fr}
   .row{grid-template-columns:1fr auto}
@@ -715,3 +735,5 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
     line-height:1.3;padding:10px 12px}
   .chat-compose{padding:8px 10px}
 }
+
+@media(max-width:700px){#app{padding-bottom:176px}}
