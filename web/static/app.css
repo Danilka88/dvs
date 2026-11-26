@@ -344,9 +344,9 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
 .check-actions{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,2fr);
   gap:8px;margin-top:8px}
 .check-result-btn{height:48px;padding:0 12px;display:inline-flex;align-items:center;
-  justify-content:center;gap:8px;border-radius:var(--r1);border:1px solid var(--accent);
-  background:var(--accent);color:#fff;font-family:inherit;font-size:16px;font-weight:750;
-  cursor:pointer;white-space:nowrap;box-shadow:0 6px 14px -10px rgba(30,64,175,.9)}
+  justify-content:center;gap:8px;border-radius:var(--r1);border:1px solid var(--accent-line);
+  background:var(--card);color:var(--accent-ink);font-family:inherit;font-size:16px;
+  font-weight:650;cursor:pointer;white-space:nowrap}
 .check-help-btn{height:48px;padding:0 6px;display:inline-flex;align-items:center;
   justify-content:center;gap:6px;border-radius:var(--r1);cursor:pointer;white-space:normal;
   text-align:center;line-height:1.1;
