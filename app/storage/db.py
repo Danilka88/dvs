@@ -62,7 +62,18 @@ CREATE TABLE IF NOT EXISTS requests (
 CREATE TABLE IF NOT EXISTS feedback (
   id TEXT PRIMARY KEY, vehicle_id TEXT, diagnosis_id TEXT, payload TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS inspection_runs (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, session_id TEXT, diagnosis_id TEXT,
+  mode TEXT, outcome TEXT, duration_ms INTEGER, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS inspection_requests (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, status TEXT, created_at TEXT, updated_at TEXT
+);
 """
+
+# Один запуск проверки на машину: двойной клик и две вкладки не должны
+# порождать два диагноза по одной и той же записи ML.
+inspection_lock = threading.Lock()
 
 
 def now() -> str:
@@ -160,3 +171,55 @@ def get_diagnosis(diagnosis_id: str) -> dict | None:
         return None
     row["blocks"] = blocks
     return row
+
+
+def diagnosis_for_session(vehicle_id: str, session_id: str) -> dict | None:
+    """Заключение, уже построенное по этой записи ML (любой режим — демо или боевой)."""
+    row = one(
+        "SELECT id FROM diagnoses WHERE vehicle_id=? AND inspection_id IN (?,?)"
+        " ORDER BY created_at DESC LIMIT 1",
+        (vehicle_id, f"v6-{session_id}", f"demo-{session_id}"),
+    )
+    return get_diagnosis(row["id"]) if row else None
+
+
+def save_inspection_run(*, vehicle_id: str, session_id: str, diagnosis_id: str,
+                        mode: str, outcome: str, duration_ms: int) -> None:
+    execute(
+        "INSERT INTO inspection_runs (id,vehicle_id,session_id,diagnosis_id,mode,outcome,duration_ms,created_at)"
+        " VALUES (?,?,?,?,?,?,?,?)",
+        (new_id("run"), vehicle_id, session_id, diagnosis_id, mode, outcome,
+         int(duration_ms), now()),
+    )
+
+
+def pending_inspection_request(vehicle_id: str) -> dict | None:
+    return one(
+        "SELECT * FROM inspection_requests WHERE vehicle_id=? AND status='pending'"
+        " ORDER BY created_at DESC LIMIT 1",
+        (vehicle_id,),
+    )
+
+
+def create_inspection_request(vehicle_id: str) -> tuple[dict, bool]:
+    """Идемпотентно: у машины не может быть двух ожидающих запросов."""
+    with inspection_lock:
+        existing = pending_inspection_request(vehicle_id)
+        if existing:
+            return existing, False
+        rid, ts = new_id("irq"), now()
+        execute(
+            "INSERT INTO inspection_requests (id,vehicle_id,status,created_at,updated_at)"
+            " VALUES (?,?,?,?,?)",
+            (rid, vehicle_id, "pending", ts, ts),
+        )
+        return {"id": rid, "vehicle_id": vehicle_id, "status": "pending",
+                "created_at": ts, "updated_at": ts}, True
+
+
+def complete_inspection_requests(vehicle_id: str) -> None:
+    execute(
+        "UPDATE inspection_requests SET status='done', updated_at=?"
+        " WHERE vehicle_id=? AND status='pending'",
+        (now(), vehicle_id),
+    )

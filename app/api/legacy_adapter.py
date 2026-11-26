@@ -416,6 +416,7 @@ def fleet_items() -> list[dict]:
         last = latest_session(row["id"])
         item = dict(row)
         item["last_diagnosis"] = None
+        item["inspection_request"] = db.pending_inspection_request(row["id"])
         if last:
             status = last["status"]
             lead = ("Значимых отклонений не обнаружено." if status == "normal"
@@ -443,6 +444,7 @@ def vehicle_payload(vehicle_id: str) -> dict | None:
         "SELECT * FROM sessions WHERE vehicle_id=? ORDER BY checked_at DESC", (vehicle_id,))
     vehicle["documents"] = manual_documents(vehicle)
     vehicle["history"] = []
+    vehicle["inspection_request"] = db.pending_inspection_request(vehicle_id)
     vehicle["tickets"] = db.rows("SELECT ticket_id, session_id, created_at FROM tickets"
                                  " WHERE vehicle_id=? ORDER BY created_at DESC", (vehicle_id,))
     return vehicle

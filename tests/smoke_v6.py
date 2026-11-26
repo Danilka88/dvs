@@ -650,6 +650,71 @@ def t_orchestrator() -> None:
         settings.llm_base_url, settings.llm_api_key, settings.mode = backup
 
 
+# ---------------------------------------------------------------- 9b. запуск проверки
+
+def t_run_inspection() -> None:
+    vehicle = last_with("anomaly")
+    url = "/api/inspections/run"
+    body = {"vehicle_id": vehicle["id"], "demo": True}
+
+    first = ok(client.post(url, json=body), label="POST /api/inspections/run (создание)")
+    check(first["blocks"]["session_id"] == vehicle["session_id"],
+          "run: заключение собрано не по последней записи")
+    check(first["reused"] is False and first["updated"] is False,
+          f"run: первый запуск помечен reused={first['reused']} updated={first['updated']}")
+    check(first["checks"] == len(first["blocks"].get("checklist") or []),
+          "run: счётчик проверок расходится с чек-листом")
+
+    again = ok(client.post(url, json=body), label="POST /api/inspections/run (повтор)")
+    check(again["reused"] is True, "run: повторный запуск не переиспользовал заключение")
+    check(again["diagnosis_id"] == first["diagnosis_id"],
+          "run: повторный запуск создал второй диагноз")
+
+    forced = ok(client.post(url, json={**body, "force": True}),
+                label="POST /api/inspections/run (пересборка)")
+    check(forced["reused"] is False and forced["updated"] is True,
+          f"run: пересборка помечена reused={forced['reused']} updated={forced['updated']}")
+    check(forced["diagnosis_id"] == first["diagnosis_id"],
+          "run: пересборка создала дубль диагноза")
+    check(db.one("SELECT COUNT(*) AS n FROM diagnoses WHERE vehicle_id=?", (vehicle["id"],))["n"] == 1,
+          "run: у машины больше одного диагноза на запись")
+
+    runs = db.rows("SELECT outcome FROM inspection_runs WHERE vehicle_id=? ORDER BY created_at",
+                   (vehicle["id"],))
+    check([r["outcome"] for r in runs] == ["created", "reused", "updated"],
+          f"run: журнал запусков {[r['outcome'] for r in runs]}")
+
+
+def t_inspection_request_without_ml() -> None:
+    vid = "no-ml-test"
+    db.save_vehicle({"id": vid, "name": "Машина без ML", "plate": "Т001ТТ01",
+                     "engine": "ЗМЗ-40905.10"})
+    response = client.post("/api/inspections/run", json={"vehicle_id": vid, "demo": True})
+    check(response.status_code == 409, f"run без ML: {response.status_code}, а не 409")
+    detail = response.json().get("detail") or {}
+    check(detail.get("code") == "no_session", f"run без ML: код {detail.get('code')}")
+    check(not response.json().get("blocks"), "run без ML: вернул заключение без записи")
+
+    created = ok(client.post(f"/api/vehicles/{vid}/inspection-requests"),
+                 label="POST /api/vehicles/{id}/inspection-requests")
+    check(created["created"] is True and created["status"] == "pending",
+          f"запрос проверки: {created}")
+    repeat = ok(client.post(f"/api/vehicles/{vid}/inspection-requests"),
+                label="повторный запрос проверки")
+    check(repeat["created"] is False and repeat["request_id"] == created["request_id"],
+          "запрос проверки не идемпотентен")
+
+    card = ok(client.get(f"/api/vehicles/{vid}"), label="GET /api/vehicles/{id}")
+    check((card.get("inspection_request") or {}).get("status") == "pending",
+          "в карточке машины нет ожидающего запроса проверки")
+    fleet = ok(client.get("/api/vehicles"), label="GET /api/vehicles (парк)")
+    item = next((v for v in fleet["items"] if v["id"] == vid), {})
+    check((item.get("inspection_request") or {}).get("status") == "pending",
+          "в строке парка нет ожидающего запроса проверки")
+    check(db.rows("SELECT * FROM inspection_runs WHERE vehicle_id=? AND outcome='no_session'", (vid,)),
+          "отказ без записи ML не попал в журнал")
+
+
 # ---------------------------------------------------------------- 10. старый контур
 
 def t_legacy_contour() -> None:
@@ -937,6 +1002,8 @@ TESTS = (
     t_page_summary_fleet,
     t_import_idempotent,
     t_orchestrator,
+    t_run_inspection,
+    t_inspection_request_without_ml,
     t_legacy_contour,
     t_chief_and_knowledge,
     t_engine_documents,

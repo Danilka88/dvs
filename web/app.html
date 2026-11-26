@@ -37,6 +37,10 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 .doc-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .doc-btn .go{font-size:16px;font-weight:650;color:var(--accent-ink);white-space:nowrap}
 .state-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.run-state{display:flex;flex-direction:column;align-items:center;gap:10px}
+.spinner{width:44px;height:44px;border-radius:50%;border:4px solid var(--line2);
+  border-top-color:var(--accent);animation:spin .9s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
 .recap{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .recap .doc{min-height:52px}
 .req-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;
@@ -79,6 +83,8 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
   .tab{padding:0 8px}
   .tab:last-child{grid-column:1 / -1}
   .verdict-actions .btn{flex:1 1 45%}
+  .actions-left{grid-template-columns:1fr 1fr}
+  .actions-left .btn.run-inline{display:inline-flex}
 }
 @media (max-width:420px){
   header.top .brand-name{font-size:16px}
@@ -92,6 +98,7 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 <script>
 const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: [], vehicle: null,
            diagnosisId: null, blocks: null, tab: 'verdict', done: {}, doneFor: null, extraChecks: [],
+           running: null, requesting: null,
            wizard: {step:1, data:{}, files:[], info:null}};
 
 /* ---------------------------------------------------------------- utils */
@@ -143,17 +150,27 @@ function toast(t){ const el=document.createElement('div'); el.className='toast';
   document.body.appendChild(el); setTimeout(()=>el.remove(), 2600); }
 async function api(path, options={}){
   const r = await fetch(path, {headers:{'Content-Type':'application/json'}, ...options});
-  if(!r.ok){ throw new Error('HTTP '+r.status+': '+(await r.text()).slice(0,180)); }
-  return r.json();
+  const text = await r.text();
+  if(!r.ok){
+    let message = text.slice(0,180), code = '';
+    try{
+      const body = JSON.parse(text);
+      const detail = body && body.detail !== undefined ? body.detail : body;
+      if(typeof detail === 'string'){ message = detail; }
+      else if(detail && typeof detail === 'object'){
+        message = detail.message || detail.detail || message;
+        code = detail.code || '';
+      }
+    }catch(e){ /* не JSON — оставляем текст ответа */ }
+    const err = new Error(message);
+    err.status = r.status; err.code = code;
+    throw err;
+  }
+  return text ? JSON.parse(text) : {};
 }
 function relTime(iso){ if(!iso) return ''; const d=new Date(iso); return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
 const riskWord = r => ({high:'высокий', medium:'средний', low:'низкий'}[r] || r || '—');
 const rub = v => (Number(v)||0).toFixed(2).replace('.', ',')+' ₽';
-/* Вход ML-диагностики. Отдельного интегратора осмотра в демо нет, поэтому
-   используется записанный пример осмотра; на экран числа приходят из API
-   (blocks.inspection.features → diagnosis/facts/checklist). */
-const RECORDED_INSPECTION = {vibration_mm_s:7.8, oil_pressure_kpa:210,
-  compression_bar:[24.1,23.8,22.9,24.0], coolant_temp_c:96, noise_db:88};
 const num = v => Number(v||0).toLocaleString('ru-RU');
 const fmtNum = v => Number(v||0).toFixed(2).replace('.',',');
 
@@ -424,6 +441,11 @@ function fleetRows(items){
     const score=d.score!=null?Number(d.score).toFixed(2).replace('.',','):'—';
     const conf=d.confidence!=null?Math.round(d.confidence*100)+'%':'—';
     const date=(d.updated_at||'').slice(0,10);
+    const req=v.inspection_request;
+    const lead=st==='none'&&req?'Проверка запрошена · ожидает записи ML':(d.lead||'Диагноз не проводился');
+    const sub=st==='none'
+      ? (req?relTime(req.created_at):'—')
+      : `${date||'—'}${d.session_id?' · '+esc(d.session_id):''} · score ${score} · ${conf}`;
     return `<button class="fleet-row" onclick="openVehicle('${esc(v.id)}')">
       <span class="fr-main">
         <span class="fr-name">${esc(v.name||'—')} <span class="plate">${esc(v.plate||'')}</span>${v.is_demo?'<span class="badge demo">демо</span>':''}</span>
@@ -432,10 +454,11 @@ function fleetRows(items){
       <span class="fr-status">
         <span class="chip status ${st}">${STATUS_LABEL[st]}</span>
         ${st==='anomaly'&&risk?`<span class="chip risk ${esc(risk)}">${riskWord(risk)}</span>`:''}
+        ${st==='none'&&req?'<span class="badge">запрошена</span>':''}
       </span>
       <span class="fr-check">
-        <span class="fr-lead">${esc(d.lead||'Диагноз не проводился')}</span>
-        <span class="fr-sub">${date||'—'}${d.session_id?' · '+esc(d.session_id):''} · score ${score} · ${conf}</span>
+        <span class="fr-lead">${esc(lead)}</span>
+        <span class="fr-sub">${sub}</span>
       </span>
       <span class="fr-go" aria-hidden="true">→</span>
     </button>`;
@@ -520,13 +543,11 @@ async function attachDiagnosis(id){
   }
   let created = null;
   try{
-    created = S.mode==='demo'
-      ? await api('/api/demo/run?vehicle_id='+encodeURIComponent(id), {method:'POST'})
-      : await api('/api/inspections', {method:'POST', body: JSON.stringify({
-          vehicle_id:id, features:RECORDED_INSPECTION})});
+    created = await api('/api/inspections/run', {method:'POST', body: JSON.stringify({
+      vehicle_id:id, demo:S.mode==='demo'})});
   }catch(e){
     S.diagnosisId = null; S.blocks = null; S.mlDown = true;
-    S.mlError = String(e.message||e).slice(0,120);
+    S.mlError = String(e.message||e).slice(0,160);
     return;
   }
   S.diagnosisId = created.diagnosis_id; S.blocks = created.blocks || null;
@@ -544,6 +565,7 @@ async function renderCockpit(id){
     S.blocks = null; S.diagnosisId = null; S.doneFor = null; S.mlDown = false;
   }
   if(S.doneFor !== id) { S.done = {}; S.extraChecks = []; S.doneFor = id; }
+  if(S.running === id) return renderRunning(id);
   const last = currentSession();
   if(!last) return renderNoChecks(id);
   await docPageIndex();
@@ -569,10 +591,14 @@ async function renderCockpit(id){
   const score = q0 && q0.score!=null ? Number(q0.score).toFixed(2).replace('.',',') : '—';
   const risk = d.risk || 'low';
   const sessionMeta = `Проверка ${relTime(last.checked_at)}${last.session_id?' · '+esc(last.session_id):''}`;
+  const runAction = `<button class="btn run-inline" data-analytics="run-inspection"
+    onclick="runInspection('${esc(id)}',{force:true})">Провести проверку</button>`;
   const heroActions = status==='anomaly'
-    ? `<button class="btn primary" data-analytics="request-create" onclick="createRequest()">Сформировать заявку</button>
+    ? `${runAction}
+       <button class="btn primary" data-analytics="request-create" onclick="createRequest()">Сформировать заявку</button>
        <button class="btn soft" onclick="document.getElementById('checksList')?.scrollIntoView({behavior:'smooth',block:'start'})">К проверкам</button>`
-    : `<button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>
+    : `${runAction}
+       <button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>
        <button class="btn soft" onclick="go('#/fleet')">К парку</button>`;
   const citeBtn = (page, sid) => page
     ? `<button class="ref" aria-label="Открыть страницу ${page} руководства" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">
@@ -782,8 +808,8 @@ async function renderCockpit(id){
       ? `<button class="btn primary" data-analytics="request-create" onclick="createRequest()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Создать заявку</button>`
       : `<button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>`,
     status==='anomaly'
-      ? `<button class="btn soft" data-analytics="ask-agent" onclick="openClarifyChat()">Спросить агента</button>`
-      : `<button class="btn soft" onclick="go('#/fleet')">К парку</button>`,
+      ? `${runAction}<button class="btn soft" data-analytics="ask-agent" onclick="openClarifyChat()">Спросить агента</button>`
+      : `${runAction}<button class="btn soft" onclick="go('#/fleet')">К парку</button>`,
     b.cost && b.cost.rub!=null ? rub(b.cost.rub) : ''
   )}`;
 }
@@ -946,17 +972,39 @@ function repeatRecording(){
      <button class="btn" onclick="closeDlg();showVehicle()">История проверок</button>`);
 }
 function renderNoChecks(id){
+  const req = S.vehicle?.inspection_request;
+  const requesting = S.requesting === id;
+  const when = req ? relTime(req.created_at) : '';
   return `${header('cockpit')}
   <div class="page" role="main">
     <div class="empty">
-      <div class="t">Проверок ещё не было</div>
-      <p class="muted">У этой машины нет записи акустической диагностики. Без записи ML не строит вердикт: риск и причины не выдумываются.</p>
+      <div class="t">${req?'Проверка запрошена':'Проверок ещё не было'}</div>
+      <p class="muted">${req
+        ? `Запрос принят${when?' '+when:''} — ждём запись акустической диагностики от ML. Как только запись появится, здесь можно будет провести проверку.`
+        : 'У этой машины нет записи акустической диагностики. Без записи ML не строит вердикт: риск и причины не выдумываются.'}</p>
       <p class="muted" style="margin-top:6px">${esc(S.vehicle?.name||'')} · ${esc(S.vehicle?.plate||'')}${S.vehicle?.engine?' · '+esc(S.vehicle.engine):''}</p>
+      <p class="muted" style="margin-top:6px">${req
+        ? 'Кнопка «Провести проверку» появится вместе с записью.'
+        : 'Когда ML пришлёт запись, появится кнопка «Провести проверку».'}</p>
       <div class="state-actions">
-        <button class="btn primary" onclick="showVehicle()">Данные автомобиля</button>
-        <button class="btn" onclick="retryDiagnosis('${esc(id)}')">Обновить</button>
+        ${req
+          ? `<button class="btn primary" onclick="retryDiagnosis('${esc(id)}')">Обновить</button>`
+          : `<button class="btn primary" ${requesting?'disabled':''} onclick="requestInspection('${esc(id)}')">${requesting?'Запрашиваем…':'Запросить проверку'}</button>`}
+        <button class="btn" onclick="showVehicle()">Данные автомобиля</button>
         <button class="btn" onclick="go('#/fleet')">К парку</button>
       </div>
+    </div>
+  </div>`;
+}
+function renderRunning(id){
+  const v = S.vehicle || {};
+  return `${header('cockpit')}
+  <div class="page" role="main">
+    <div class="empty run-state" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <div class="t">Проверяем машину…</div>
+      <p class="muted">Строим заключение по последней записи ML и подбираем процедуры в руководстве двигателя.</p>
+      <p class="muted" style="margin-top:6px">${esc(v.name||'')} · ${esc(v.plate||'')}${v.engine?' · '+esc(v.engine):''}</p>
     </div>
   </div>`;
 }
@@ -968,7 +1016,7 @@ function renderMlDown(id){
       <p class="muted">Запись проверки есть, но сервис диагностики не ответил. Данные машины сохранены — вердикт не подменяется.</p>
       ${S.mlError?`<p class="muted" style="margin-top:6px">Ответ: ${esc(S.mlError)}</p>`:''}
       <div class="state-actions">
-        <button class="btn primary" onclick="retryDiagnosis('${esc(id)}')">Повторить разбор</button>
+        <button class="btn primary" onclick="runInspection('${esc(id)}',{force:true})">Провести проверку</button>
         <button class="btn" onclick="showVehicle()">Подробнее об авто</button>
         <button class="btn" onclick="go('#/fleet')">К парку</button>
       </div>
@@ -976,9 +1024,75 @@ function renderMlDown(id){
   </div>`;
 }
 async function retryDiagnosis(id){
-  S.blocks=null; S.diagnosisId=null; S.mlDown=false; S.doneFor=null;
-  await attachDiagnosis(id);
+  S.blocks=null; S.diagnosisId=null; S.mlDown=false; S.doneFor=null; S.running=null;
+  try{ S.vehicle = await api('/api/vehicles/'+id); }catch(e){ /* остаёмся с тем, что есть */ }
+  if(currentSession()) await attachDiagnosis(id);
   render();
+}
+
+/* Явный запуск проверки: пересобирает заключение по последней записи ML.
+   Диагноз один на сессию — повторное нажатие обновляет его, а не плодит дубли. */
+async function runInspection(id, opts={}){
+  if(S.running) return;
+  S.running = id; S.mlDown = false; S.mlError = '';
+  render();
+  let result = null, failure = null;
+  try{
+    result = await api('/api/inspections/run', {method:'POST', body: JSON.stringify({
+      vehicle_id:id, demo:S.mode==='demo', force:!!opts.force})});
+  }catch(e){ failure = e; }
+  S.running = null;
+  if(failure){
+    if(failure.code === 'check_failed'){
+      S.failedSession = currentSession();
+      render();
+      toast('Запись непригодна: нужна новая проверка');
+      return;
+    }
+    if(failure.code === 'no_session'){
+      try{ S.vehicle = await api('/api/vehicles/'+id); }catch(e){ /* без свежих данных */ }
+      render();
+      noSessionDialog(id);
+      return;
+    }
+    S.mlDown = true; S.mlError = String(failure.message||failure).slice(0,160);
+    render(); return;
+  }
+  S.blocks = result.blocks || null;
+  S.diagnosisId = result.diagnosis_id || null;
+  S.done = {}; S.extraChecks = []; S.doneFor = id;
+  try{ S.vehicle = await api('/api/vehicles/'+id); }catch(e){ /* блоки уже получены */ }
+  toast(result.reused ? 'Заключение уже построено по последней записи'
+    : result.updated ? 'Заключение пересобрано по последней записи' : 'Проверка выполнена');
+  render();
+}
+function noSessionDialog(id){
+  dialog('Провести проверку нельзя', `
+    <div class="card soft">
+      <div class="field"><label>Почему</label>
+        <div>У машины нет записи акустической диагностики. Вердикт, риск и проверки строятся только по записи ML — без неё система не выдумывает результат.</div></div>
+      <div class="field"><label>Что сделать</label>
+        <div>Запросите проверку: запрос попадёт в очередь и завершится, когда ML пришлёт запись.</div></div>
+    </div>`,
+    `<button class="btn primary" onclick="requestInspection('${esc(id)}')">Запросить проверку</button>
+     <button class="btn" onclick="closeDlg()">Понятно</button>`);
+}
+async function requestInspection(id){
+  if(S.requesting) return;
+  S.requesting = id;
+  render();
+  try{
+    const r = await api('/api/vehicles/'+id+'/inspection-requests', {method:'POST'});
+    try{ S.vehicle = await api('/api/vehicles/'+id); }catch(e){ /* статус уже известен */ }
+    closeDlg();
+    toast(r.created ? 'Проверка запрошена — ожидает записи ML' : 'Запрос уже принят');
+  }catch(e){
+    closeDlg();
+    toast('Не удалось запросить проверку: '+e.message);
+  }finally{
+    S.requesting = null;
+    render();
+  }
 }
 async function openDoc(sid, page){
   if(!sid) return toast('У документа нет идентификатора');

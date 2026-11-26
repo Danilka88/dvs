@@ -57,6 +57,8 @@ cd "AI Forge 2026 /digital-mechanic"
 
 - `GET /api/vehicles`, `GET /api/vehicles/{id}`
 - `POST /api/inspections` — вердикт по результату ML
+- `POST /api/inspections/run` — провести проверку по последней записи ML; без `force` переиспользует готовое заключение, с `force` пересобирает его на месте (без дублей)
+- `POST /api/vehicles/{id}/inspection-requests` — запросить новую запись ML, если проверки ещё не было
 - `GET /api/diagnosis/{id}`, `GET /api/vehicles/{id}/diagnosis`
 - `POST /api/requests`, `POST /api/requests/{id}/send`
 - `POST /api/chat`, `GET /api/chat/{vehicle_id}`

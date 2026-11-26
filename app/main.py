@@ -5,6 +5,7 @@ from typing import Optional
 
 import json
 import re
+import time
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -396,6 +397,113 @@ def create_inspection(payload: InspectionIn) -> dict:
         raise HTTPException(409, "у этой машины нет записи акустической диагностики")
     diagnosis_id, blocks = legacy.store(vehicle, session)
     return {"diagnosis_id": diagnosis_id, "inspection_id": f"v6-{session['session_id']}", "blocks": blocks}
+
+
+class InspectionRunIn(BaseModel):
+    vehicle_id: str = ""
+    session_id: str = ""
+    demo: bool = False
+    force: bool = False
+
+
+def _inspection_refusal(code: str, message: str) -> HTTPException:
+    return HTTPException(409, detail={"code": code, "message": message})
+
+
+def _log_inspection_run(vehicle_id: str, session_id: str, diagnosis_id: str,
+                        mode: str, outcome: str, started: float) -> int:
+    duration = int((time.monotonic() - started) * 1000)
+    db.save_inspection_run(vehicle_id=vehicle_id, session_id=session_id,
+                           diagnosis_id=diagnosis_id, mode=mode, outcome=outcome,
+                           duration_ms=duration)
+    return duration
+
+
+@app.post("/api/inspections/run")
+def run_inspection(payload: InspectionRunIn) -> dict:
+    """Провести проверку: построить (или пересобрать) заключение по записи ML.
+
+    Без `force` уже готовое заключение переиспользуется — открытие карточки не
+    плодит диагнозы. Кнопка «Провести проверку» передаёт `force=true`: тот же
+    диагноз пересобирается на месте, без дублей в истории.
+    """
+    data = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    vehicle_id = (data.get("vehicle_id") or "").strip()
+    if not vehicle_id:
+        raise HTTPException(422, "vehicle_id обязателен")
+    started = time.monotonic()
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+    if not vehicle:
+        raise HTTPException(404, "vehicle not found")
+    session_id = (data.get("session_id") or "").strip()
+    session = legacy.session_by_id(vehicle_id, session_id) if session_id \
+        else legacy.latest_session(vehicle_id)
+    if not session:
+        _log_inspection_run(vehicle_id, "", "", "demo" if data.get("demo") else "live",
+                            "no_session", started)
+        raise _inspection_refusal(
+            "no_session",
+            "У этой машины нет записи акустической диагностики: вердикт без неё не строится.")
+    if session["status"] == "check_failed":
+        _log_inspection_run(vehicle_id, session["session_id"], "",
+                            "demo" if data.get("demo") else "live", "check_failed", started)
+        raise _inspection_refusal(
+            "check_failed",
+            "Запись непригодна: ML не смог разобрать сигнал. Нужна новая запись.")
+    demo = bool(data.get("demo")) or settings.mode == "demo"
+    force = bool(data.get("force"))
+    mode = "demo" if demo else "live"
+    with db.inspection_lock:
+        stored = db.diagnosis_for_session(vehicle_id, session["session_id"])
+        fresh = stored and str((stored.get("blocks") or {}).get("session_id") or "") \
+            == session["session_id"]
+        if fresh and not force:
+            blocks = pipeline.enrich(stored["blocks"], vehicle_id)
+            db.complete_inspection_requests(vehicle_id)
+            duration = _log_inspection_run(vehicle_id, session["session_id"],
+                                           stored["id"], mode, "reused", started)
+            return {"diagnosis_id": stored["id"],
+                    "inspection_id": stored.get("inspection_id") or f"v6-{session['session_id']}",
+                    "session_id": session["session_id"], "status": session["status"],
+                    "reused": True, "updated": False, "duration_ms": duration,
+                    "checks": len(blocks.get("checklist") or []), "blocks": blocks}
+        diagnosis_id = stored["id"] if fresh else db.new_id("diag")
+        try:
+            blocks = legacy.verdict_blocks(vehicle, session, demo=demo)
+        except Exception as exc:  # noqa: BLE001 — сбой ML/индекса не должен врать вердиктом
+            _log_inspection_run(vehicle_id, session["session_id"], diagnosis_id,
+                                mode, "error", started)
+            raise HTTPException(503, detail={
+                "code": "diagnosis_failed",
+                "message": "Не удалось построить заключение: сервис диагностики не ответил."}) from exc
+        if demo:
+            blocks["cost"] = {"rub": 0.0}
+        db.save_diagnosis(diagnosis_id, f"v6-{session['session_id']}", vehicle_id, blocks)
+        db.complete_inspection_requests(vehicle_id)
+        duration = _log_inspection_run(vehicle_id, session["session_id"], diagnosis_id,
+                                       mode, "updated" if fresh else "created", started)
+        blocks = pipeline.enrich(blocks, vehicle_id)
+        return {"diagnosis_id": diagnosis_id,
+                "inspection_id": f"v6-{session['session_id']}",
+                "session_id": session["session_id"], "status": session["status"],
+                "reused": False, "updated": bool(fresh), "duration_ms": duration,
+                "checks": len(blocks.get("checklist") or []), "blocks": blocks}
+
+
+@app.post("/api/vehicles/{vehicle_id}/inspection-requests")
+def request_inspection(vehicle_id: str) -> dict:
+    """Запросить новую запись ML для машины, у которой проверки ещё не было."""
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+    if not vehicle:
+        raise HTTPException(404, "vehicle not found")
+    last = legacy.latest_session(vehicle_id)
+    if last and last["status"] != "check_failed":
+        raise HTTPException(409, detail={
+            "code": "session_exists",
+            "message": "У машины уже есть пригодная запись — нажмите «Провести проверку»."})
+    row, created = db.create_inspection_request(vehicle_id)
+    return {"request_id": row["id"], "status": row["status"],
+            "created_at": row["created_at"], "created": created}
 
 
 @app.get("/api/diagnosis/{diagnosis_id}")
