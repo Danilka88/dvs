@@ -12,8 +12,29 @@ from app.core.config import settings
 from app.rag.manuals import index
 from app.storage import db
 
-NUMBER = re.compile(r"\d{1,3}(?:[ \u00A0]\d{3})*(?:[.,]\d+)?\s?"
+NUMBER = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[ \u00A0]\d{3})+(?:[.,]\d+)?"
+                    r"|\d+(?:[.,]\d+)?)\s?"
                     r"(?:мм/с|кПа|МПа|бар|мм|Н·м|Нм|км|кгс/см2|°C)")
+
+_SPACES = re.compile(r"\s+")
+_LEAD = re.compile(r"^[\s\d.,;:()\-–—]+")
+_NUM_RUN = re.compile(r"(?:\b\d+\b[\s,.;]*){3,}")
+
+
+def _clean_action(text: str, limit: int = 180) -> str:
+    """Убирает номера пунктов и рисунков, склеивает заголовок с первым шагом."""
+    value = _SPACES.sub(" ", str(text or "")).strip()
+    value = _LEAD.sub("", value)
+    value = _NUM_RUN.sub(" ", value)
+    value = _SPACES.sub(" ", value).strip(" ,;.")
+    if "Порядок работ" in value:
+        head, tail = value.split("Порядок работ", 1)
+        tail = re.sub(r"^[\s\d.)]+", "", tail).strip()
+        value = head.rstrip(" .;:") + (": " + tail if tail else "")
+    if len(value) > limit:
+        cut = value.rfind(" ", 0, limit)
+        value = value[:cut if cut > 40 else limit].rstrip(" ,;:") + "…"
+    return value
 
 
 def manual_map() -> dict[str, str]:
@@ -233,14 +254,32 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             "bbox": None,
         })
     citation_by_page = {c["pdf_page"]: c["id"] for c in citations}
+    page_facts: dict[tuple[str, int], list[str]] = {}
     checklist = []
     for check in verdict.get("checks", []):
+        page = check["page"]
+        designation = check.get("manual", "")
+        source_id = mapping.get(designation, "")
+        key = (source_id, page)
+        if key not in page_facts:
+            citation = {"source_id": source_id, "source": designation, "pdf_page": page}
+            values = [f["value"] for f in _facts([citation])] if source_id else []
+            seen_values, unique = set(), []
+            for value in values:
+                if value not in seen_values:
+                    seen_values.add(value)
+                    unique.append(value)
+            page_facts[key] = unique[:4]
         checklist.append({
-            "action": check["text"][:120],
+            "action": _clean_action(check["text"]),
+            "full": _clean_action(check["text"], limit=400),
             "detail": "",
-            "norm": "по руководству",
-            "page": check["page"],
-            "citation_id": citation_by_page.get(check["page"]),
+            "norm": "",
+            "numbers": page_facts[key],
+            "source": designation,
+            "source_id": source_id,
+            "page": page,
+            "citation_id": citation_by_page.get(page),
             "minutes": 10,
             "verified": check.get("numbers_verified"),
         })

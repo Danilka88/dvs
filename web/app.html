@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126b">
+<link rel="stylesheet" href="static/app.css?v=20261126d">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -482,8 +482,8 @@ async function renderCockpit(id){
     : `<button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>
        <button class="btn soft" onclick="go('#/fleet')">К парку</button>`;
   const citeBtn = (page, sid) => page
-    ? `<button class="ref" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">стр. ${page}</button>`
-    : '<span class="ref muted">без страницы</span>';
+    ? `<button class="ref" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">Открыть стр. ${page}</button>`
+    : '<span class="ref muted">Источник не указан</span>';
 
   return `${header('cockpit')}
   <main class="cock">
@@ -541,15 +541,23 @@ async function renderCockpit(id){
               <button class="link" onclick="showTrace()">Как агент это получил</button>
             </div>
             <div class="checklist" id="checksList">
-              ${checks.length ? checks.map((c,i)=>{ const cite=citeFor(c); const checked=!!(S.done[c.action] || c.done);
+              ${checks.length ? checks.map((c,i)=>{ const checked=!!(S.done[c.action] || c.done);
+                const nums=(c.numbers||[]).slice(0,3).join(' · ');
+                const vLabel = c.verified===true ? 'числа сверены'
+                  : c.verified===false ? 'сверьте числа' : 'без числовых нормативов';
+                const vClass = c.verified===true ? 'ok' : c.verified===false ? 'mid' : '';
+                const meta = [c.source, c.page ? 'стр. '+c.page : ''].filter(Boolean).join(' · ');
+                const full = c.full || c.action || '';
+                const long = full.length > 120;
                 return `<div class="check${checked?' done':''}" data-i="${i}" data-page="${c.page||''}">
                   <button class="cb${checked?' on':''}" type="button" aria-pressed="${checked}" aria-label="${esc(c.action)} — отметить выполненным" data-analytics="check-toggle" onclick="toggleCheck(this)"><span class="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
                   <div class="what">
-                    <p class="t" title="${esc(c.action)}">${esc(c.action)}</p>
-                    <p class="s">${esc(c.detail||'')}</p>
+                    <p class="t" title="${esc(full)}">${esc(full)}</p>
+                    ${long?`<button class="link more" type="button" aria-expanded="false" onclick="toggleCheckText(this)">Показать полностью</button>`:''}
+                    <p class="s"><span class="src">${esc(meta||'Руководство не указано')}</span><span class="vbadge ${vClass}">${vLabel}</span></p>
+                    ${nums?`<p class="nums" title="Числа, найденные в тексте страницы">На странице: <b>${esc(nums)}</b></p>`:''}
                   </div>
-                  <span class="norm"><span>Норма</span><b>${esc(c.norm)}</b></span>
-                  ${citeBtn(c.page, (cite&&cite.source_id) || modelSource())}
+                  ${citeBtn(c.page, c.source_id || '')}
                 </div>`; }).join('')
               : `<p class="muted">${status==='normal'
                   ? 'Проверок не требуется: отклонений не выявлено.'
@@ -824,6 +832,14 @@ async function showRequests(){
       <p class="muted">Заявка формируется из карточки машины со статусом «Отклонение». Для «Нормы» и «Сбоя проверки» кнопки заявки нет.</p>
     </div>`,
     `<button class="btn primary" onclick="closeDlg()">Закрыть</button>`);
+}
+
+function toggleCheckText(btn){
+  const row = btn.closest('.check');
+  if(!row) return;
+  const open = row.classList.toggle('open');
+  btn.textContent = open ? 'Свернуть' : 'Показать полностью';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
 function toggleQuote(btn){

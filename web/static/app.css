@@ -285,8 +285,8 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .checklist::-webkit-scrollbar{width:8px}
 .checklist::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px}
-.check{display:grid;grid-template-columns:44px minmax(0,1fr) 122px auto;gap:4px;align-items:center;
-  flex:none;min-height:48px;padding:4px 6px;background:var(--card);
+.check{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:start;
+  flex:none;min-height:56px;padding:8px 8px;background:var(--card);
   border:1px solid var(--line3);border-radius:var(--r2);
   transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
 .cb{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;
@@ -297,20 +297,24 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
 .cb.on .box{background:var(--accent);border-color:var(--accent);color:#fff}
 .check .what{min-width:0}
-.check .t{font-size:16px;font-weight:650;line-height:1.2;color:var(--ink);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.check .s{font-size:16px;color:var(--ink3);line-height:1.25}
-.check .norm{display:flex;flex-direction:column;align-items:flex-end;min-width:0;
-  font-size:16px;line-height:1.2;color:var(--ink3);font-variant-numeric:tabular-nums;
-  white-space:nowrap}
-.check .norm b{color:var(--ink);font-weight:700}
-.check .ref{height:44px;padding:0 2px 0 8px;display:inline-flex;align-items:center;
+.check .t{font-size:16px;font-weight:650;line-height:1.3;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.check .s{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;
+  font-size:16px;color:var(--ink3);line-height:1.25}
+.check .nums{margin-top:3px;font-size:16px;color:var(--ink2);line-height:1.3}
+.check .nums b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.vbadge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:999px;
+  font-size:15px;font-weight:600;border:1px solid var(--line2);background:var(--surface3);
+  color:var(--ink3);white-space:nowrap}
+.vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
+.vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
+.check .ref{height:44px;padding:0 4px;display:inline-flex;align-items:center;align-self:center;
   color:var(--accent-ink);font-size:16px;font-weight:600;background:none;border:0;
-  cursor:pointer;white-space:nowrap;flex:none;margin:-3px 0}
+  cursor:pointer;white-space:nowrap;flex:none}
 .check .ref.muted{cursor:default;color:var(--ink3);font-weight:400}
 .check.done{background:var(--surface3);border-color:transparent}
 .check.done .t{color:var(--ink2)}
-.check.done .s,.check.done .norm,.check.done .norm b{color:var(--ink3)}
+.check.done .s,.check.done .nums,.check.done .nums b{color:var(--ink3)}
 .checks-hint{flex:none;font-size:16px;line-height:1.3;color:var(--ink2);padding:6px 0 6px;
   border-top:1px solid var(--line3);margin-top:4px}
 .checks-hint b{color:var(--ink)}
@@ -489,8 +493,8 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .diagnosis{padding:12px}
   .dx-lead{font-size:20px}
   .check{grid-template-columns:44px minmax(0,1fr);row-gap:2px;padding:6px}
+  .check{grid-template-columns:44px minmax(0,1fr)}
   .check .cb{grid-row:1 / span 2}
-  .check .norm{grid-column:2;flex-direction:row;align-items:baseline;gap:4px}
   .check .ref{grid-column:2;justify-self:start;margin:0;padding:0}
   .cause{grid-template-columns:22px minmax(0,1fr) auto}
   .cause .name{white-space:normal}
@@ -530,3 +534,8 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .trace-step{grid-template-columns:minmax(0,1fr)}
   .trace-num{display:none}
 }
+
+/* раскрытие длинной инструкции в чек-листе */
+.check.open .t{-webkit-line-clamp:unset;display:block;overflow:visible}
+.check .more{height:44px;padding:0;margin:2px 0 -10px;align-self:flex-start;
+  font-size:16px;font-weight:600;color:var(--accent-ink);background:none;border:0;cursor:pointer}
