@@ -160,6 +160,32 @@ def _score_sentence(sentence: str, keywords: set[str]) -> int:
     return score
 
 
+ACTION_STEMS = ("провер", "замен", "осмотр", "снят", "установ", "очист", "прочист",
+                "отрегулир", "затян", "подтян", "замер", "промы", "проду", "подсоедин",
+                "устран", "слит", "залить", "смаз", "осмотреть")
+BAD_START = ("продолжение таблицы", "таблица", "причины неисправности",
+             "способ устранения", "основные параметры", "общие сведения",
+             "технические характеристики", "предисловие")
+
+
+def _actionable(text: str) -> bool:
+    """Пункт чек-листа должен быть действием, а не заголовком таблицы."""
+    low = text.strip().lower()
+    if not low or low.startswith(BAD_START):
+        return False
+    if any(bad in low for bad in ("продолжение таблицы", "причины неисправности",
+                                  "способ устранения")):
+        return False
+    letters = [ch for ch in text if ch.isalpha()]
+    if letters and sum(ch.isupper() for ch in letters) / len(letters) > 0.65:
+        return False
+    positions = [low.find(stem) for stem in ACTION_STEMS if stem in low]
+    if not positions:
+        return False
+    # действие должно стоять в начале фразы, а не в конце табличного абзаца
+    return min(positions) <= 70
+
+
 def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: int = 5,
                 vehicle_id: str = "") -> list[dict]:
     keywords = keywords or set()
@@ -167,6 +193,8 @@ def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: i
     for chunk in evidence:
         own = bool(vehicle_id and chunk.get("vehicle_id") == vehicle_id)
         for sentence in _sentences(chunk["text"]):
+            if not _actionable(sentence):
+                continue
             score = _score_sentence(sentence, keywords)
             if own and score > 0:
                 score += 3  # документ этой машины важнее общего руководства
