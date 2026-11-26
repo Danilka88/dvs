@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261129a">
+<link rel="stylesheet" href="static/app.css?v=20261129e">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -39,17 +39,14 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 .state-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .recap{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .recap .doc{min-height:52px}
-.chat-cites{display:flex;flex-direction:column;gap:4px;margin-top:8px;
-  border-top:1px solid var(--line3);padding-top:6px}
-.chat-cites .link{min-height:44px;text-align:left;white-space:normal}
-.chat-msg{font-size:16px;line-height:1.45;white-space:pre-wrap}
 .req-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;
   padding:8px 10px;border:1px solid var(--line);border-radius:var(--r2);min-height:52px}
 .req-row .n{font-weight:700;font-size:16px}
 #dlgRoot [role="dialog"]{min-width:0;max-width:calc(100vw - 24px)}
 #dlgRoot [role="dialog"] > *{min-width:0}
 #dlgRoot [role="dialog"] .btn{white-space:normal;text-align:center;max-width:100%}
-#dlgRoot [role="dialog"] .chat-cites .link{white-space:normal}
+#dlgRoot .chat-drawer{max-width:100vw}
+
 
 @media (max-width:1100px){
   .verdict-actions{display:flex}
@@ -1756,56 +1753,96 @@ function chatCitationSource(c){
   const d=docs.find(x=>x.title===c.title) || docs.find(x=>x.source_id===c.manual) || docs.find(x=>x.id===c.manual);
   return d?d.source_id:'';
 }
+function chatFormat(text){
+  let s=esc(text||'');
+  s=s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+  s=s.replace(/^###\s*(.+)$/gm,'<div class="ch-h">$1</div>');
+  s=s.replace(/^[-•]\s*(.+)$/gm,'<div class="ch-li">• $1</div>');
+  s=s.replace(/^(\d+)\.\s+(.+)$/gm,'<div class="ch-li"><b>$1.</b> $2</div>');
+  s=s.replace(/\n/g,'<br>');
+  return s;
+}
 function chatCites(m){
-  const cites=(m.citations||[]);
+  const seen=new Set();
+  const cites=(m.citations||[]).filter(c=>{
+    const key=`${c.manual||c.title}|${c.page}`;
+    if(seen.has(key)) return false;
+    seen.add(key); return true;
+  });
   if(!cites.length) return '';
-  return `<div class="chat-cites">${cites.map((c,i)=>{
+  return `<div class="chat-cites">${cites.map(c=>{
     const sid=chatCitationSource(c);
-    const label=`${esc(c.manual||c.title||'документ')}, стр. ${esc(c.page)}`;
+    const label=`${esc(c.manual||c.title||'документ')} · стр. ${esc(c.page)}`;
     return sid
-      ? `<button class="link" onclick="closeDlg();openDoc('${esc(sid)}',${Number(c.page)||1})">${label}</button>`
-      : `<span class="muted">${label}</span>`;
+      ? `<button class="chat-cite" onclick="closeDlg();openDoc('${esc(sid)}',${Number(c.page)||1})">${label}</button>`
+      : `<span class="chat-cite muted">${label}</span>`;
   }).join('')}</div>`;
 }
+function chatMessage(m){
+  if(m.role==='user'){
+    return `<div class="chat-row user"><div class="bubble user">${chatFormat(m.text)}</div></div>`;
+  }
+  return `<div class="chat-row agent"><span class="chat-avatar" aria-hidden="true">AI</span>
+    <div class="bubble agent">${chatFormat(m.text)}${chatCites(m)}</div></div>`;
+}
 function renderChat(prefill){
-  const list = S.chat.map(m=>`<div class="card ${m.role==='user'?'soft':''}" style="padding:10px 12px">
-    <div class="muted" style="font-size:16px">${m.role==='user'?'Вы':'Агент'}${m.demo?' · демо, без модели':''}</div>
-    <div class="chat-msg">${esc(m.text)}</div>${m.role==='agent'?chatCites(m):''}</div>`).join('')
-    || '<p class="muted">Спросите про причины, проверки или источник чисел.</p>';
+  if(!S.vehicle) return;
+  const title=`Агент · ${S.vehicle.name||''}${S.vehicle.plate?' '+S.vehicle.plate:''}`;
+  const list=S.chat.map(chatMessage).join('') || `<div class="chat-empty">
+    <b>Спросите по этой машине</b>
+    <p>Агент ищет в руководстве двигателя и документах машины, отвечает со ссылками на страницы.</p></div>`;
+  const busy=S.chatBusy?`<div class="chat-row agent"><span class="chat-avatar" aria-hidden="true">AI</span>
+    <div class="bubble agent typing"><i></i><i></i><i></i><span>Ищу ответ по документам…</span></div></div>`:'';
   const d=S.blocks?.diagnosis||{};
   const problem=(d.lead||'').trim();
   const first=(S.blocks?.checklist||[])[0]?.action||'';
-  const quick = [
+  const quick=[
     problem?`Почему «${problem.slice(0,48)}»?`:'Почему такой вывод?',
     first?`Как проверить: ${first.slice(0,44)}?`:'Что проверить первым?',
     'Откуда цифры и страницы?'
-  ].map(q=>`<button class="btn soft sm" data-q="${esc(q)}" onclick="sendChat(this.dataset.q)">${esc(q)}</button>`).join(' ');
-  dialog('Агент · '+esc(S.vehicle.name||''),
-    `<div id="chatList" role="log" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">${list}</div>
-     <div style="display:flex;gap:8px;flex-wrap:wrap">${quick}</div>`,
-    `<input class="input" id="chatInput" style="flex:1" placeholder="Написать агенту…"
-        onkeydown="if(event.key==='Enter')sendChat(this.value)">
-     <button class="btn primary" onclick="sendChat(document.getElementById('chatInput').value)">Отправить</button>`);
-  if(prefill) sendChat(prefill).then(()=>{ const box=$('chatList'); if(box) box.scrollTop=box.scrollHeight; });
+  ].map(q=>`<button class="chat-q" data-q="${esc(q)}" onclick="sendChat(this.dataset.q)">${esc(q)}</button>`).join('');
+  $('dlgRoot').innerHTML=`<div class="chat-backdrop" onclick="if(event.target===this)closeDlg()">
+    <aside class="chat-drawer" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+      <header class="chat-head">
+        <span class="chat-avatar" aria-hidden="true">AI</span>
+        <div class="chat-id"><h3 id="chatTitle">${esc(title)}</h3>
+          <p>Руководство двигателя и документы машины${S.mode==='demo'?' · демо, без модели':''}</p></div>
+        <button class="btn sm ghost icon" onclick="closeDlg()" aria-label="Закрыть чат" title="Закрыть">×</button>
+      </header>
+      <div class="chat-thread" id="chatList" role="log" aria-live="polite">${list}${busy}</div>
+      <div class="chat-quick">${quick}</div>
+      <div class="chat-compose">
+        <textarea id="chatInput" rows="1" placeholder="Вопрос по машине…"
+          onkeydown="chatKey(event)" aria-label="Сообщение агенту"
+          oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'"></textarea>
+        <button class="btn primary chat-send" id="chatSend" onclick="sendChat(document.getElementById('chatInput').value)"
+          ${S.chatBusy?'disabled':''}>Отправить</button>
+      </div>
+    </aside></div>`;
+  const box=$('chatList'); if(box) box.scrollTop=box.scrollHeight;
+  const input=$('chatInput'); if(input && !S.chatBusy){ input.focus(); }
+  if(prefill) sendChat(prefill);
 }
-
+function chatKey(e){
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendChat(e.target.value); }
+}
 async function sendChat(text){
-  text = (text||'').trim();
-  if(!text) return;
+  text=(text||'').trim();
+  if(!text || S.chatBusy) return;
   if(!S.vehicle) return toast('Сначала выберите автомобиль');
   S.chat.push({role:'user', text});
+  S.chatBusy=true;
   renderChat();
   try{
-    const r = await api('/api/chat', {method:'POST', body: JSON.stringify({
-      vehicle_id: S.vehicle.id, diagnosis_id: S.diagnosisId||'', message: text,
-      demo: S.mode==='demo'})});
-    S.chat.push({role:'agent', text: r.reply.text,
-      citations: r.reply.citations||[], demo: S.mode==='demo'});
+    const r=await api('/api/chat',{method:'POST',body:JSON.stringify({
+      vehicle_id:S.vehicle.id, diagnosis_id:S.diagnosisId||'', message:text,
+      demo:S.mode==='demo'})});
+    S.chat.push({role:'agent', text:r.reply.text, citations:r.reply.citations||[], demo:S.mode==='demo'});
   }catch(e){
-    S.chat.push({role:'agent', text: 'Не удалось ответить: '+(e.message||'')});
+    S.chat.push({role:'agent', text:'Не удалось ответить: '+(e.message||'')});
   }
+  S.chatBusy=false;
   renderChat();
-  const box=$('chatList'); if(box) box.scrollTop=box.scrollHeight;
 }
 
 /* ---------------------------------------------------------------- render */
