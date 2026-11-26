@@ -648,8 +648,16 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .result-opts{display:flex;gap:8px;flex-wrap:wrap}
 
 /* пояснение перед чек-листом */
-.checks-intro{flex:none;margin:6px 0 8px;padding:8px 10px;border-radius:var(--r1);
-  border-left:3px solid var(--accent-line);background:var(--surface2)}
-.checks-intro p{margin:0;font-size:16px;line-height:1.4;color:var(--ink2)}
-.checks-intro p+p{margin-top:3px}
-.checks-intro b{color:var(--ink)}
+.checks-intro{flex:none;margin:6px 0 10px;padding:10px 12px;border-radius:var(--r2);
+  border:1px solid var(--accent-line);background:linear-gradient(180deg,#F8FAFF,#EEF3FF)}
+.ci-head{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.ci-icon{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;
+  display:grid;place-items:center;font-size:14px;font-weight:750;flex:none}
+.ci-head b{font-size:16px;color:var(--ink)}
+.ci-warn{margin-left:auto;color:var(--risk-mid);font-size:16px;font-weight:650;white-space:nowrap}
+.ci-text{margin:5px 0 0;font-size:16px;line-height:1.45;color:var(--ink)}
+.ci-src{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;
+  font-size:16px;color:var(--ink3)}
+.ci-chip{display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:999px;
+  background:var(--card);border:1px solid var(--line2);color:var(--ink2);font-weight:650}
+.ci-note{margin:6px 0 0;font-size:16px;line-height:1.4;color:var(--risk-mid)}

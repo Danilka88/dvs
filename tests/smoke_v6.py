@@ -501,9 +501,12 @@ def t_checklist_quality() -> None:
 
 def t_check_feedback() -> None:
     """Результат мастера по пункту сохраняется вместе с комментарием."""
-    vehicle = last_with("anomaly")
+    session = db.one("SELECT * FROM sessions WHERE status='anomaly' AND anomaly_type='F01' LIMIT 1")
+    check(session, "нет сессии F01 для проверки результата")
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (session["vehicle_id"],))
     diag = ok(client.post("/api/inspections", json={"vehicle_id": vehicle["id"]}),
               label="POST /api/inspections для результата проверки")
+    check(diag["blocks"].get("checklist"), "F01: чек-лист пуст, результат сохранять некуда")
     action = diag["blocks"]["checklist"][0]["action"]
     saved = ok(client.post(f"/api/diagnosis/{diag['diagnosis_id']}/checks", json={
         "action": action, "done": True, "result": "issue",

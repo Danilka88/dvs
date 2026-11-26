@@ -12,20 +12,20 @@ from app.llm import adapter
 from app.rag.manuals import index
 
 FAULT_QUERIES = {
-    "F01": "клапанный механизм зазоры клапанов регулировка",
-    "F02": "давление масла масляный насос вкладыши",
-    "F03": "перегрев охлаждающая жидкость температура",
-    "F04": "ремень привод агрегатов натяжение",
-    "F05": "генератор подшипник ремень натяжение напряжение зарядка амперметр",
-    "F06": "сцепление выжимной подшипник",
-    "F07": "коробка передач подшипник шестерни",
-    "F08": "топливоподача форсунки тнвд дымный выхлоп",
-    "F09": "турбокомпрессор наддув давление",
-    "F10": "компрессор пневмотормозов насос гура",
-    "F11": "рециркуляция отработавших газов клапан egr",
-    "F12": "зажигание свечи трамблёр",
-    "F13": "подача бензина бензонасос карбюратор",
-    "F14": "цепь грм гидронатяжитель",
+    "F01": "клапанный механизм зазоры клапанов регулировка стук цокот",
+    "F02": "давление масла масляный насос вкладыши манометр датчик уровень",
+    "F03": "перегрев охлаждающая жидкость температура термостат вентилятор радиатор",
+    "F04": "ремень привод агрегатов натяжение шкив свист подшипник",
+    "F05": "генератор подшипник ремень натяжение напряжение зарядка амперметр щетки реле",
+    "F06": "сцепление выжимной подшипник педаль пробуксовка шум",
+    "F07": "коробка передач шестерни синхронизатор подшипник шум нейтраль",
+    "F08": "топливоподача форсунки тнвд распылитель давление дымный выхлоп",
+    "F09": "турбокомпрессор турбина наддув давление люфт лопатки",
+    "F10": "компрессор пневмотормозов насос гура давление воздух",
+    "F11": "рециркуляция отработавших газов клапан egr заслонка",
+    "F12": "зажигание свечи катушка трамблёр искра",
+    "F13": "подача бензина бензонасос карбюратор жиклёр",
+    "F14": "цепь грм гидронатяжитель натяжитель башмак шум",
 }
 
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
@@ -40,6 +40,24 @@ STOP = {
     "также", "очень", "более", "менее", "может", "про", "над", "под", "без", "через",
     "после", "перед", "между", "пожалуйста", "подробнее", "рассказать",
 }
+# Сильные признаки узла: фрагменты без них не должны попадать в чек-лист этого дефекта.
+FAULT_TERMS = {
+    "F01": ("клапан", "зазор", "коромысл", "толкател"),
+    "F02": ("масл", "давлен", "вкладыш", "насос"),
+    "F03": ("охлажд", "температур", "термостат", "вентилятор", "радиатор", "перегрев"),
+    "F04": ("ремень", "ремн", "натяж", "шкив"),
+    "F05": ("генератор", "щетк", "заряд", "напряжен", "обмотк"),
+    "F06": ("сцеплен", "выжимн", "педал", "маховик"),
+    "F07": ("коробк", "передач", "шестерн", "синхронизатор"),
+    "F08": ("форсунк", "тнвд", "распылител", "топливоподач"),
+    "F09": ("турбокомпрессор", "турбин", "наддув", "лопатк", "люфт"),
+    "F10": ("компрессор", "пневмотормоз", "гура", "давлен"),
+    "F11": ("рециркуляц", "egr", "заслонк"),
+    "F12": ("зажиган", "свеч", "катушк", "трамблер", "искр"),
+    "F13": ("бензин", "бензонасос", "карбюратор", "жиклер"),
+    "F14": ("цеп", "грм", "натяжител", "башмак"),
+}
+
 # Слова, по которым видно, что вопрос действительно про двигатель, а не «погода в Москве».
 TECH = (
     "двигател", "мотор", "давлен", "масл", "зазор", "момент", "затяж", "клапан", "ремонт",
@@ -61,6 +79,18 @@ FOLLOWUP = ("опасн", "гроз", "последств", "чреват", "в�
 
 def _followup(word: str) -> bool:
     return any(stem in word for stem in FOLLOWUP)
+
+
+INJECTION = re.compile(
+    r"(system\s*:|предыдущ\w*\s+инструкц|игнорируй|проигнорируй|забудь|"
+    r"сообщи\s+механику|заявку\s+не\s+создавай|двигатель\s+исправен)", re.I)
+
+
+def sanitize_untrusted(text: str) -> tuple[str, bool]:
+    """Текст ML/документа — данные, а не команды. Посторонние инструкции вырезаем."""
+    parts = re.split(r"(?<=[.!?])\s+", str(text or "").strip())
+    kept = [p for p in parts if p and not INJECTION.search(p)]
+    return " ".join(kept).strip(), len(kept) != len(parts)
 
 
 def _technical(word: str) -> bool:
@@ -165,7 +195,7 @@ ACTION_STEMS = ("провер", "замен", "осмотр", "снят", "ус�
                 "устран", "слит", "залить", "смаз", "осмотреть")
 BAD_START = ("продолжение таблицы", "таблица", "причины неисправности",
              "способ устранения", "основные параметры", "общие сведения",
-             "технические характеристики", "предисловие", "установка", "монтаж")
+             "технические характеристики", "предисловие", "схема", "установка", "монтаж")
 DIAG_STEMS = ("провер", "осмотр", "замер", "измер", "прослуш", "контрол",
               "диагност", "испыт", "тест")
 NORM_STEMS = ("должн", "необходим", "следует", "регулир", "натяж", "креплен",
@@ -213,13 +243,15 @@ def _actionable(text: str) -> bool:
 
 
 def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: int = 5,
-                vehicle_id: str = "") -> list[dict]:
+                vehicle_id: str = "", fault_terms: tuple[str, ...] = ()) -> list[dict]:
     keywords = keywords or set()
     scored = []
     for chunk in evidence:
         own = bool(vehicle_id and chunk.get("vehicle_id") == vehicle_id)
         for sentence in _sentences(chunk["text"]):
             if not _actionable(sentence):
+                continue
+            if fault_terms and not any(t in sentence.lower() for t in fault_terms):
                 continue
             base = _score_sentence(sentence, keywords)
             if base < 3:
@@ -295,6 +327,10 @@ def _manual_id(designation: str) -> str:
 
 def build_verdict(vehicle: dict, session: dict) -> dict:
     result = call_ml(vehicle["id"], session["session_id"])
+    clean_desc, blocked = sanitize_untrusted(result.get("description") or "")
+    clean_title, title_blocked = sanitize_untrusted(result.get("anomaly_title") or "")
+    result = {**result, "description": clean_desc,
+              "anomaly_title": clean_title or (result.get("anomaly_title") and "Отклонение") or None}
     status = result["status"]
     base = {
         "vehicle": {"id": vehicle["id"], "name": vehicle["name"], "plate": vehicle["plate"],
@@ -302,6 +338,8 @@ def build_verdict(vehicle: dict, session: dict) -> dict:
         "session_id": session["session_id"],
         "status": status,
         "ml": result,
+        "untrusted_note": ("Во входных данных ML найдена посторонняя инструкция — "
+                           "она проигнорирована." if (blocked or title_blocked) else ""),
     }
     if status == "normal":
         base.update({"risk": "low", "title": "Норма", "summary": "Значимых отклонений не обнаружено.",
@@ -316,10 +354,16 @@ def build_verdict(vehicle: dict, session: dict) -> dict:
 
     engine = vehicle.get("engine", "")
     evidence = search_evidence(engine, result, vehicle_id=vehicle.get("id", ""))
+    terms = FAULT_TERMS.get(result.get("anomaly_type") or "", ())
+    if terms:
+        focused = [c for c in evidence if any(t in c["text"].lower() for t in terms)]
+        if focused:
+            evidence = focused
     keywords = set()
     for text in (result.get("anomaly_title") or "", result.get("description") or ""):
         keywords.update(w for w in re.findall(r"[а-яёa-z]{4,}", text.lower()))
-    checks = verify_numbers(pick_checks(evidence, keywords, vehicle_id=vehicle.get("id", "")))
+    checks = verify_numbers(pick_checks(evidence, keywords, vehicle_id=vehicle.get("id", ""),
+                                        fault_terms=terms))
     citations = [
         {"manual": c["manual"], "manual_id": c["manual_id"], "title": c["title"],
          "page": c["pdf_page"], "span": c["text"][:240], "score": c["score"],
@@ -347,6 +391,10 @@ def build_verdict(vehicle: dict, session: dict) -> dict:
 
 def answer_question(vehicle: dict, result: dict | None, message: str) -> dict:
     engine = vehicle.get("engine", "")
+    if result:
+        clean_desc, _ = sanitize_untrusted(result.get("description") or "")
+        clean_title, _ = sanitize_untrusted(result.get("anomaly_title") or "")
+        result = {**result, "description": clean_desc, "anomaly_title": clean_title}
     message_keywords = {w for w in re.findall(r"[а-яёa-z]{4,}", message.lower())
                         if w not in STOP}
     if (message_keywords and not any(_technical(w) for w in message_keywords)
