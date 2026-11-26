@@ -245,13 +245,16 @@ header.top{
 .dx-hero{background:var(--card);border:1px solid var(--accent-line);border-left:4px solid var(--accent);
   border-radius:var(--r2);padding:10px 12px 12px 10px;
   box-shadow:0 1px 2px rgba(15,23,42,.05)}
-.dx-hero-top{display:flex;align-items:baseline;gap:8px 12px;flex-wrap:wrap;margin-bottom:6px}
-.dx-kicker{font-size:16px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;
+.dx-hero-top{display:flex;align-items:baseline;gap:8px 12px;flex-wrap:wrap;margin-bottom:2px}
+.dx-kicker{font-size:16px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
   color:var(--accent-ink)}
-.dx-meta{font-size:16px;color:var(--ink3);margin-left:auto}
 .dx-lead{margin:0;font-size:24px;line-height:1.25;font-weight:750;letter-spacing:-.015em;
   text-wrap:balance}
 .dx-desc{margin-top:4px;font-size:16px;line-height:1.45;color:var(--ink2);max-width:80ch}
+.dx-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  font-size:16px;color:var(--ink3);margin:10px 0 0;padding-top:8px;
+  border-top:1px solid var(--accent-line)}
+.dx-meta .badge{height:26px}
 .dx-text{margin-top:6px;font-size:16px;line-height:1.45;color:var(--ink2);max-width:80ch}
 .dx-text mark,.quote .text mark{background:var(--highlight);color:inherit;font-weight:650;
   padding:0 2px;border-radius:3px}
@@ -379,6 +382,11 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
 .tab-panel{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;
   gap:10px;padding:12px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .rail-diagnosis{margin:0;padding:10px}
+.rail-diagnosis .dx-hero{padding:12px}
+.rail-diagnosis .dx-lead{font-size:22px}
+.rail-diagnosis .dx-hero-top{margin-bottom:6px;gap:6px}
+.rail-diagnosis .dx-hero-top .chip{height:32px}
+.rail-diagnosis .dx-lead{font-size:21px;text-wrap:pretty}
 .card.work > .stepper:first-child{margin-top:0}
 .tab-panel::-webkit-scrollbar{width:8px}
 .tab-panel::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px}

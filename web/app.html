@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261127n">
+<link rel="stylesheet" href="static/app.css?v=20261127q">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -557,20 +557,17 @@ async function renderCockpit(id){
         <div class="tab-panel" id="panelTab" role="tabpanel" aria-labelledby="${S.tab==='verdict'?'tabVerdict':(S.tab==='docs'?'tabDocs':'tabSrc')}" tabindex="0">
         ${S.tab==='verdict' ? `
         <div class="diagnosis rail-diagnosis">
-          <div class="dx-head">
-            <span class="badge">Что найдено</span>
-            <span class="badge status-${status}">${STATUS_LABEL[status]}</span>
-            <span class="chip risk ${status==='normal'?'low':esc(risk)}"
-              title="${esc(d.ml_score!=null?`Оценка отклонения ${fmtNum(d.ml_score)}, уверенность ML ${Math.round((d.ml_confidence||0)*100)}%. ${d.risk_rule||''}`:'')}">Риск: ${riskWord(risk)}</span>
-            ${b.demo?'<span class="badge demo">Демо: ответ из записи</span>':''}
-          </div>
           <div class="dx-hero">
             <div class="dx-hero-top">
-              <span class="dx-kicker">${status==='anomaly'&&last.anomaly_type?esc(last.anomaly_type)+' · отклонение по ML':'Результат проверки'}</span>
-              <span class="dx-meta">${sessionMeta}</span>
+              <span class="badge status-${status}">${STATUS_LABEL[status]}</span>
+              ${status==='anomaly'&&last.anomaly_type?`<span class="badge" title="Тип отклонения из Mock ML">${esc(last.anomaly_type)}</span>`:''}
+              <span class="chip risk ${status==='normal'?'low':esc(risk)}"
+                title="${esc(d.ml_score!=null?`Оценка отклонения ${fmtNum(d.ml_score)}, уверенность ML ${Math.round((d.ml_confidence||0)*100)}%. ${d.risk_rule||''}`:'')}">Риск: ${riskWord(risk)}</span>
             </div>
             <p class="dx-lead">${esc(d.lead)}</p>
             ${d.explain?`<p class="dx-desc">${mark(fmtNum(d.explain))}</p>`:''}
+            <p class="dx-meta"><span>${sessionMeta}</span>
+              ${b.demo?'<span class="badge demo" title="Ответ из записанной проверки, модель не вызывалась">демо</span>':''}</p>
           </div>
           <div class="verdict-actions">${heroActions}</div>
           <div class="dx-causes">
