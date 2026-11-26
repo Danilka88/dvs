@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261127q">
+<link rel="stylesheet" href="static/app.css?v=20261127s">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -510,12 +510,13 @@ async function renderCockpit(id){
             <div class="checklist" id="checksList">
               ${checks.length ? checks.map((c,i)=>{ const checked=!!(S.done[c.action] || c.done);
                 const nums=(c.numbers||[]).slice(0,3).join(' · ');
+                const hasNums = (c.numbers||[]).length > 0;
                 const vLabel = c.verified===true ? 'сверено'
-                  : c.verified===false ? 'сверьте' : 'без чисел';
+                  : (c.verified===false || hasNums) ? 'сверьте' : 'без чисел';
                 const vTitle = c.verified===true ? 'Числа проверены по тексту указанной страницы'
-                  : c.verified===false ? 'Числа нужно сверить по странице'
+                  : (c.verified===false || hasNums) ? 'Числа нужно сверить по странице'
                   : 'В проверке нет числовых нормативов';
-                const vClass = c.verified===true ? 'ok' : c.verified===false ? 'mid' : '';
+                const vClass = c.verified===true ? 'ok' : (c.verified===false || hasNums) ? 'mid' : '';
                 const full = c.full || c.action || '';
                 const meta = c.source || 'Руководство не указано';
                 return `<div class="check${checked?' done':''}" data-i="${i}" data-page="${c.page||''}">
@@ -588,12 +589,13 @@ async function renderCockpit(id){
                     <div class="ml-top">
                       <div class="ml-caption">
                         <span class="ml-label">Оценка отклонения</span>
-                        <span class="ml-hint">шкала ML от 0 до 1, не вероятность причины</span>
+                        <span class="ml-hint">не вероятность причины</span>
                       </div>
                       <span class="ml-score" title="Оценка отклонения от 0 до 1">${fmtNum(score)}<span class="ml-of">/1</span></span>
                     </div>
-                    <div class="ml-bar" role="img" aria-label="Оценка отклонения ${fmtNum(score)} из 1">
-                      <i style="width:${Math.round(score*100)}%"></i></div>
+                    <div class="ml-bar" role="img" aria-label="Оценка отклонения ${fmtNum(score)} из 1; шкала от 0 до 1">
+                      <i style="width:${Math.round(score*100)}%"></i>
+                      <span class="ml-thr" style="left:70%" title="Порог высокого риска по оценке — 0,70"></span></div>
                     <div class="ml-foot">
                       <span>Уверенность ML <b>${conf}%</b></span>
                       <button class="link" onclick="showCauseBasis(0)">Почему такой вывод</button>
