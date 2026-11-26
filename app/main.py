@@ -466,7 +466,8 @@ def run_inspection(payload: InspectionRunIn) -> dict:
                     "inspection_id": stored.get("inspection_id") or f"v6-{session['session_id']}",
                     "session_id": session["session_id"], "status": session["status"],
                     "reused": True, "updated": False, "duration_ms": duration,
-                    "checks": len(blocks.get("checklist") or []), "blocks": blocks}
+                    "checks": len(blocks.get("checklist") or []), "blocks": blocks,
+                    "workflow": legacy.workflow_for(vehicle, session)}
         diagnosis_id = stored["id"] if fresh else db.new_id("diag")
         try:
             blocks = legacy.verdict_blocks(vehicle, session, demo=demo)
@@ -487,7 +488,8 @@ def run_inspection(payload: InspectionRunIn) -> dict:
                 "inspection_id": f"v6-{session['session_id']}",
                 "session_id": session["session_id"], "status": session["status"],
                 "reused": False, "updated": bool(fresh), "duration_ms": duration,
-                "checks": len(blocks.get("checklist") or []), "blocks": blocks}
+                "checks": len(blocks.get("checklist") or []), "blocks": blocks,
+                "workflow": legacy.workflow_for(vehicle, session)}
 
 
 @app.post("/api/vehicles/{vehicle_id}/inspection-requests")
@@ -564,6 +566,16 @@ class CheckIn(BaseModel):
     author: str = "Мастер"
 
 
+class CheckAddIn(BaseModel):
+    action: str
+    detail: str = ""
+    norm: str = ""
+    page: int = 0
+    source_id: str = ""
+    source: str = ""
+    scope: str = ""
+
+
 @app.post("/api/diagnosis/{diagnosis_id}/checks")
 def set_check(diagnosis_id: str, payload: CheckIn) -> dict:
     row = db.get_diagnosis(diagnosis_id)
@@ -582,9 +594,52 @@ def set_check(diagnosis_id: str, payload: CheckIn) -> dict:
     if not updated:
         raise HTTPException(404, "checklist item not found")
     db.save_diagnosis(diagnosis_id, row["inspection_id"], row["vehicle_id"], blocks)
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (row["vehicle_id"],))
+    session = legacy.session_by_id(row["vehicle_id"], blocks.get("session_id", ""))
+    workflow = legacy.workflow_for(vehicle, session) if vehicle and session else None
     return {"ok": True, "diagnosis_id": diagnosis_id, "action": payload.action,
             "done": payload.done, "comment": (payload.comment or "").strip()[:600],
-            "result": (payload.result or "")[:20], "author": (payload.author or "Мастер")[:80]}
+            "result": (payload.result or "")[:20], "author": (payload.author or "Мастер")[:80],
+            "workflow": workflow}
+
+
+@app.post("/api/diagnosis/{diagnosis_id}/checks/add")
+def add_check(diagnosis_id: str, payload: CheckAddIn) -> dict:
+    """Добавить пункт из руководства в чек-лист (сохраняется в диагнозе).
+
+    Без сохранения такой пункт жил бы только в браузере: после перезагрузки
+    исчезал, а цепочка этапов считала проверки завершёнными раньше времени.
+    """
+    row = db.get_diagnosis(diagnosis_id)
+    if not row:
+        raise HTTPException(404, "diagnosis not found")
+    action = (payload.action or "").strip()
+    if not action:
+        raise HTTPException(400, "пустой текст проверки")
+    blocks = row["blocks"]
+    checklist = blocks.setdefault("checklist", [])
+    scope = payload.scope if payload.scope in ("vehicle", "model") else "model"
+    added = not any(item.get("action") == action[:160] for item in checklist)
+    if added:
+        checklist.append({
+            "action": action[:160],
+            "full": action[:400],
+            "detail": (payload.detail or "").strip()[:400],
+            "norm": (payload.norm or "").strip()[:200],
+            "numbers": [],
+            "source": (payload.source or ("Документы машины" if scope == "vehicle"
+                                          else "Руководство двигателя")).strip()[:120],
+            "scope": scope,
+            "source_id": (payload.source_id or "").strip()[:120],
+            "page": max(int(payload.page or 0), 0),
+            "minutes": 5,
+            "verified": False,
+        })
+        db.save_diagnosis(diagnosis_id, row["inspection_id"], row["vehicle_id"], blocks)
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (row["vehicle_id"],))
+    session = legacy.session_by_id(row["vehicle_id"], blocks.get("session_id", ""))
+    workflow = legacy.workflow_for(vehicle, session) if vehicle and session else None
+    return {"ok": True, "added": added, "blocks": blocks, "workflow": workflow}
 
 
 # ------------------------------------------------------------------ documents / sources

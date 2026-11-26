@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 
@@ -436,6 +437,115 @@ def fleet_items() -> list[dict]:
     return items
 
 
+def _parse_dt(value) -> dt.datetime | None:
+    try:
+        parsed = dt.datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
+
+
+def workflow_for(vehicle: dict, session: dict | None) -> dict:
+    """Состояние цепочки «проверки → уточнения → заявка → обратная связь».
+
+    Считается по сохранённым данным (диагноз, сообщения, заявки, отзывы), поэтому
+    переживает перезагрузку и не зависит от того, что успел накопить браузер.
+    """
+    empty = {"current": "none", "completed": 0, "required": 0, "steps": [], "status": "none"}
+    if not vehicle or not session:
+        return empty
+    status = session.get("status") or ""
+    if status not in ("anomaly", "normal"):
+        return {**empty, "status": status}
+
+    vehicle_id = vehicle["id"]
+    stored = db.diagnosis_for_session(vehicle_id, session["session_id"])
+    blocks = (stored or {}).get("blocks") or {}
+    diagnosis_id = (stored or {}).get("id") or ""
+    checklist = blocks.get("checklist") or []
+    total = len(checklist)
+    done = sum(1 for item in checklist if item.get("done") or item.get("result"))
+    checks_done = total == 0 or done >= total
+    citations = blocks.get("citations") or []
+
+    messages = db.rows(
+        "SELECT created_at FROM messages WHERE vehicle_id=? AND role='user'", (vehicle_id,))
+    since = _parse_dt(session.get("checked_at"))
+    clarify_done = bool(since) and any(
+        (stamp := _parse_dt(row.get("created_at"))) and stamp >= since for row in messages)
+
+    # отправленная заявка важнее более позднего черновика
+    request = db.one(
+        "SELECT id, status, created_at FROM requests WHERE diagnosis_id=?"
+        " ORDER BY CASE WHEN status='sent' THEN 0 ELSE 1 END, created_at DESC LIMIT 1",
+        (diagnosis_id,)) if diagnosis_id else None
+    request_sent = bool(request and request.get("status") == "sent")
+    request_draft = bool(request and request.get("status") == "draft")
+    feedback = db.one(
+        "SELECT id, created_at FROM feedback WHERE diagnosis_id=?"
+        " ORDER BY created_at DESC LIMIT 1", (diagnosis_id,)) if diagnosis_id else None
+    feedback_done = bool(feedback)
+
+    def step(step_id: str, title: str, state: str, *, reason: str = "",
+             note: str = "", optional: bool = False, done_count=None, total_count=None) -> dict:
+        row = {"id": step_id, "title": title, "state": state,
+               "reason": reason, "note": note, "optional": optional}
+        if done_count is not None:
+            row["done"] = done_count
+        if total_count is not None:
+            row["total"] = total_count
+        return row
+
+    steps = [step("checks", "Проверки", "done" if checks_done else "active",
+                  done_count=done, total_count=total,
+                  note="в руководстве нет процедур" if total == 0 else "")]
+
+    if not checks_done:
+        steps.append(step("clarify", "Уточнения", "locked",
+                          reason=f"сначала завершите проверки: {done} из {total}", optional=True))
+    else:
+        steps.append(step("clarify", "Уточнения", "done" if clarify_done else "available",
+                          optional=True,
+                          note="" if clarify_done else "можно пропустить"))
+
+    if status != "anomaly":
+        steps.append(step("request", "Заявка", "locked",
+                          reason="заявка формируется только по отклонению"))
+        steps.append(step("feedback", "Обратная связь", "locked",
+                          reason="нет заявки — отзыв не к чему привязать"))
+    elif not checks_done:
+        steps.append(step("request", "Заявка", "locked",
+                          reason=f"сначала завершите проверки: {done} из {total}"))
+        steps.append(step("feedback", "Обратная связь", "locked",
+                          reason="сначала отправьте заявку"))
+    elif request_sent:
+        steps.append(step("request", "Заявка", "done",
+                          note=request.get("id", "")))
+        steps.append(step("feedback", "Обратная связь",
+                          "done" if feedback_done else "active",
+                          note="" if feedback_done else "после ремонта"))
+    elif not diagnosis_id or not citations:
+        steps.append(step("request", "Заявка", "blocked",
+                          reason="в руководстве нет проверенных ссылок — заявка не сформируется"))
+        steps.append(step("feedback", "Обратная связь", "locked",
+                          reason="сначала отправьте заявку"))
+    else:
+        steps.append(step("request", "Заявка", "active",
+                          note="черновик уже создан" if request_draft else ""))
+        steps.append(step("feedback", "Обратная связь", "locked",
+                          reason="сначала отправьте заявку"))
+
+    required_steps = [row for row in steps if not row.get("optional")]
+    completed = sum(1 for row in required_steps if row["state"] == "done")
+    current = "done"
+    for row in required_steps:
+        if row["state"] != "done":
+            current = row["id"]
+            break
+    return {"current": current, "completed": completed, "required": len(required_steps),
+            "steps": steps, "status": status, "session_id": session["session_id"]}
+
+
 def vehicle_payload(vehicle_id: str) -> dict | None:
     vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
     if not vehicle:
@@ -445,6 +555,7 @@ def vehicle_payload(vehicle_id: str) -> dict | None:
     vehicle["documents"] = manual_documents(vehicle)
     vehicle["history"] = []
     vehicle["inspection_request"] = db.pending_inspection_request(vehicle_id)
+    vehicle["workflow"] = workflow_for(vehicle, vehicle["sessions"][0] if vehicle["sessions"] else None)
     vehicle["tickets"] = db.rows("SELECT ticket_id, session_id, created_at FROM tickets"
                                  " WHERE vehicle_id=? ORDER BY created_at DESC", (vehicle_id,))
     return vehicle

@@ -37,6 +37,11 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 .doc-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .doc-btn .go{font-size:16px;font-weight:650;color:var(--accent-ink);white-space:nowrap}
 .state-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.stepper .st.done{color:var(--ok)}
+.stepper .st.done .n{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
+.stepper .st.locked{opacity:.55}
+.stepper .st.blocked{color:var(--risk-mid)}
+.stepper .st.blocked .n{border-color:var(--risk-mid-line);color:var(--risk-mid)}
 .run-state{display:flex;flex-direction:column;align-items:center;gap:10px}
 .spinner{width:44px;height:44px;border-radius:50%;border:4px solid var(--line2);
   border-top-color:var(--accent);animation:spin .9s linear infinite;flex:none}
@@ -98,7 +103,7 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 <script>
 const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: [], vehicle: null,
            diagnosisId: null, blocks: null, tab: 'verdict', done: {}, doneFor: null, extraChecks: [],
-           running: null, requesting: null,
+           running: null, requesting: null, workflow: null,
            wizard: {step:1, data:{}, files:[], info:null}};
 
 /* ---------------------------------------------------------------- utils */
@@ -474,6 +479,7 @@ function resetFleet(){
 }
 async function openVehicle(id){
   S.vehicle = await api('/api/vehicles/'+id);
+  S.workflow = S.vehicle.workflow || null;
   await attachDiagnosis(id);
   go('#/vehicle/'+id);
 }
@@ -551,6 +557,7 @@ async function attachDiagnosis(id){
     return;
   }
   S.diagnosisId = created.diagnosis_id; S.blocks = created.blocks || null;
+  if(created.workflow) S.workflow = created.workflow;
   try{
     const d = await api('/api/vehicles/'+id+'/diagnosis');
     if(d.blocks && d.blocks.session_id === last.session_id && citationsValid(d.blocks)){
@@ -563,7 +570,9 @@ async function renderCockpit(id){
   if(!S.vehicle || S.vehicle.id !== id){
     S.vehicle = await api('/api/vehicles/'+id);
     S.blocks = null; S.diagnosisId = null; S.doneFor = null; S.mlDown = false;
+    S.workflow = S.vehicle.workflow || null;
   }
+  if(!S.workflow && S.vehicle?.workflow) S.workflow = S.vehicle.workflow;
   if(S.doneFor !== id) { S.done = {}; S.extraChecks = []; S.doneFor = id; }
   if(S.running === id) return renderRunning(id);
   const last = currentSession();
@@ -593,6 +602,7 @@ async function renderCockpit(id){
   const sessionMeta = `Проверка ${relTime(last.checked_at)}${last.session_id?' · '+esc(last.session_id):''}`;
   const runAction = `<button class="btn run-inline" data-analytics="run-inspection"
     onclick="runInspection('${esc(id)}',{force:true})">Провести проверку</button>`;
+  const primaryAction = primaryActionHTML();
   const heroActions = status==='anomaly'
     ? `${runAction}
        <button class="btn primary" data-analytics="request-create" onclick="createRequest()">Сформировать заявку</button>
@@ -612,28 +622,7 @@ async function renderCockpit(id){
       <section class="card work" aria-label="Проверки и заявка">
 
 
-        ${status==='anomaly'?`<nav class="stepper" aria-label="Этапы работы">
-          <div class="stepper-head">
-            <span class="stepper-title">Этапы работы</span>
-            <span class="stepper-count">Проверки: <b id="progText">${doneCount} из ${checks.length}</b></span>
-          </div>
-          <div class="stepper-row">
-            <button class="st on" type="button" aria-current="step"
-              onclick="document.getElementById('checksList')?.scrollIntoView({behavior:'smooth',block:'start'})">
-              <span class="n">1</span><span class="lab">Проверки</span></button>
-            <span class="ln" aria-hidden="true"></span>
-            <button class="st" type="button" onclick="openClarifyChat()">
-              <span class="n">2</span><span class="lab">Уточнения</span></button>
-            <span class="ln" aria-hidden="true"></span>
-            <button class="st" type="button" onclick="createRequest()">
-              <span class="n">3</span><span class="lab">Заявка</span></button>
-            <span class="ln" aria-hidden="true"></span>
-            <button class="st" type="button" onclick="showFeedback()">
-              <span class="n">4</span><span class="lab">Обратная связь</span></button>
-          </div>
-          <div class="stepper-bar" aria-hidden="true">
-            <i style="width:${checks.length?Math.round(doneCount/checks.length*100):0}%"></i></div>
-        </nav>`:''}
+        ${status==='anomaly'?`<div id="stepperBox">${stepperHTML()}</div>`:''}
 
         <div class="bottom-grid">
           <section class="checks" aria-label="Что проверить">
@@ -804,9 +793,7 @@ async function renderCockpit(id){
   </main>
 
   ${footerBar(
-    status==='anomaly'
-      ? `<button class="btn primary" data-analytics="request-create" onclick="createRequest()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Создать заявку</button>`
-      : `<button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>`,
+    primaryAction,
     status==='anomaly'
       ? `${runAction}<button class="btn soft" data-analytics="ask-agent" onclick="openClarifyChat()">Спросить агента</button>`
       : `${runAction}<button class="btn soft" onclick="go('#/fleet')">К парку</button>`,
@@ -1024,10 +1011,111 @@ function renderMlDown(id){
   </div>`;
 }
 async function retryDiagnosis(id){
-  S.blocks=null; S.diagnosisId=null; S.mlDown=false; S.doneFor=null; S.running=null;
-  try{ S.vehicle = await api('/api/vehicles/'+id); }catch(e){ /* остаёмся с тем, что есть */ }
+  S.blocks=null; S.diagnosisId=null; S.mlDown=false; S.doneFor=null; S.running=null; S.workflow=null;
+  try{ S.vehicle = await api('/api/vehicles/'+id); S.workflow = S.vehicle.workflow || null; }
+  catch(e){ /* остаёмся с тем, что есть */ }
   if(currentSession()) await attachDiagnosis(id);
   render();
+}
+
+/* ---------------------------------------------------------------- цепочка этапов */
+const STEP_META = {checks:['1','Проверки'], clarify:['2','Уточнения'],
+  request:['3','Заявка'], feedback:['4','Обратная связь']};
+function currentWorkflow(){
+  const last=currentSession();
+  if(S.workflow && (!last || !S.workflow.session_id || S.workflow.session_id===last.session_id))
+    return S.workflow;
+  return S.vehicle?.workflow || null;
+}
+function stepperHTML(){
+  const wf=currentWorkflow();
+  if(!wf || !Array.isArray(wf.steps) || !wf.steps.length) return '';
+  const checks=wf.steps.find(s=>s.id==='checks')||{done:0,total:0};
+  const required=wf.steps.filter(s=>!s.optional);
+  const completed=required.filter(s=>s.state==='done').length;
+  const pct=required.length?Math.round(completed/required.length*100):0;
+  const currentLabel=wf.current==='done'?'Готово':((STEP_META[wf.current]||[])[1]||'');
+  const steps=wf.steps.map((s,i)=>{
+    const meta=STEP_META[s.id]||[String(i+1),s.title||s.id];
+    const cls=['st',s.state==='active'?'on':'',s.state==='done'?'done':'',
+      s.state==='locked'?'locked':'',s.state==='blocked'?'blocked':''].filter(Boolean).join(' ');
+    const hint=s.reason||s.note||'';
+    const aria=s.state==='locked'?' aria-disabled="true"'
+      :(s.state==='active'?' aria-current="step"':'');
+    return `<button class="${cls}" type="button"${aria} title="${esc(hint)}" onclick="goStep('${s.id}')">
+      <span class="n">${s.state==='done'?'✓':meta[0]}</span><span class="lab">${meta[1]}</span></button>`;
+  }).join('<span class="ln" aria-hidden="true"></span>');
+  return `<nav class="stepper" aria-label="Этапы работы">
+    <div class="stepper-head">
+      <span class="stepper-title">Этапы работы</span>
+      <span class="stepper-count">Проверки: <b id="progText">${checks.done||0} из ${checks.total||0}</b>${wf.current!=='done'?' · этап: '+esc(currentLabel):''}</span>
+    </div>
+    <div class="stepper-row">${steps}</div>
+    <div class="stepper-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+  </nav>`;
+}
+function paintStepper(){
+  const box=$('stepperBox');
+  if(box) box.innerHTML=stepperHTML();
+}
+function goStep(id){
+  const wf=currentWorkflow();
+  const step=(wf?.steps||[]).find(s=>s.id===id);
+  if(!step) return;
+  if(step.state==='locked'||step.state==='blocked'){
+    return toast(step.reason||'Шаг пока недоступен');
+  }
+  if(id==='checks'){
+    document.getElementById('checksList')?.scrollIntoView({behavior:'smooth',block:'start'});
+    return;
+  }
+  if(id==='clarify'){ return openClarifyChat(); }
+  if(id==='request'){ return step.state==='done' ? showRequests() : createRequest(); }
+  if(id==='feedback'){ return showFeedback(); }
+}
+function workflowChecks(){
+  return (currentWorkflow()?.steps||[]).find(s=>s.id==='checks')||null;
+}
+function primaryActionHTML(){
+  const status=currentSession()?.status||'none';
+  if(status!=='anomaly'){
+    return `<button class="btn primary" id="primaryAction" onclick="showVehicle()">Подробнее об авто</button>`;
+  }
+  const wf=currentWorkflow();
+  const state=sid=>((wf?.steps||[]).find(s=>s.id===sid)||{}).state||'';
+  if(state('checks')!=='done'){
+    return `<button class="btn primary" id="primaryAction" onclick="document.getElementById('checksList')?.scrollIntoView({behavior:'smooth',block:'start'})">К проверкам</button>`;
+  }
+  if(state('request')!=='done'){
+    return `<button class="btn primary" id="primaryAction" data-analytics="request-create" onclick="createRequest()">Сформировать заявку</button>`;
+  }
+  if(state('feedback')!=='done'){
+    return `<button class="btn primary" id="primaryAction" onclick="showFeedback()">Оставить отзыв</button>`;
+  }
+  return `<button class="btn primary" id="primaryAction" onclick="showRequests()">Заявки в ТОиР</button>`;
+}
+function paintPrimary(){
+  const old=$('primaryAction');
+  if(!old) return;
+  const holder=document.createElement('div');
+  holder.innerHTML=primaryActionHTML();
+  const fresh=holder.firstElementChild;
+  if(fresh) old.replaceWith(fresh);
+}
+function workflowAdvance(prevState){
+  const now=workflowChecks();
+  if(now && now.state==='done' && prevState && prevState!=='done'){
+    toast(currentWorkflow()?.current==='request'
+      ? 'Проверки завершены — можно создавать заявку' : 'Проверки завершены');
+  }
+}
+async function refreshVehicle(){
+  if(!S.vehicle) return null;
+  try{
+    const v=await api('/api/vehicles/'+S.vehicle.id);
+    S.vehicle=v; S.workflow=v.workflow||null;
+    return v;
+  }catch(e){ return null; }
 }
 
 /* Явный запуск проверки: пересобирает заключение по последней записи ML.
@@ -1060,6 +1148,7 @@ async function runInspection(id, opts={}){
   }
   S.blocks = result.blocks || null;
   S.diagnosisId = result.diagnosis_id || null;
+  S.workflow = result.workflow || null;
   S.done = {}; S.extraChecks = []; S.doneFor = id;
   try{ S.vehicle = await api('/api/vehicles/'+id); }catch(e){ /* блоки уже получены */ }
   toast(result.reused ? 'Заключение уже построено по последней записи'
@@ -1143,17 +1232,18 @@ function toggleQuote(btn){
 }
 
 async function postCheckState(payload){
+  const apply = res => { if(res && res.workflow) S.workflow = res.workflow; return res; };
   const send = () => api('/api/diagnosis/'+encodeURIComponent(S.diagnosisId)+'/checks',
     {method:'POST', body:JSON.stringify(payload)});
   try{
-    return await send();
+    return apply(await send());
   }catch(e){
     if(!String(e.message||'').includes('404')) throw e;
     // диагноз могли пересобрать или удалить — строим заново и повторяем
     S.diagnosisId = null;
     await attachDiagnosis(S.vehicle.id);
     if(!S.diagnosisId) throw e;
-    return await send();
+    return apply(await send());
   }
 }
 
@@ -1164,8 +1254,10 @@ function toggleCheck(btn){
   row.classList.toggle('done', on); btn.classList.toggle('on', on);
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   if(on) S.done[key]=true; else delete S.done[key];
+  const prevState=workflowChecks()?.state;
   if(S.diagnosisId){
     postCheckState({action:key, done:on})
+      .then(()=>{ paintStepper(); paintPrimary(); workflowAdvance(prevState); })
       .catch(e=>toast('Отметка не сохранена: '+(e.message||'').slice(0,60)));
   }
   const rows=[...document.querySelectorAll('.check')];
@@ -1376,12 +1468,24 @@ async function toggleFullDoc(btn){
   if(btn){ btn.textContent='Скрыть документ'; btn.setAttribute('aria-expanded','true'); }
 }
 
-function addFromSource(text, page, sourceId){
-  if(!S.blocks) return toast('Сначала откройте диагноз');
+async function addFromSource(text, page, sourceId){
+  if(!S.blocks || !S.diagnosisId) return toast('Сначала откройте диагноз');
   const action = text.length>60?text.slice(0,60)+'…':text;
-  (S.extraChecks = S.extraChecks||[]).push({action,
-    detail: 'добавлено из источника, стр. '+page, norm: 'см. источник', page: page, minutes: 5});
-  toast('Добавлено в чек-лист');
+  const doc=(S.vehicle?.documents||[]).find(d=>d.source_id===sourceId||d.id===sourceId);
+  const scope=(doc?.scope||'').startsWith('vehicle')?'vehicle':'model';
+  try{
+    const r = await api('/api/diagnosis/'+encodeURIComponent(S.diagnosisId)+'/checks/add',
+      {method:'POST', body:JSON.stringify({action,
+        detail:'добавлено из источника, стр. '+page, norm:'см. источник',
+        page:Number(page)||0, source_id:sourceId||'',
+        source:doc?.title||'', scope})});
+    if(r.blocks) S.blocks=r.blocks;
+    if(r.workflow) S.workflow=r.workflow;
+    await render();
+    toast(r.added?'Добавлено в чек-лист':'Этот пункт уже есть в чек-листе');
+  }catch(e){
+    toast('Не удалось добавить пункт: '+(e.message||'').slice(0,60));
+  }
 }
 
 /* ---------------------------------------------------------------- wizard */
@@ -1951,6 +2055,14 @@ async function createRequest(){
   if(!S.vehicle) return toast('Сначала выберите автомобиль');
   const last=currentSession();
   if(!last || last.status!=='anomaly') return toast('Заявка формируется только по отклонению: для «Нормы» и «Сбоя проверки» её нет');
+  const wf=currentWorkflow();
+  const checksStep=(wf?.steps||[]).find(s=>s.id==='checks');
+  if(checksStep && checksStep.state!=='done'){
+    return toast('Сначала завершите проверки: '+(checksStep.done||0)+' из '+(checksStep.total||0));
+  }
+  const requestStep=(wf?.steps||[]).find(s=>s.id==='request');
+  if(requestStep && requestStep.state==='done') return showRequests();
+  if(requestStep && requestStep.state==='blocked') return toast(requestStep.reason||'Заявка недоступна');
   if(!S.diagnosisId) await attachDiagnosis(S.vehicle.id);
   if(!S.diagnosisId) return toast('Нет сохранённого диагноза для заявки');
   let data;
@@ -1979,12 +2091,24 @@ async function createRequest(){
      <button class="btn" onclick="closeDlg()">Черновик</button>`);
 }
 async function sendRequest(){
-  const d = await api('/api/requests/'+window.__rid+'/send', {method:'POST'});
+  let d;
+  try{
+    d = await api('/api/requests/'+window.__rid+'/send', {method:'POST'});
+  }catch(e){
+    return toast('Заявка не отправлена: '+(e.message||'').slice(0,80));
+  }
+  await refreshVehicle();
+  paintStepper(); paintPrimary();
   dialog('Заявка отправлена', `<div class="field"><label>Номер</label><div>${esc(d.number)}</div></div>
     <div class="field"><label>Система</label><div>${esc(d.system)}</div></div>`,
     `<button class="btn primary" onclick="closeDlg();showFeedback()">Оставить обратную связь</button>`);
 }
 function showFeedback(){
+  const step=(currentWorkflow()?.steps||[]).find(s=>s.id==='feedback');
+  if(currentSession()?.status==='anomaly' && step
+     && (step.state==='locked'||step.state==='blocked')){
+    return toast(step.reason||'Обратная связь доступна после отправки заявки');
+  }
   fbChoice='yes';
   dialog('Обратная связь после ремонта', `
     <div class="field"><label>Причина подтвердилась?</label>
@@ -2005,6 +2129,8 @@ async function sendFeedback(){
       confirmed: fbChoice==='yes', cause: fbChoice,
       work: $('fb_work')?.value||'', minutes: Number($('fb_min')?.value||0)})});
     closeDlg();
+    await refreshVehicle();
+    await render();
     toast(d.added_to_model_clone
       ? 'Спасибо, подтверждённый случай добавлен в базу модели'
       : 'Спасибо, записано. В базу модели не добавлено: причина не подтверждена');
@@ -2069,6 +2195,7 @@ async function saveCheckResult(i){
   const result=picked?picked.dataset.result:'done';
   const comment=($('checkComment')?.value||'').trim();
   const done=result!=='help';
+  const prevState=workflowChecks()?.state;
   if(S.diagnosisId){
     try{
       await postCheckState({action:c.action, done, comment, result});
@@ -2079,7 +2206,13 @@ async function saveCheckResult(i){
   target.author='Мастер'; target.reported_at=new Date().toISOString();
   S.done[c.action]=done;
   closeDlg(); render();
-  toast(result==='help'?'Отмечено: нужна помощь':'Результат сохранён');
+  const advanced=workflowChecks()?.state==='done' && prevState && prevState!=='done';
+  if(advanced){
+    toast(currentWorkflow()?.current==='request'
+      ? 'Проверки завершены — можно создавать заявку' : 'Проверки завершены');
+  }else{
+    toast(result==='help'?'Отмечено: нужна помощь':'Результат сохранён');
+  }
 }
 function askAboutCheck(i){
   const c=(S.blocks?.checklist||[])[i];

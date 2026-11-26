@@ -715,6 +715,93 @@ def t_inspection_request_without_ml() -> None:
           "отказ без записи ML не попал в журнал")
 
 
+# ---------------------------------------------------------------- 9c. цепочка этапов
+
+def _workflow(vid: str) -> dict:
+    return ok(client.get(f"/api/vehicles/{vid}"), label="GET /api/vehicles/{id}")["workflow"]
+
+
+def _step(workflow: dict, step_id: str) -> dict:
+    return next((s for s in workflow["steps"] if s["id"] == step_id), {})
+
+
+def t_workflow_chain() -> None:
+    vehicle = db.one("SELECT * FROM vehicles WHERE id='A001MC178'")
+    check(vehicle is not None, "в импорте нет A001MC178 для проверки цепочки")
+    run = ok(client.post("/api/inspections/run",
+                         json={"vehicle_id": vehicle["id"], "demo": True}),
+             label="run для цепочки")
+    diag = run["diagnosis_id"]
+    checklist = run["blocks"].get("checklist") or []
+    check(checklist, "у A001MC178 нет чек-листа — цепочку не проверить")
+
+    wf = _workflow(vehicle["id"])
+    check(wf["current"] == "checks", f"цепочка: текущий шаг {wf['current']}, а не checks")
+    check(_step(wf, "checks")["state"] == "active", "цепочка: проверки не активны")
+    check(_step(wf, "request")["state"] == "locked",
+          "цепочка: заявка доступна до завершения проверок")
+    check(_step(wf, "feedback")["state"] == "locked",
+          "цепочка: отзыв доступен до заявки")
+    check(_step(wf, "clarify").get("optional") is True,
+          "цепочка: уточнения должны быть необязательными")
+
+    added = ok(client.post(f"/api/diagnosis/{diag}/checks/add", json={
+        "action": "Проверить натяжение ремня", "page": 10, "source_id": "zmz409-rk"}),
+        label="добавление пункта в чек-лист")
+    check(added["added"] is True, "добавленный пункт не сохранился")
+    checklist = added["blocks"]["checklist"]
+    check(_step(added["workflow"], "checks")["total"] == len(checklist),
+          "добавленный пункт не попал в состояние цепочки")
+    dup = ok(client.post(f"/api/diagnosis/{diag}/checks/add", json={
+        "action": "Проверить натяжение ремня", "page": 10}),
+        label="повторное добавление пункта")
+    check(dup["added"] is False, "повторное добавление создало дубль")
+    check(_step(dup["workflow"], "checks")["state"] == "active",
+          "добавленный пункт не удержал шаг проверок активным")
+
+    last = None
+    for item in checklist:
+        last = ok(client.post(f"/api/diagnosis/{diag}/checks", json={
+            "action": item["action"], "done": False, "result": "help",
+            "comment": "нужна помощь"}), label="отметка проверки")
+    wf = last.get("workflow") if isinstance(last, dict) else None
+    check(wf, "отметка проверки не вернула состояние цепочки")
+    check(_step(wf, "checks")["state"] == "done",
+          "цепочка: результат «нужна помощь» не завершает проверки")
+    check(wf["current"] == "request", f"цепочка: после проверок шаг {wf['current']}")
+    check(_step(wf, "request")["state"] == "active",
+          "цепочка: заявка не стала активной после проверок")
+
+    request = ok(client.post("/api/requests", json={"diagnosis_id": diag}),
+                 label="создание заявки в цепочке")
+    ok(client.post(f"/api/requests/{request['id']}/send"), label="отправка заявки")
+    wf = _workflow(vehicle["id"])
+    check(_step(wf, "request")["state"] == "done", "цепочка: заявка не закрылась")
+    check(wf["current"] == "feedback", f"цепочка: после заявки шаг {wf['current']}")
+    check(_step(wf, "feedback")["state"] == "active", "цепочка: отзыв не активировался")
+
+    ok(client.post("/api/feedback", json={
+        "vehicle_id": vehicle["id"], "diagnosis_id": diag,
+        "confirmed": True, "cause": "yes", "work": "проверено", "minutes": 10}),
+        label="отзыв в цепочке")
+    wf = _workflow(vehicle["id"])
+    check(wf["current"] == "done", f"цепочка: после отзыва шаг {wf['current']}")
+    check(_step(wf, "feedback")["state"] == "done", "цепочка: отзыв не закрылся")
+    check(wf["completed"] == wf["required"] == 3,
+          f"цепочка: завершено {wf['completed']} из {wf['required']}")
+    check(_step(wf, "clarify").get("optional") is True,
+          "цепочка: уточнения стали обязательными")
+
+
+def t_workflow_without_session() -> None:
+    vid = "no-ml-workflow"
+    db.save_vehicle({"id": vid, "name": "Без записи", "plate": "Т002ТТ02",
+                     "engine": "ЗМЗ-40905.10"})
+    wf = _workflow(vid)
+    check(wf["current"] == "none" and not wf["steps"],
+          f"цепочка без записи ML: {wf}")
+
+
 # ---------------------------------------------------------------- 10. старый контур
 
 def t_legacy_contour() -> None:
@@ -1004,6 +1091,8 @@ TESTS = (
     t_orchestrator,
     t_run_inspection,
     t_inspection_request_without_ml,
+    t_workflow_chain,
+    t_workflow_without_session,
     t_legacy_contour,
     t_chief_and_knowledge,
     t_engine_documents,
