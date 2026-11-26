@@ -617,3 +617,8 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .ml-score{font-size:24px}
   .ml-foot .link{margin-left:0;width:100%;justify-content:flex-start}
 }
+
+/* раскрытие полного текста проверки */
+.check .more{height:44px;padding:0 2px;display:inline-flex;align-items:center;
+  font-size:16px;font-weight:600;color:var(--accent-ink);background:none;border:0;
+  cursor:pointer;white-space:nowrap;flex:none}

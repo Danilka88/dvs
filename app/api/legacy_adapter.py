@@ -19,13 +19,17 @@ NUMBER = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[ \u00A0]\d{3})+(?:[.,]\d+)?"
 _SPACES = re.compile(r"\s+")
 _LEAD = re.compile(r"^[\s\d.,;:()\-–—]+")
 _NUM_RUN = re.compile(r"(?:\b\d+\b[\s,.;]*){3,}")
+_SECTION = re.compile(r"(?<=\s)\d{1,2}\.\d{1,2}(?=\s+[А-ЯЁ])")
 
 
-def _clean_action(text: str, limit: int = 180) -> str:
+def _clean_action(text: str, limit: int = 120) -> str:
     """Убирает номера пунктов и рисунков, склеивает заголовок с первым шагом."""
     value = _SPACES.sub(" ", str(text or "")).strip()
     value = _LEAD.sub("", value)
     value = _NUM_RUN.sub(" ", value)
+    value = _SECTION.sub(":", value)
+    value = re.sub(r"\s+:", ":", value)
+    value = re.sub(r"(?<=[А-Яа-яЁё])-\s+", "-", value)
     value = _SPACES.sub(" ", value).strip(" ,;.")
     if "Порядок работ" in value:
         head, tail = value.split("Порядок работ", 1)
