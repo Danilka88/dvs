@@ -369,7 +369,7 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
 
 /* правая колонка */
 .side-tabs{flex:none;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
-.tab-group{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface3);
+.tab-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--surface3);
   border:1px solid var(--line);border-radius:var(--r2)}
 .tab-line{height:44px;border:0;border-radius:var(--r1);background:transparent;font-size:17px;
   font-weight:600;color:var(--ink3);cursor:pointer;display:inline-flex;align-items:center;
@@ -378,6 +378,8 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
 .tab-line .n{font-size:16px;font-weight:700;color:var(--ink3);font-variant-numeric:tabular-nums}
 .tab-panel{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;
   gap:10px;padding:12px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.rail-diagnosis{margin:0;padding:10px}
+.card.work > .stepper:first-child{margin-top:0}
 .tab-panel::-webkit-scrollbar{width:8px}
 .tab-panel::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px}
 
@@ -493,7 +495,8 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   html,body{height:auto;overflow:auto}
   #app{height:auto;min-height:100dvh;overflow:visible}
   header.top{position:sticky;top:0;z-index:30}
-  .cock{display:block;overflow:visible;padding:var(--pad)}
+  .cock{display:flex;flex-direction:column;overflow:visible;padding:var(--pad)}
+  .cock .col.rail{order:-1}
   .card.work,.card.side{display:block;overflow:visible}
   .bottom-grid{display:block}
   .checks{padding:12px var(--pad);border-bottom:1px solid var(--line)}
