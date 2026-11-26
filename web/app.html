@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126f">
+<link rel="stylesheet" href="static/app.css?v=20261126g">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -104,6 +104,8 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: [], vehicle: null,
            diagnosisId: null, blocks: null, tab: 'verdict', done: {}, doneFor: null, extraChecks: [],
            running: null, requesting: null, workflow: null,
+           station: null, stationBusy: false, stationLog: [], stationResult: null,
+           stationError: '',
            readerView: localStorage.getItem('dm_reader_view') || '',
            readerZoom: Number(localStorage.getItem('dm_reader_zoom') || 100),
            wizard: {step:1, data:{}, files:[], info:null}};
@@ -573,6 +575,7 @@ async function renderCockpit(id){
     S.vehicle = await api('/api/vehicles/'+id);
     S.blocks = null; S.diagnosisId = null; S.doneFor = null; S.mlDown = false;
     S.workflow = S.vehicle.workflow || null;
+    S.stationResult = null; S.stationLog = []; S.stationError = '';
   }
   if(!S.workflow && S.vehicle?.workflow) S.workflow = S.vehicle.workflow;
   if(S.doneFor !== id) { S.done = {}; S.extraChecks = []; S.doneFor = id; }
@@ -584,6 +587,10 @@ async function renderCockpit(id){
   if(!S.blocks && !S.mlDown) await attachDiagnosis(id);
   if(S.mlDown) return renderMlDown(id);
   if(!S.blocks) return renderMlDown(id);
+  if(S.tab==='station' && !S.station && !S.stationError){
+    try{ S.station = await api('/api/station/status'); }
+    catch(e){ S.stationError = String(e.message||e).slice(0,120); }
+  }
   const status = last.status;                 // normal | anomaly — источник правды
   const b=S.blocks, d=b.diagnosis||{};
   const cites = validCitations(b.citations||[]);
@@ -593,6 +600,8 @@ async function renderCockpit(id){
   const facts=(b.facts||[]).filter(f=>!f.source_id || !validIds.size || validIds.has(f.source_id));
   const cases=b.cases||[];
   const docsCount = ((S.vehicle.documents||[]).length) + ((b.external||[]).length);
+  const tabId = {verdict:'tabVerdict', docs:'tabDocs', src:'tabSrc',
+    station:'tabStation'}[S.tab] || 'tabVerdict';
   const causes = (d.causes||[]);
   const noFindings = status==='normal' || causes.length===0 || causes.every(c=>/не выявлен|не загружен|непригодн/i.test(c.name||''));
   const mlCauses = d.causes_kind==='ml';
@@ -682,16 +691,17 @@ async function renderCockpit(id){
     </div>
 
     <div class="col rail">
-      <section class="card side" aria-label="Вердикт, документы и источник">
+      <section class="card side" aria-label="Вердикт, документы, источник и станция">
         <div class="side-tabs">
-          <div class="tab-group" role="tablist" aria-label="Вердикт, документы и источник">
+          <div class="tab-group" role="tablist" aria-label="Вердикт, документы, источник и станция">
             <button class="tab-line ${S.tab==='verdict'?'on':''}" id="tabVerdict" role="tab" aria-selected="${S.tab==='verdict'}" aria-controls="panelTab" data-analytics="tab-verdict" onclick="S.tab='verdict';render()">Вердикт</button>
             <button class="tab-line ${S.tab==='docs'?'on':''}" id="tabDocs" role="tab" aria-selected="${S.tab==='docs'}" aria-controls="panelTab" data-analytics="tab-docs" onclick="S.tab='docs';render()">Документы <span class="n">${docsCount}</span></button>
             <button class="tab-line ${S.tab==='src'?'on':''}" id="tabSrc" role="tab" aria-selected="${S.tab==='src'}" aria-controls="panelTab" data-analytics="tab-source" onclick="S.tab='src';render()">Источник</button>
+            <button class="tab-line ${S.tab==='station'?'on':''}" id="tabStation" role="tab" aria-selected="${S.tab==='station'}" aria-controls="panelTab" data-analytics="tab-station" onclick="S.tab='station';render()">Станция</button>
           </div>
         </div>
 
-        <div class="tab-panel" id="panelTab" role="tabpanel" aria-labelledby="${S.tab==='verdict'?'tabVerdict':(S.tab==='docs'?'tabDocs':'tabSrc')}" tabindex="0">
+        <div class="tab-panel" id="panelTab" role="tabpanel" aria-labelledby="${tabId}" tabindex="0">
         ${S.tab==='verdict' ? `
         <div class="diagnosis rail-diagnosis">
           <div class="dx-hero">
@@ -786,7 +796,7 @@ async function renderCockpit(id){
             </div>`).join(''):'<p class="muted">Похожих случаев по модели пока нет.</p>'}</div>
           </details>
 
-        ` : `
+        ` : S.tab==='station' ? stationPanelHTML() : `
           ${documentsPanelHTML()}
         `}
         </div>
@@ -869,6 +879,171 @@ function showSessionReport(sessionId){
     <p class="muted" style="margin:0">Это запись акустической диагностики: она хранится в истории машины и используется как основа вердикта. Скан акта или наряда можно загрузить отдельно.</p>`,
     `<button class="btn primary" onclick="closeDlg()">Понятно</button>
      <button class="btn" onclick="closeDlg();go('#/vehicle/${esc(S.vehicle.id)}')">К карточке</button>`);
+}
+
+/* ---------------------------------------------------------------- станция */
+const PLATE_FOLD = {А:'A',В:'B',Е:'E',К:'K',М:'M',Н:'H',О:'O',Р:'P',С:'C',Т:'T',У:'Y',Х:'X'};
+function foldPlate(value){
+  return String(value||'').toUpperCase().split('').map(ch=>PLATE_FOLD[ch]||ch).join('')
+    .replace(/[^A-Z0-9]/g,'');
+}
+function stationAddLog(from, text, kind=''){
+  const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  S.stationLog.push({t, from, text, kind});
+  if(S.stationLog.length>40) S.stationLog=S.stationLog.slice(-40);
+}
+function stationWhen(iso){
+  if(!iso) return 'не было';
+  try{ return new Date(iso).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',
+    hour:'2-digit',minute:'2-digit'}); }catch(e){ return iso; }
+}
+function stationResultHTML(){
+  const r=S.stationResult;
+  if(!r) return '';
+  const risk=riskWord(r.risk);
+  return `<div class="stn-result">
+    <div class="stn-result-top"><span class="badge status-${esc(r.status)}">${STATUS_LABEL[r.status]||r.status}</span>
+      <span class="chip risk ${esc(r.risk||'low')}">риск: ${esc(risk)}</span></div>
+    <b>${esc(r.name||'')} · ${esc(r.plate||'')}</b>
+    <p>${esc(r.lead||'Результат проверки получен.')}</p>
+    <p class="muted">Проверок в чек-листе: ${r.checks||0}${r.type?' · '+esc(r.type):''}</p>
+    <button class="btn sm primary" onclick="openVehicle('${esc(r.vehicle_id)}')">Открыть карточку</button>
+  </div>`;
+}
+function stationPanelHTML(){
+  if(S.stationError){
+    return `<div class="stn-empty"><h3>Станция недоступна</h3>
+      <p class="muted">${esc(S.stationError)}</p>
+      <button class="btn" onclick="S.stationError='';S.station=null;render()">Повторить</button></div>`;
+  }
+  if(!S.station) return `<div class="stn-empty"><p class="muted">Подключаем станцию…</p></div>`;
+  const st=S.station, skill=st.skill||{}, device=st.device||{}, sync=st.sync||{};
+  const metrics=st.metrics||{}, account=st.account||{};
+  const plate=S.vehicle?.plate||'';
+  const commands=(st.commands||[]).map(cmd=>{
+    const phrase=String(cmd.phrase||'').replace('{plate}', plate);
+    if(cmd.id==='check_vehicle'){
+      return `<div class="stn-cmd">
+        <div class="stn-cmd-main"><code>Алиса, проверь машину</code>
+          <input class="input stn-plate" id="stationPlate" value="${esc(plate)}" aria-label="Номер автомобиля"></div>
+        <button class="btn sm" onclick="stationCommand('${esc(cmd.id)}')">Выполнить</button></div>`;
+    }
+    return `<div class="stn-cmd">
+      <div class="stn-cmd-main"><code>${esc(phrase)}</code><p>${esc(cmd.description||'')}</p></div>
+      <button class="btn sm" onclick="stationCommand('${esc(cmd.id)}')">Выполнить</button></div>`;
+  }).join('');
+  const log=S.stationLog.length
+    ? S.stationLog.slice(-12).map(x=>`<div class="stn-log-row ${esc(x.kind||'')}">
+        <span class="stn-log-t">${esc(x.t)}</span><span class="stn-log-f">${esc(x.from)}</span>
+        <span class="stn-log-x">${esc(x.text)}</span></div>`).join('')
+    : `<p class="muted">Станция ещё не передавала команды.</p>`;
+  return `<div class="station">
+    <div class="stn-hero">
+      <span class="stn-dot" aria-hidden="true"></span>
+      <div class="stn-id"><h2>${esc(skill.name||'Цифровой механик')}</h2>
+        <p>Навык для Яндекс Станции · ${esc(skill.version||'')}</p></div>
+      <span class="badge ok">${skill.status==='active'?'активен':'ожидает'}</span>
+    </div>
+    <div class="stn-grid">
+      <div class="stn-stat"><span>Устройство</span><b>${esc(device.model||'—')}</b>
+        <small>${esc(device.id||'')} · ${esc(device.signal||'')}</small></div>
+      <div class="stn-stat"><span>Связь</span><b class="ok">${device.online?'в сети':'нет связи'}</b>
+        <small>${esc(account.name||'')}</small></div>
+      <div class="stn-stat"><span>Синхронизация</span><b>${esc(stationWhen(sync.last_sync))}</b>
+        <small>${Number(sync.count||0)} раз</small></div>
+      <div class="stn-stat"><span>Команд</span><b>${Number(metrics.commands_total||0)}</b>
+        <small>проверок: ${Number(metrics.checks||0)}</small></div>
+    </div>
+    <div class="stn-actions">
+      <button class="btn primary" ${S.stationBusy?'disabled':''} onclick="stationSync()">${S.stationBusy?'Синхронизация…':'Синхронизировать'}</button>
+      <button class="btn" onclick="stationCommand('start')">Запустить навык</button>
+    </div>
+    ${stationResultHTML()}
+    <section class="stn-block">
+      <div class="stn-block-head"><h3>Команды навыка</h3><span class="badge">${(st.commands||[]).length}</span></div>
+      <div class="stn-cmds">${commands}</div>
+    </section>
+    <section class="stn-block">
+      <div class="stn-block-head"><h3>Журнал</h3><span class="badge">${S.stationLog.length}</span></div>
+      <div class="stn-log" aria-live="polite">${log}</div>
+    </section>
+  </div>`;
+}
+async function stationSync(){
+  if(S.stationBusy) return;
+  S.stationBusy=true; stationAddLog('станция','синхронизация','out'); render();
+  try{
+    const r=await api('/api/station/sync',{method:'POST'});
+    S.station=r;
+    (r.steps||[]).forEach(x=>stationAddLog('система',`${x.label}: ${x.status==='ok'?'успешно':'ошибка'}`,'sys'));
+    stationAddLog('навык','синхронизирован','in');
+    toast('Станция синхронизирована');
+  }catch(e){
+    stationAddLog('система','ошибка синхронизации: '+(e.message||''),'err');
+    toast('Синхронизация не удалась');
+  }finally{
+    S.stationBusy=false; render();
+  }
+}
+async function stationCommand(id){
+  const cmd=(S.station?.commands||[]).find(c=>c.id===id);
+  const plate=($('stationPlate')?.value||S.vehicle?.plate||'').trim();
+  stationAddLog('станция',(cmd?.phrase||id).replace('{plate}',plate),'out');
+  try{
+    const r=await api('/api/station/commands',{method:'POST',body:JSON.stringify({id})});
+    S.station=r;
+  }catch(e){ /* журнал важнее счётчика */ }
+  if(id==='start'){
+    stationAddLog('навык','активирован. Назовите номер автомобиля.','in');
+    toast('Навык «Цифровой механик» активирован');
+  }else if(id==='check_vehicle'){
+    await stationCheckVehicle(plate);
+  }else if(id==='what_to_check'){
+    const checks=(S.blocks?.checklist||[]);
+    if(!checks.length){
+      stationAddLog('навык','в руководстве нет процедур для этой проверки','err');
+    }else{
+      checks.slice(0,3).forEach((c,i)=>stationAddLog('навык',`${i+1}. ${c.action}`,'in'));
+    }
+  }else if(id==='record_result'){
+    const checks=(S.blocks?.checklist||[]);
+    const done=checks.filter(c=>c.done||c.result).length;
+    stationAddLog('навык',done?`в чек-листе уже ${done} из ${checks.length} результатов`:
+      'результатов пока нет — откройте карточку','in');
+  }else if(id==='create_request'){
+    if(currentSession()?.status==='anomaly'){ createRequest(); }
+    else{ stationAddLog('навык','заявка формируется только по отклонению','err'); toast('Нет отклонения для заявки'); }
+  }
+  render();
+}
+async function stationCheckVehicle(plate){
+  let items=[];
+  try{ items=(await api('/api/vehicles')).items||[]; }catch(e){ /* ниже */ }
+  const target=foldPlate(plate);
+  const found=items.find(v=>foldPlate(v.plate)===target)
+    || items.find(v=>target && (foldPlate(v.plate).includes(target)||target.includes(foldPlate(v.plate))));
+  if(!found){
+    stationAddLog('навык','машина не найдена: '+plate,'err');
+    toast('Машина не найдена');
+    return;
+  }
+  stationAddLog('навык',`нашёл: ${found.name} · ${found.plate}`,'in');
+  stationAddLog('навык','запускаю проверку','in');
+  try{
+    const r=await api('/api/inspections/run',{method:'POST',body:JSON.stringify({
+      vehicle_id:found.id, demo:S.mode==='demo'})});
+    const d=r.blocks?.diagnosis||{};
+    S.stationResult={vehicle_id:found.id, name:found.name, plate:found.plate,
+      status:r.status, lead:d.lead||'', risk:d.risk||'', checks:(r.blocks?.checklist||[]).length,
+      type:d.anomaly_type||''};
+    if(S.vehicle && S.vehicle.id===found.id) S.workflow=r.workflow||S.workflow;
+    stationAddLog('ML',(d.lead||'результат получен')+(r.checks?` · проверок: ${r.checks}`:''),'in');
+    stationAddLog('навык','результат добавлен в карточку','in');
+    toast('Проверка выполнена');
+  }catch(e){
+    stationAddLog('навык','ошибка проверки: '+(e.message||''),'err');
+    toast('Проверка не выполнена: '+(e.message||''));
+  }
 }
 
 function documentsPanelHTML(){

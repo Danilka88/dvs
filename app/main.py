@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from app.agent import orchestrator, pipeline, v6
 from app.api import ingest
 from app.api import legacy_adapter as legacy
+from app.api import station
 from app.rag import page_images
 from mocks import ml as mock_ml, toir as mock_toir
 from app.llm import vision
@@ -29,6 +30,7 @@ from app.storage import db
 app = FastAPI(title="Цифровой механик", version="0.1.0")
 app.include_router(mock_ml.router)
 app.include_router(mock_toir.router)
+app.include_router(station.router)
 
 
 @app.exception_handler(mock_toir.LegacyTicket)

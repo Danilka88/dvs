@@ -865,6 +865,28 @@ def t_page_images() -> None:
             os.environ["DOCUMENT_ORIGINALS"] = old
 
 
+# ---------------------------------------------------------------- 9d2. станция
+
+def t_station_status() -> None:
+    st = ok(client.get("/api/station/status"), label="GET /api/station/status")
+    check(st["skill"]["name"] == "Цифровой механик",
+          f"станция: навык {st['skill'].get('name')}")
+    check(st["device"].get("online") is True, "станция: устройство не в сети")
+    check(len(st.get("commands") or []) == 5,
+          f"станция: команд {len(st.get('commands') or [])}")
+
+    before = int(st["sync"]["count"])
+    sync = ok(client.post("/api/station/sync"), label="POST /api/station/sync")
+    check(sync["sync"]["count"] == before + 1, "станция: синхронизация не учтена")
+    check(len(sync.get("steps") or []) == 3, "станция: нет шагов синхронизации")
+
+    cmd = ok(client.post("/api/station/commands", json={"id": "check_vehicle"}),
+             label="POST /api/station/commands")
+    check(cmd["metrics"]["commands_total"] >= 1, "станция: команда не учтена")
+    check(client.post("/api/station/commands", json={"id": "unknown"}).status_code == 400,
+          "станция: неизвестная команда не отклонена")
+
+
 # ---------------------------------------------------------------- 9e. цитаты и страницы в чате
 
 def t_chat_citations() -> None:
@@ -1207,6 +1229,7 @@ TESTS = (
     t_workflow_chain,
     t_workflow_without_session,
     t_page_images,
+    t_station_status,
     t_chat_citations,
     t_legacy_contour,
     t_chief_and_knowledge,
