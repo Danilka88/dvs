@@ -601,7 +601,13 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 /* ---------------------------------------------------------------- трассировка ответа */
 .trace-list{display:flex;flex-direction:column;gap:10px}
 .trace-step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;
-  padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card)}
+  padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--line2);
+  border-radius:var(--r2);background:var(--card)}
+.trace-step[data-stage="ML"]{border-left-color:var(--accent)}
+.trace-step[data-stage="RAG"]{border-left-color:var(--model)}
+.trace-step[data-stage="VERIFY"]{border-left-color:var(--ok)}
+.trace-step[data-stage="VERDICT"]{border-left-color:var(--ink3)}
+.trace-step[data-stage="DEMO"]{border-left-color:var(--risk-mid)}
 .trace-num{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);
   color:var(--accent-ink);border:1px solid var(--accent-line);display:grid;place-items:center;
   font-size:16px;font-weight:700}

@@ -128,7 +128,8 @@ def _facts(citations: list[dict]) -> list[dict]:
 
 
 STATUS_RU = {"normal": "норма", "anomaly": "отклонение", "check_failed": "сбой проверки"}
-QUALITY_RU = {"good": "хорошее", "bad": "плохое", "medium": "среднее"}
+QUALITY_RU = {"good": "хорошее", "bad": "плохое", "medium": "среднее",
+              "warning": "предупреждение"}
 
 
 def _trace(vehicle: dict, session: dict, verdict: dict, citations: list[dict],
@@ -143,7 +144,8 @@ def _trace(vehicle: dict, session: dict, verdict: dict, citations: list[dict],
         parts.append(f"{ml['anomaly_type']} «{ml.get('anomaly_title', '')}»")
     if score is not None:
         parts.append(f"оценка отклонения {score:.2f}".replace(".", ","))
-    parts.append(f"уверенность {round((ml.get('confidence') or 0) * 100)}%")
+    confidence = ml.get("confidence")
+    parts.append(f"уверенность {round(confidence * 100)}%" if confidence is not None else "уверенность —")
     parts.append(f"качество сигнала {QUALITY_RU.get(ml.get('signal_quality'), ml.get('signal_quality') or '—')}")
     meanings = {
         "anomaly": ("ML находит отклонение в записи и определяет его тип. "
@@ -170,13 +172,17 @@ def _trace(vehicle: dict, session: dict, verdict: dict, citations: list[dict],
                        + (f" ({pages})." if pages else ".")),
             "meaning": ("Поиск ограничен руководством этого двигателя. "
                         "Нормативы другой модели в ответ не попадают."),
-            "source": "manuals.jsonl",
+            "source": "индекс руководств",
         })
         verified = sum(1 for c in checklist if c.get("verified") is True)
         without = sum(1 for c in checklist if c.get("verified") is None)
-        detail = f"Проверок: {len(checklist)}; числа подтверждены на указанной странице: {verified} из {len(checklist)}"
-        if without:
-            detail += f"; без числовых нормативов: {without}"
+        if checklist:
+            detail = (f"Проверок: {len(checklist)}; числа подтверждены на указанной странице: "
+                      f"{verified} из {len(checklist)}")
+            if without:
+                detail += f"; без числовых нормативов: {without}"
+        else:
+            detail = "Проверок в руководстве не найдено — сверять числа нечего"
         steps.append({
             "stage": "VERIFY",
             "title": "Сверка чисел со страницей",
@@ -185,16 +191,25 @@ def _trace(vehicle: dict, session: dict, verdict: dict, citations: list[dict],
                         "Если числа там нет, оно не выдаётся как норматив."),
             "source": "текст PDF",
         })
+        score_text = (f"{ml.get('anomaly_score'):.2f}".replace(".", ",")
+                      if ml.get("anomaly_score") is not None else "—")
+        conf_text = (f"{round(ml['confidence'] * 100)}%"
+                     if ml.get("confidence") is not None else "—")
+        if not verdict.get("request_allowed"):
+            request_text = "Заявка не формируется для этого статуса."
+        elif not citations:
+            request_text = "Заявка недоступна: нет проверенных источников."
+        elif not checklist:
+            request_text = ("Заявка возможна по результату ML, но проверок в руководстве "
+                            "не найдено — потребуется дефектовка.")
+        else:
+            request_text = "Заявка разрешена: есть проверки и источники."
         steps.append({
             "stage": "VERDICT",
             "title": "Вердикт и заявка",
             "detail": (f"Риск {risk_word(verdict.get('risk', 'low'))}: оценка отклонения "
-                       f"{ml.get('anomaly_score')}, уверенность ML "
-                       f"{round((ml.get('confidence') or 0) * 100)}%. "
-                       "Высокий риск — оценка ≥ 0,70 и уверенность ≥ 0,70. "
-                       + ("Заявка разрешена: есть проверки и источники."
-                          if verdict.get("request_allowed")
-                          else "Заявка не формируется для этого статуса.")),
+                       f"{score_text}, уверенность ML {conf_text}. "
+                       "Высокий риск — оценка ≥ 0,70 и уверенность ≥ 0,70. " + request_text),
             "meaning": ("Вердикт собирается из результата ML и проверок руководства. "
                         "Заявка создаётся только при отклонении и только при наличии источников."),
             "source": "правила агента",
