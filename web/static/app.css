@@ -297,19 +297,20 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
 .cb.on .box{background:var(--accent);border-color:var(--accent);color:#fff}
 .check .what{min-width:0}
-.check .t{font-size:16px;font-weight:400;line-height:1.3;color:var(--ink);
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.check .s{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;
+.check .t{font-size:16px;font-weight:400;line-height:1.35;color:var(--ink)}
+.check .mrow{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:4px;min-width:0}
+.check .s{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0;min-width:0;
   font-size:16px;color:var(--ink3);line-height:1.25}
+.check .src{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.check .vbadge{flex:none}
 .check .nums{margin-top:3px;font-size:16px;color:var(--ink2);line-height:1.3}
 .check .nums b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
-.vbadge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:999px;
-  font-size:15px;font-weight:600;border:1px solid var(--line2);background:var(--surface3);
+.vbadge{display:inline-flex;align-items:center;height:26px;padding:0 6px;border-radius:999px;
+  font-size:16px;font-weight:600;border:1px solid var(--line2);background:var(--surface3);
   color:var(--ink3);white-space:nowrap}
 .vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
 .vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
-.check .cb{grid-row:1 / span 2}
-.check .ref{grid-column:2;justify-self:start;height:44px;padding:0;margin:0 0 -6px;
+.check .ref{height:44px;padding:0;margin:-10px 0 -10px auto;
   display:inline-flex;align-items:center;color:var(--accent-ink);font-size:16px;
   font-weight:600;background:none;border:0;cursor:pointer;white-space:nowrap}
 .check .ref.muted{cursor:default;color:var(--ink3);font-weight:400}
@@ -494,7 +495,7 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .diagnosis{padding:12px}
   .dx-lead{font-size:20px}
   .check{grid-template-columns:44px minmax(0,1fr);row-gap:2px;padding:6px}
-  .check .ref{margin:0 0 -6px}
+  .check .mrow,.check .s{gap:4px}
   .cause{grid-template-columns:22px minmax(0,1fr) auto}
   .cause .name{white-space:normal}
   .cause .link{display:none}
@@ -534,7 +535,3 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .trace-num{display:none}
 }
 
-/* раскрытие длинной инструкции в чек-листе */
-.check.open .t{-webkit-line-clamp:unset;display:block;overflow:visible}
-.check .more{height:44px;padding:0;margin:2px 0 -10px;align-self:flex-start;
-  font-size:16px;font-weight:600;color:var(--accent-ink);background:none;border:0;cursor:pointer}
