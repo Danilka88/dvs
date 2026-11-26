@@ -124,7 +124,6 @@ header.top{
   box-shadow:0 8px 16px -12px rgba(30,64,175,.9)}
 .btn.soft{background:var(--surface2);border-color:var(--line2)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--ink2)}
-.btn.attn{padding-right:8px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 @media (hover:hover){
   .btn:hover{background:var(--surface3);border-color:var(--line2)}
@@ -470,7 +469,6 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   background:var(--card);border-top:1px solid var(--line);min-width:0;overflow:hidden;
 }
 .actions .btn{flex:none}
-.attn-count{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;
   border-radius:999px;background:var(--risk-mid-soft);border:1px solid var(--risk-mid-line);
   color:var(--risk-mid);font-size:16px;font-weight:700;line-height:1}
 .composer{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:240px}
@@ -562,7 +560,7 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .cause{grid-template-columns:22px minmax(0,1fr) auto}
   .cause .name{white-space:normal}
   .cause .link{display:none}
-  .actions .btn.primary,.actions .btn.attn{flex:1 1 auto}
+  .actions .btn.primary,.actions .btn.soft{flex:1 1 auto}
   .cost-label{display:none}
 }
 

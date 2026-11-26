@@ -1,7 +1,6 @@
 """Очистка синтетических данных старого контура. Бэкап обязателен."""
 from __future__ import annotations
 
-import json
 import pathlib
 import shutil
 

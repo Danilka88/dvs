@@ -1,14 +1,11 @@
 """Агент по ТЗ НейроДВС v6: вердикт по ML, RAG по руководству двигателя, заявка."""
 from __future__ import annotations
 
-import json
 import re
-from typing import Any
 
 import httpx
 
 from app.core.config import settings
-from app.llm import adapter
 from app.rag.manuals import index
 
 FAULT_QUERIES = {
@@ -83,7 +80,7 @@ def _followup(word: str) -> bool:
 
 INJECTION = re.compile(
     r"(system\s*:|предыдущ\w*\s+инструкц|игнорируй|проигнорируй|забудь|"
-    r"сообщи\s+механику|заявку\s+не\s+создавай|двигатель\s+исправен)", re.I)
+    r"сообщи\s+механику|заявку\s+не\s+создавай|двигатель\s+исправен)", re.IGNORECASE)
 
 
 def sanitize_untrusted(text: str) -> tuple[str, bool]:

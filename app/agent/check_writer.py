@@ -16,7 +16,7 @@ from app.llm import adapter
 
 _CACHE_NAME = "check_rewrites.json"
 _NUM = re.compile(r"\d+(?:[.,]\d+)*")
-_BAD = re.compile(r"(system\s*:|игнорируй|забудь|предыдущ\w*\s+инструкц)", re.I)
+_BAD = re.compile(r"(system\s*:|игнорируй|забудь|предыдущ\w*\s+инструкц)", re.IGNORECASE)
 
 
 def _cache_path():
@@ -56,9 +56,7 @@ def _valid(item: dict, raw: str) -> bool:
     if _BAD.search(action) or _BAD.search(detail):
         return False
     allowed = _numbers(raw)
-    if not (_numbers(action) | _numbers(detail)) <= allowed:
-        return False  # модель придумала число, которого нет в источнике
-    return True
+    return (_numbers(action) | _numbers(detail)) <= allowed  # без выдуманных чисел
 
 
 def rewrite(vehicle: dict, verdict: dict, checks: list[dict]) -> list[dict]:
@@ -99,10 +97,10 @@ def rewrite(vehicle: dict, verdict: dict, checks: list[dict]) -> list[dict]:
             max_tokens=700, temperature=0.0, reasoning_effort="none",
         )
         content = (data["choices"][0]["message"].get("content") or "").strip()
-        content = re.sub(r"^```(?:json)?|```$", "", content, flags=re.M).strip()
+        content = re.sub(r"^```(?:json)?|```$", "", content, flags=re.MULTILINE).strip()
         parsed = json.loads(content)
         items = parsed.get("items", parsed) if isinstance(parsed, dict) else parsed
-    except Exception:
+    except Exception:  # noqa: BLE001 — любая ошибка LLM не должна ломать вердикт
         return checks
 
     by_index = {}
