@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261131l">
+<link rel="stylesheet" href="static/app.css?v=20261131n">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -50,10 +50,6 @@ button.badge{cursor:pointer;font-family:inherit;min-height:44px}
 
 @media (max-width:1100px){
   .verdict-actions{display:flex}
-  .reader{display:flex;flex-direction:column}
-  .reader .docpage{order:1}
-  .reader .aside-norms{order:2}
-  .reader .outline{order:3}
 }
 
 @media (max-width:700px){
@@ -512,12 +508,8 @@ async function renderCockpit(id){
   const q0 = scored.find(c=>c.scope==='model') || scored[0] || cites[0] || null;
   const validIds = validSourceIds();
   const facts=(b.facts||[]).filter(f=>!f.source_id || !validIds.size || validIds.has(f.source_id));
-  const cases=b.cases||[], ext=b.external||[];
-  const docs=(S.vehicle.documents||[]).filter(x=>x.vehicle_id===id || !x.vehicle_id);
-  const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
-  const modelDocs=docs.filter(x=>(x.scope||'').startsWith('model:'));
-  const indexed = docs.filter(x=>x.status==='в индексе').length;
-  const pending = docs.length - indexed;
+  const cases=b.cases||[];
+  const docsCount = ((S.vehicle.documents||[]).length) + ((b.external||[]).length);
   const causes = (d.causes||[]);
   const noFindings = status==='normal' || causes.length===0 || causes.every(c=>/не выявлен|не загружен|непригодн/i.test(c.name||''));
   const mlCauses = d.causes_kind==='ml';
@@ -525,7 +517,6 @@ async function renderCockpit(id){
   const doneCount = checks.filter(c=>S.done[c.action] || c.done).length;
   const fmtNum = v => String(v).replace(/(\d)\.(\d)/g,'$1,$2');
   const score = q0 && q0.score!=null ? Number(q0.score).toFixed(2).replace('.',',') : '—';
-  const docsCount = vehDocs.length + modelDocs.length + ext.length;
   const risk = d.risk || 'low';
   const sessionMeta = `Проверка ${relTime(last.checked_at)}${last.session_id?' · '+esc(last.session_id):''}`;
   const heroActions = status==='anomaly'
@@ -729,31 +720,7 @@ async function renderCockpit(id){
           </details>
 
         ` : `
-          <h2>Документы</h2>
-          <p class="docs-status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-            ${indexed} в индексе${pending?' · '+pending+' без индекса':''} · ${num(docs.reduce((s,x)=>s+(Number(x.pages)||0),0))} стр.</p>
-          <details class="grp" open>
-            <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
-            <div class="rows">${vehDocs.map(vehicleDocRow).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
-          </details>
-          <details class="grp">
-            <summary>История проверок <span class="badge">${(S.vehicle.sessions||[]).length}</span></summary>
-            <div class="rows">${sessionRows(S.vehicle.sessions)}</div>
-          </details>
-          <details class="grp">
-            <summary>Марка и модель · ${esc(S.vehicle.engine||'')} <span class="badge">${modelDocs.length}</span></summary>
-            <div class="rows">${modelDocs.map(doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
-              <span><span style="font-weight:650">${esc(doc.title)}</span>
-                <div class="s">${esc(doc.kind)} · ${doc.pages} стр.${doc.translated?' · переведено':''} · ${esc(doc.status||'')}</div></span>
-              <span class="go">Открыть</span></button>`).join('') || `<p class="muted">Для двигателя ${esc(S.vehicle.engine||'—')} руководств в индексе нет — диагноз опирается только на данные осмотра.</p>`}</div>
-          </details>
-          <details class="grp">
-            <summary>Внешние источники <span class="badge">${ext.length}</span></summary>
-            <div class="rows">${ext.map(e=>`<div class="doc"><span>${esc(e.name)}</span>
-              <span class="badge">${esc(e.kind)}</span></div>`).join('') || '<p class="muted">Внешние источники не подключены.</p>'}
-              <button class="btn soft sm" onclick="showExternalSources()">Подключить источник</button></div>
-          </details>
-          <button class="btn soft" onclick="uploadDocDialog()">Загрузить документ</button>
+          ${documentsPanelHTML()}
         `}
         </div>
       </section>
@@ -839,31 +806,42 @@ function showSessionReport(sessionId){
      <button class="btn" onclick="closeDlg();go('#/vehicle/${esc(S.vehicle.id)}')">К карточке</button>`);
 }
 
-function docsPanel(){
+function documentsPanelHTML(){
   const docs=(S.vehicle?.documents||[]);
   const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
   const modelDocs=docs.filter(x=>(x.scope||'').startsWith('model:'));
-  const docBtn=doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
+  const ext=S.blocks?.external||[];
+  const indexed=docs.filter(x=>x.status==='в индексе').length;
+  const pending=docs.length-indexed;
+  return `<h2>Документы</h2>
+    <p class="docs-status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      ${indexed} в индексе${pending?' · '+pending+' без индекса':''} · ${num(docs.reduce((s,x)=>s+(Number(x.pages)||0),0))} стр.</p>
+    <details class="grp" open>
+      <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
+      <div class="rows">${vehDocs.map(vehicleDocRow).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
+    </details>
+    <details class="grp">
+      <summary>История проверок <span class="badge">${(S.vehicle?.sessions||[]).length}</span></summary>
+      <div class="rows">${sessionRows(S.vehicle?.sessions)}</div>
+    </details>
+    <details class="grp">
+      <summary>Марка и модель · ${esc(S.vehicle?.engine||'')} <span class="badge">${modelDocs.length}</span></summary>
+      <div class="rows">${modelDocs.map(doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
         <span><span style="font-weight:650">${esc(doc.title)}</span>
-          <div class="s">${esc(doc.kind)} · ${doc.pages} стр. · ${esc(doc.status||'')}</div></span>
-        <span class="go">Открыть</span></button>`;
+          <div class="s">${esc(doc.kind)} · ${doc.pages} стр.${doc.translated?' · переведено':''} · ${esc(doc.status||'')}</div></span>
+        <span class="go">Открыть</span></button>`).join('') || `<p class="muted">Для двигателя ${esc(S.vehicle?.engine||'—')} руководств в индексе нет — диагноз опирается только на данные осмотра.</p>`}</div>
+    </details>
+    <details class="grp">
+      <summary>Внешние источники <span class="badge">${ext.length}</span></summary>
+      <div class="rows">${ext.map(e=>`<div class="doc"><span>${esc(e.name)}</span>
+        <span class="badge">${esc(e.kind)}</span></div>`).join('') || '<p class="muted">Внешние источники не подключены.</p>'}
+        <button class="btn soft sm" onclick="showExternalSources()">Подключить источник</button></div>
+    </details>
+    <button class="btn soft" onclick="uploadDocDialog()">Загрузить документ</button>`;
+}
+function docsPanel(){
   return `<section class="card side" aria-label="Документы">
-    <div class="tab-panel" style="padding:12px">
-      <h2>Документы</h2>
-      <p class="muted">${esc(S.vehicle?.engine||'')}</p>
-      <details class="grp" open>
-        <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
-        <div class="rows">${vehDocs.map(vehicleDocRow).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
-      </details>
-      <details class="grp">
-        <summary>История проверок <span class="badge">${(S.vehicle?.sessions||[]).length}</span></summary>
-        <div class="rows">${sessionRows(S.vehicle?.sessions)}</div>
-      </details>
-      <details class="grp" open>
-        <summary>Марка и модель · ${esc(S.vehicle?.engine||'')} <span class="badge">${modelDocs.length}</span></summary>
-        <div class="rows">${modelDocs.map(docBtn).join('') || '<p class="muted">Руководств для этого двигателя в индексе нет.</p>'}</div>
-      </details>
-    </div>
+    <div class="tab-panel" style="padding:12px">${documentsPanelHTML()}</div>
   </section>`;
 }
 function renderCheckFailed(id, s){
