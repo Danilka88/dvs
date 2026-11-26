@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126h">
+<link rel="stylesheet" href="static/app.css?v=20261126i">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -599,7 +599,6 @@ async function renderCockpit(id){
   const validIds = validSourceIds();
   const facts=(b.facts||[]).filter(f=>!f.source_id || !validIds.size || validIds.has(f.source_id));
   const cases=b.cases||[];
-  const docsCount = ((S.vehicle.documents||[]).length) + ((b.external||[]).length);
   const tabId = {verdict:'tabVerdict', docs:'tabDocs', src:'tabSrc',
     station:'tabStation'}[S.tab] || 'tabVerdict';
   const causes = (d.causes||[]);
@@ -695,7 +694,7 @@ async function renderCockpit(id){
         <div class="side-tabs">
           <div class="tab-group" role="tablist" aria-label="Вердикт, документы, источник и станция">
             <button class="tab-line ${S.tab==='verdict'?'on':''}" id="tabVerdict" role="tab" aria-selected="${S.tab==='verdict'}" aria-controls="panelTab" data-analytics="tab-verdict" onclick="S.tab='verdict';render()">Вердикт</button>
-            <button class="tab-line ${S.tab==='docs'?'on':''}" id="tabDocs" role="tab" aria-selected="${S.tab==='docs'}" aria-controls="panelTab" data-analytics="tab-docs" onclick="S.tab='docs';render()">Документы <span class="n">${docsCount}</span></button>
+            <button class="tab-line ${S.tab==='docs'?'on':''}" id="tabDocs" role="tab" aria-selected="${S.tab==='docs'}" aria-controls="panelTab" data-analytics="tab-docs" onclick="S.tab='docs';render()">Документы</button>
             <button class="tab-line ${S.tab==='src'?'on':''}" id="tabSrc" role="tab" aria-selected="${S.tab==='src'}" aria-controls="panelTab" data-analytics="tab-source" onclick="S.tab='src';render()">Источник</button>
             <button class="tab-line ${S.tab==='station'?'on':''}" id="tabStation" role="tab" aria-selected="${S.tab==='station'}" aria-controls="panelTab" data-analytics="tab-station" onclick="S.tab='station';render()">Станция</button>
           </div>
