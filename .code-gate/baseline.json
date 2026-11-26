@@ -2,17 +2,17 @@
  "accepted": {},
  "configs": {},
  "counts": {
-  "ADAPTER-BANDIT": 14,
-  "ADAPTER-MYPY": 86,
-  "ADAPTER-RUFF": 1,
-  "ADAPTER-SECRETS": 1,
-  "ADAPTER-SEMGREP": 2,
+  "ADAPTER-BANDIT": 0,
+  "ADAPTER-MYPY": 0,
+  "ADAPTER-RUFF": 0,
+  "ADAPTER-SECRETS": 0,
+  "ADAPTER-SEMGREP": 0,
   "DOC-PUBLIC": 40,
   "DUP-CODE": 1,
-  "INTEGRITY-SUPPRESSION": 30,
+  "INTEGRITY-SUPPRESSION": 0,
   "META-TRUNCATED": 1,
-  "REL-SWALLOW": 10,
-  "STRUCT-FILE-SIZE": 6,
+  "REL-SWALLOW": 0,
+  "STRUCT-FILE-SIZE": 3,
   "STRUCT-FUNC-SIZE": 19,
   "STRUCT-NESTING": 16
  },
@@ -20,39 +20,9 @@
  "created": "2026-11-26T19:59:40Z",
  "suppressions": [
   {
-   "key": "e97c131f18301c3e",
-   "kind": "noqa",
-   "line": 163,
-   "path": "app/main.py"
-  },
-  {
-   "key": "e97c131f18301c3e",
-   "kind": "noqa",
-   "line": 204,
-   "path": "app/main.py"
-  },
-  {
-   "key": "e97c131f18301c3e",
-   "kind": "noqa",
-   "line": 214,
-   "path": "app/main.py"
-  },
-  {
-   "key": "da43eb1bb79f2890",
-   "kind": "noqa",
-   "line": 478,
-   "path": "app/main.py"
-  },
-  {
-   "key": "e97c131f18301c3e",
-   "kind": "noqa",
-   "line": 781,
-   "path": "app/main.py"
-  },
-  {
    "key": "f532bbc31873a242",
    "kind": "noqa",
-   "line": 104,
+   "line": 106,
    "path": "app/agent/check_writer.py"
   },
   {
@@ -76,7 +46,7 @@
   {
    "key": "c4bffdee70204b49",
    "kind": "noqa",
-   "line": 110,
+   "line": 113,
    "path": "app/llm/adapter.py"
   },
   {
@@ -136,7 +106,7 @@
   {
    "key": "f44b464bf5ea0c99",
    "kind": "noqa",
-   "line": 758,
+   "line": 759,
    "path": "tests/smoke.py"
   },
   {
@@ -204,6 +174,6 @@
   "assertions": 0,
   "count": 2
  },
- "updated": "2026-11-26T19:59:56Z",
+ "updated": "2026-11-26T20:15:20Z",
  "version": 1
 }
