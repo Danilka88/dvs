@@ -10,8 +10,9 @@ from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.agent import pipeline
+from app.agent import orchestrator, pipeline, v6
 from app.api import ingest
+from mocks import ml as mock_ml, toir as mock_toir
 from app.llm import vision
 from app.core import telemetry
 from app.core.capabilities import capabilities
@@ -19,6 +20,8 @@ from app.core.config import settings
 from app.storage import db
 
 app = FastAPI(title="Цифровой механик", version="0.1.0")
+app.include_router(mock_ml.router)
+app.include_router(mock_toir.router)
 
 
 def _json_dict(value) -> dict:
@@ -66,6 +69,182 @@ def login(payload: LoginIn) -> dict:
     return {"ok": True, "user": payload.login, "role": role,
             "mode": settings.mode, "verified": False,
             "note": "демо-вход без проверки пароля"}
+
+
+# ------------------------------------------------------------------ v6 API
+
+@app.get("/api/v6/vehicles")
+def v6_vehicles(query: str = "", status: str = "") -> dict:
+    rows = db.rows("SELECT * FROM vehicles ORDER BY name")
+    items = []
+    for row in rows:
+        last = db.one("SELECT * FROM sessions WHERE vehicle_id=? "
+                      "ORDER BY checked_at DESC LIMIT 1", (row["id"],))
+        if not last:
+            continue
+        if status and last["status"] != status:
+            continue
+        if query:
+            needle = query.lower()
+            hay = f"{row['name']} {row['plate']} {row.get('garage_no','')} {row.get('engine','')}".lower()
+            if needle not in hay:
+                continue
+        items.append({
+            "id": row["id"], "name": row["name"], "plate": row["plate"],
+            "garage": row.get("garage_no", ""), "make": row.get("make", ""),
+            "model": row.get("model", ""), "engine": row.get("engine", ""),
+            "fuel": row.get("fuel", ""),
+            "last_session": {"session_id": last["session_id"], "status": last["status"],
+                             "checked_at": last["checked_at"],
+                             "anomaly_type": last["anomaly_type"],
+                             "anomaly_title": last["anomaly_title"],
+                             "anomaly_score": last["anomaly_score"]},
+        })
+    return {"items": items, "total": len(items)}
+
+
+@app.get("/api/v6/vehicles/{vehicle_id}")
+def v6_vehicle(vehicle_id: str) -> dict:
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+    if not vehicle:
+        raise HTTPException(404, "vehicle not found")
+    vehicle["sessions"] = db.rows(
+        "SELECT * FROM sessions WHERE vehicle_id=? ORDER BY checked_at DESC", (vehicle_id,))
+    vehicle["tickets"] = db.rows(
+        "SELECT ticket_id, session_id, created_at FROM tickets WHERE vehicle_id=? "
+        "ORDER BY created_at DESC", (vehicle_id,))
+    return vehicle
+
+
+class V6DiagnoseIn(BaseModel):
+    vehicle_id: str
+    session_id: str
+
+
+@app.post("/api/v6/diagnose")
+def v6_diagnose(payload: V6DiagnoseIn) -> dict:
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (payload.vehicle_id,))
+    if not vehicle:
+        raise HTTPException(404, "vehicle not found")
+    session = db.one("SELECT * FROM sessions WHERE vehicle_id=? AND session_id=?",
+                     (payload.vehicle_id, payload.session_id))
+    if not session:
+        raise HTTPException(404, "session not found")
+    try:
+        verdict = v6.build_verdict(vehicle, session)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"ML недоступен: {exc}") from exc
+    return verdict
+
+
+class V6AskIn(BaseModel):
+    vehicle_id: str
+    session_id: str = ""
+    message: str
+
+
+@app.post("/api/v6/ask")
+def v6_ask(payload: V6AskIn) -> dict:
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (payload.vehicle_id,))
+    if not vehicle:
+        raise HTTPException(404, "vehicle not found")
+    result = None
+    if payload.session_id:
+        session = db.one("SELECT * FROM sessions WHERE vehicle_id=? AND session_id=?",
+                         (payload.vehicle_id, payload.session_id))
+        if session:
+            result = {k: session[k] for k in
+                      ("status", "anomaly_type", "anomaly_title", "anomaly_score", "confidence")}
+    return v6.answer_question(vehicle, result, payload.message)
+
+
+class V6TicketIn(BaseModel):
+    vehicle_id: str
+    session_id: str
+    conclusion: str = ""
+
+
+@app.post("/api/v6/tickets")
+def v6_ticket(payload: V6TicketIn) -> dict:
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (payload.vehicle_id,))
+    session = db.one("SELECT * FROM sessions WHERE vehicle_id=? AND session_id=?",
+                     (payload.vehicle_id, payload.session_id))
+    if not vehicle or not session:
+        raise HTTPException(404, "vehicle or session not found")
+    verdict = v6.build_verdict(vehicle, session)
+    if not verdict.get("request_allowed"):
+        raise HTTPException(409, "для этого статуса заявка не формируется")
+    body = v6.ticket_payload(vehicle, session, verdict, payload.conclusion)
+    try:
+        result = v6.send_ticket(body)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"ТОиР недоступен: {exc}") from exc
+    db.execute("INSERT INTO tickets (id,ticket_id,vehicle_id,session_id,payload,created_at)"
+               " VALUES (?,?,?,?,?,?)",
+               (db.new_id("tkt"), result["ticket_id"], payload.vehicle_id,
+                payload.session_id, json.dumps(body, ensure_ascii=False), db.now()))
+    return {"ticket_id": result["ticket_id"], "status": result.get("status", "created"),
+            "payload": body}
+
+
+class V6AgentIn(BaseModel):
+    vehicle_id: str
+    session_id: str = ""
+    message: str
+    demo: bool = False
+
+
+@app.post("/api/v6/agent")
+def v6_agent(payload: V6AgentIn) -> dict:
+    return orchestrator.run(payload.message, payload.vehicle_id, payload.session_id,
+                            use_llm=False if payload.demo else None)
+
+
+@app.get("/api/v6/summary")
+def v6_summary() -> dict:
+    rows = db.rows("SELECT * FROM vehicles")
+    counts = {"normal": 0, "anomaly": 0, "check_failed": 0, "no_session": 0}
+    priority = []
+    for row in rows:
+        last = db.one("SELECT * FROM sessions WHERE vehicle_id=? "
+                      "ORDER BY checked_at DESC LIMIT 1", (row["id"],))
+        if not last:
+            counts["no_session"] += 1
+            continue
+        counts[last["status"]] = counts.get(last["status"], 0) + 1
+        if last["status"] == "anomaly":
+            priority.append({
+                "vehicle_id": row["id"], "name": row["name"], "plate": row["plate"],
+                "engine": row.get("engine", ""), "session_id": last["session_id"],
+                "score": last["anomaly_score"], "confidence": last["confidence"],
+                "type": last["anomaly_type"], "title": last["anomaly_title"],
+                "checked_at": last["checked_at"],
+            })
+    priority.sort(key=lambda item: ((item["score"] or 0) * (item["confidence"] or 0)), reverse=True)
+    return {"counts": counts, "priority": priority[:20],
+            "tickets": db.one("SELECT COUNT(*) AS n FROM tickets")["n"]}
+
+
+@app.get("/api/v6/manuals")
+def v6_manuals() -> dict:
+    from app.rag.manuals import index as manual_index
+    return {"stats": manual_index.stats(),
+            "manuals": db.rows("SELECT * FROM manuals ORDER BY title")}
+
+
+@app.get("/api/v6/page/{manual_id}/{page}")
+def v6_page(manual_id: str, page: int) -> dict:
+    from app.rag.manuals import index as manual_index
+    chunks = manual_index.page(manual_id, page)
+    if not chunks:
+        # пришло обозначение документа, а не внутренний id
+        for chunk in manual_index.chunks:
+            if chunk["manual"] == manual_id:
+                chunks = manual_index.page(chunk["manual_id"], page)
+                break
+    if not chunks:
+        raise HTTPException(404, "page not found")
+    return {"manual_id": manual_id, "page": page, "chunks": chunks}
 
 
 # ------------------------------------------------------------------ vehicles
@@ -492,6 +671,11 @@ def index() -> RedirectResponse:
 @app.get("/app")
 def live_app() -> FileResponse:
     return FileResponse(WEB / "app.html")
+
+
+@app.get("/v6")
+def v6_app() -> FileResponse:
+    return FileResponse(WEB / "v6.html")
 
 
 if DESIGN.exists():

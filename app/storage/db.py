@@ -18,6 +18,19 @@ CREATE TABLE IF NOT EXISTS vehicles (
   id TEXT PRIMARY KEY, name TEXT, plate TEXT, year INTEGER, engine TEXT,
   mileage INTEGER, last_service TEXT, service_interval TEXT, owner TEXT, vin TEXT
 );
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY, vehicle_id TEXT, session_id TEXT, checked_at TEXT,
+  status TEXT, anomaly_type TEXT, anomaly_title TEXT, anomaly_score REAL,
+  confidence REAL, signal_quality TEXT, description TEXT, model_version TEXT
+);
+CREATE TABLE IF NOT EXISTS tickets (
+  id TEXT PRIMARY KEY, ticket_id TEXT, vehicle_id TEXT, session_id TEXT,
+  payload TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS manuals (
+  id TEXT PRIMARY KEY, engine TEXT, title TEXT, designation TEXT,
+  pages INTEGER, file TEXT
+);
 CREATE TABLE IF NOT EXISTS cases (
   id TEXT PRIMARY KEY, model TEXT, title TEXT, count INTEGER, note TEXT
 );
@@ -70,6 +83,9 @@ def init() -> None:
             conn.execute("ALTER TABLE vehicles ADD COLUMN vin TEXT")
         if "is_demo" not in columns:
             conn.execute("ALTER TABLE vehicles ADD COLUMN is_demo INTEGER DEFAULT 0")
+        for column in ("make", "model", "vehicle_type", "fuel", "garage_no"):
+            if column not in columns:
+                conn.execute(f"ALTER TABLE vehicles ADD COLUMN {column} TEXT")
         conn.commit()
 
 
@@ -95,11 +111,13 @@ def execute(sql: str, params: tuple = ()) -> None:
 
 def save_vehicle(v: dict) -> None:
     execute(
-        "INSERT OR REPLACE INTO vehicles (id,name,plate,year,engine,mileage,last_service,service_interval,owner,vin,is_demo)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT OR REPLACE INTO vehicles (id,name,plate,year,engine,mileage,last_service,service_interval,owner,vin,is_demo,"
+        "make,model,vehicle_type,fuel,garage_no) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (v["id"], v.get("name", ""), v.get("plate", ""), v.get("year"), v.get("engine", ""),
          v.get("mileage"), v.get("last_service", ""), v.get("service_interval", ""), v.get("owner", ""),
-         v.get("vin", ""), int(v.get("is_demo", 0))),
+         v.get("vin", ""), int(v.get("is_demo", 0)),
+         v.get("make", ""), v.get("model", ""), v.get("vehicle_type", ""),
+         v.get("fuel", ""), v.get("garage_no", "")),
     )
 
 

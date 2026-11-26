@@ -56,6 +56,10 @@ class Settings:
     vision_provider = os.getenv("VISION_PROVIDER", "none").strip().lower()
     vision_model = os.getenv("VISION_MODEL", "qwen3-vl:2b").strip()
 
+    mock_ml_url = os.getenv("MOCK_ML_URL", "http://127.0.0.1:8000/mock/ml").strip().rstrip("/")
+    mock_toir_url = os.getenv("MOCK_TOIR_URL", "http://127.0.0.1:8000/mock/toir").strip().rstrip("/")
+    manuals_dir = os.getenv("MANUALS_DIR", "").strip()
+
     data_dir = _path("DATA_DIR", "./data")
     log_dir = _path("LOG_DIR", "./logs")
 

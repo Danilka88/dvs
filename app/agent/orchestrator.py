@@ -1,0 +1,179 @@
+"""Оркестратор агента: инструменты ML, RAG, ТОиР и память; выбор инструмента моделью."""
+from __future__ import annotations
+
+import json
+import time
+
+from app.agent import v6
+from app.core.config import settings
+from app.llm import adapter
+from app.rag.manuals import index
+from app.storage import db
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "diagnose_vehicle",
+            "description": "Получить результат акустической диагностики по vehicle_id и session_id",
+            "parameters": {"type": "object", "properties": {
+                "vehicle_id": {"type": "string"}, "session_id": {"type": "string"}},
+                "required": ["vehicle_id", "session_id"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_manuals",
+            "description": "Найти процедуры и нормативы в руководстве двигателя этой машины",
+            "parameters": {"type": "object", "properties": {
+                "engine_model": {"type": "string"}, "query": {"type": "string"}},
+                "required": ["engine_model", "query"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_ticket",
+            "description": "Создать заявку на дефектовку в ТОиР по текущему отклонению",
+            "parameters": {"type": "object", "properties": {
+                "vehicle_id": {"type": "string"}, "session_id": {"type": "string"},
+                "conclusion": {"type": "string"}},
+                "required": ["vehicle_id", "session_id"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_vehicle_history",
+            "description": "История проверок и заявок по автомобилю",
+            "parameters": {"type": "object", "properties": {"vehicle_id": {"type": "string"}},
+                           "required": ["vehicle_id"]},
+        },
+    },
+]
+
+
+def _vehicle(vehicle_id: str) -> dict | None:
+    return db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+
+
+def _session(vehicle_id: str, session_id: str) -> dict | None:
+    return db.one("SELECT * FROM sessions WHERE vehicle_id=? AND session_id=?", (vehicle_id, session_id))
+
+
+def call_tool(name: str, args: dict) -> dict:
+    started = time.perf_counter()
+    try:
+        if name == "diagnose_vehicle":
+            vehicle = _vehicle(args["vehicle_id"])
+            session = _session(args["vehicle_id"], args.get("session_id", ""))
+            if not vehicle or not session:
+                return {"error": "машина или проверка не найдены"}
+            return v6.build_verdict(vehicle, session)
+        if name == "search_manuals":
+            hits = index.search(args.get("engine_model", ""), args.get("query", ""), top_k=5)
+            return {"results": [{"manual": h["manual"], "page": h["pdf_page"],
+                                 "text": h["text"][:300], "score": h["score"]} for h in hits]}
+        if name == "create_ticket":
+            vehicle = _vehicle(args["vehicle_id"])
+            session = _session(args["vehicle_id"], args.get("session_id", ""))
+            if not vehicle or not session:
+                return {"error": "машина или проверка не найдены"}
+            verdict = v6.build_verdict(vehicle, session)
+            if not verdict.get("request_allowed"):
+                return {"error": "для этого статуса заявка не формируется"}
+            payload = v6.ticket_payload(vehicle, session, verdict, args.get("conclusion", ""))
+            result = v6.send_ticket(payload)
+            db.execute("INSERT INTO tickets (id,ticket_id,vehicle_id,session_id,payload,created_at)"
+                       " VALUES (?,?,?,?,?,?)",
+                       (db.new_id("tkt"), result["ticket_id"], args["vehicle_id"],
+                        args.get("session_id", ""), json.dumps(payload, ensure_ascii=False), db.now()))
+            return {"ticket_id": result["ticket_id"], "status": result.get("status", "created")}
+        if name == "get_vehicle_history":
+            sessions = db.rows("SELECT session_id, status, anomaly_type, anomaly_title, checked_at"
+                               " FROM sessions WHERE vehicle_id=? ORDER BY checked_at DESC LIMIT 5",
+                               (args["vehicle_id"],))
+            tickets = db.rows("SELECT ticket_id, session_id, created_at FROM tickets WHERE vehicle_id=?",
+                              (args["vehicle_id"],))
+            return {"sessions": sessions, "tickets": tickets}
+        return {"error": f"неизвестный инструмент {name}"}
+    finally:
+        elapsed = int((time.perf_counter() - started) * 1000)
+        TRACE.append({"tool": name, "args": args, "ms": elapsed})
+
+
+TRACE: list[dict] = []
+
+
+def _deterministic(message: str, vehicle_id: str, session_id: str) -> dict:
+    low = message.lower()
+    vehicle = _vehicle(vehicle_id)
+    if not vehicle:
+        return {"answer": "Машина не найдена.", "citations": [], "refused": True}
+    if any(word in low for word in ("заявк", "дефектов", "тоир", "ticket")):
+        result = call_tool("create_ticket", {"vehicle_id": vehicle_id, "session_id": session_id,
+                                             "conclusion": message})
+        if "ticket_id" in result:
+            return {"answer": f"Заявка создана, номер {result['ticket_id']}.", "citations": [],
+                    "refused": False, "ticket_id": result["ticket_id"]}
+        return {"answer": result.get("error", "Не удалось создать заявку."), "citations": [], "refused": True}
+    if any(word in low for word in ("истори", "прошл", "раньше", "проверк")):
+        history = call_tool("get_vehicle_history", {"vehicle_id": vehicle_id})
+        parts = [f"{s['checked_at'][:10]}: {s['status']}" for s in history.get("sessions", [])[:5]]
+        return {"answer": "История проверок: " + "; ".join(parts), "citations": [], "refused": False}
+    result = None
+    session = _session(vehicle_id, session_id) if session_id else None
+    if session:
+        result = session
+    answer = v6.answer_question(vehicle, result, message)
+    return answer
+
+
+def run(message: str, vehicle_id: str, session_id: str = "", use_llm: bool | None = None) -> dict:
+    TRACE.clear()
+    vehicle = _vehicle(vehicle_id)
+    if not vehicle:
+        return {"answer": "Машина не найдена.", "citations": [], "refused": True, "tools": []}
+    if use_llm is False or not settings.llm_enabled or settings.mode == "demo":
+        result = _deterministic(message, vehicle_id, session_id)
+        result["tools"] = list(TRACE)
+        return result
+
+    system = (
+        "Ты агент «Цифровой механик». Выбирай инструменты по запросу: диагностика, поиск по "
+        "руководствам двигателя, создание заявки, история машины. Отвечай по-русски, кратко, "
+        "только по данным инструментов. Если данных нет — скажи, что не нашёл."
+    )
+    user = (f"Автомобиль: {vehicle['name']} {vehicle['plate']}, двигатель {vehicle.get('engine')}. "
+            f"Проверка: {session_id or 'не выбрана'}. Вопрос: {message}")
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    citations = []
+    try:
+        for _ in range(3):
+            data = adapter.chat(messages, step="agent", request_id="agent",
+                                tools=TOOLS, max_tokens=600, temperature=0.1)
+            choice = data["choices"][0]["message"]
+            calls = choice.get("tool_calls") or []
+            if not calls:
+                return {"answer": (choice.get("content") or "").strip(), "citations": citations,
+                        "refused": False, "tools": list(TRACE)}
+            messages.append({"role": "assistant", "content": choice.get("content") or "",
+                             "tool_calls": calls})
+            for call in calls:
+                name = call["function"]["name"]
+                args = json.loads(call["function"].get("arguments") or "{}")
+                result = call_tool(name, args)
+                if name == "search_manuals":
+                    citations += [{"manual": r["manual"], "page": r["page"]} for r in result.get("results", [])[:3]]
+                if name == "diagnose_vehicle":
+                    citations += [{"manual": c["manual"], "page": c["page"]} for c in result.get("citations", [])[:3]]
+                messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
+                                 "content": json.dumps(result, ensure_ascii=False)[:4000]})
+        return {"answer": "Не удалось завершить ответ.", "citations": citations,
+                "refused": True, "tools": list(TRACE)}
+    except Exception as exc:  # noqa: BLE001
+        result = _deterministic(message, vehicle_id, session_id)
+        result["tools"] = list(TRACE)
+        result["llm_error"] = str(exc)[:200]
+        return result
