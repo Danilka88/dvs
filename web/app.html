@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261131n">
+<link rel="stylesheet" href="static/app.css?v=20261201b">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -300,49 +300,90 @@ async function renderFleet(){
   S.vehicle = null; S.blocks = null;
   const data = await api('/api/vehicles');
   S.vehicles = data.items;
+  S.fleetSort = S.fleetSort || 'risk';
+  const stats = fleetStats(S.vehicles);
   let fleetCost = null;
   try{ fleetCost = (await api('/api/economics')).cost_rub; }catch(e){ fleetCost = null; }
+  const total = S.vehicles.length || 1;
+  const seg = (n, cls) => `<span class="fleet-seg ${cls}" style="width:${Math.round(n/total*100)}%"></span>`;
   return `${header('fleet')}
   <div class="page" role="main">
-    <h1>Мои автомобили</h1>
-    <p class="lead">Парк в работе: сводка, поиск, последние диагнозы.</p>
-    ${S.mode==='hosted'?capsBanner():''}
-    <div class="kpis">
-      <div class="card kpi"><div class="l">Машин в работе</div><div class="n">${data.total}</div></div>
-      <div class="card kpi"><div class="l">Требуют внимания</div><div class="n">${attentionCount(data.items)}</div><div class="s">отклонения и сбои записи</div></div>
-      <div class="card kpi"><div class="l">Заявок сегодня</div><div class="n">${data.sent_today ?? 0}</div></div>
-      <div class="card kpi"><div class="l">Стоимость запросов</div><div class="n">${fleetCost==null?'—':rub(fleetCost)}</div></div>
-    </div>
-    <div class="toolbar">
-      <input class="input" id="q" aria-label="Поиск по номеру, VIN или модели" placeholder="Поиск по номеру, VIN или модели" oninput="filterFleet()">
-      <div class="tabs" id="fleetTabs">
-        <button class="tab on" data-f="all" onclick="setFleetFilter('all', this)">Все</button>
-        <button class="tab" data-f="attention" onclick="setFleetFilter('attention', this)">Требует внимания</button>
-        <button class="tab" data-f="done" onclick="setFleetFilter('done', this)">С проверкой</button>
-      </div>
-      <span class="spacer"></span>
+    <div class="page-head">
+      <div><h1>Парк</h1><p class="lead">${data.total} машин · ${data.attention} требуют внимания</p></div>
       <button class="btn primary" onclick="startNew()">Добавить автомобиль</button>
     </div>
-    <div id="fleetRows" aria-live="polite">${fleetRows(S.vehicles)}</div>
+    ${S.mode==='hosted'?capsBanner():''}
+    <div class="fleet-stats">
+      <button class="fleet-stat" onclick="setFleetFilter('all')"><span class="n">${data.total}</span><span class="l">Всего машин</span></button>
+      <button class="fleet-stat" onclick="setFleetFilter('normal')"><span class="n ok">${stats.normal}</span><span class="l">Норма</span></button>
+      <button class="fleet-stat" onclick="setFleetFilter('anomaly')"><span class="n hi">${stats.anomaly}</span><span class="l">Отклонения</span></button>
+      <button class="fleet-stat" onclick="setFleetFilter('check_failed')"><span class="n mid">${stats.check_failed}</span><span class="l">Сбой проверки</span></button>
+      <button class="fleet-stat" onclick="setFleetFilter('none')"><span class="n">${stats.none}</span><span class="l">Без проверок</span></button>
+    </div>
+    <div class="fleet-dist" aria-hidden="true">
+      ${seg(stats.normal,'ok')}${seg(stats.anomaly,'hi')}${seg(stats.check_failed,'mid')}${seg(stats.none,'none')}
+    </div>
+    <div class="fleet-bar">
+      <input class="input" id="q" aria-label="Поиск по номеру, гаражу или двигателю" placeholder="Номер, гараж или двигатель" oninput="filterFleet()">
+      <div class="fleet-chips" id="fleetTabs">
+        <button class="fleet-chip on" data-f="all" onclick="setFleetFilter('all',this)">Все</button>
+        <button class="fleet-chip" data-f="attention" onclick="setFleetFilter('attention',this)">Требуют внимания</button>
+        <button class="fleet-chip" data-f="anomaly" onclick="setFleetFilter('anomaly',this)">Отклонения</button>
+        <button class="fleet-chip" data-f="check_failed" onclick="setFleetFilter('check_failed',this)">Сбои</button>
+      </div>
+      <select class="input fleet-sort" id="fleetSort" aria-label="Сортировка" onchange="S.fleetSort=this.value;filterFleet()">
+        <option value="risk">Сначала риск</option>
+        <option value="date">Сначала свежие</option>
+        <option value="plate">По номеру</option>
+        <option value="name">По марке</option>
+      </select>
+      <span class="spacer"></span>
+      <span class="muted" id="fleetCount">${S.vehicles.length} из ${S.vehicles.length}</span>
+    </div>
+    <div class="fleet-table card">
+      <div class="fleet-head"><span>Машина</span><span>Статус</span><span>Последняя проверка</span><span></span></div>
+      <div id="fleetRows" aria-live="polite">${fleetRows(sortFleet(S.vehicles))}</div>
+    </div>
+    <p class="muted fleet-foot">Стоимость запросов по парку: ${fleetCost==null?'—':rub(fleetCost)} · нажмите на строку, чтобы открыть карточку</p>
   </div>`;
+}
+function fleetStats(items){
+  const c={normal:0,anomaly:0,check_failed:0,none:0};
+  (items||[]).forEach(v=>{ c[fleetStatus(v)] = (c[fleetStatus(v)]||0)+1; });
+  return c;
 }
 let fleetFilter='all';
 function setFleetFilter(f, btn){
-  fleetFilter=f; document.querySelectorAll('#fleetTabs .tab').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
+  fleetFilter=f;
+  const chip=btn || document.querySelector('#fleetTabs .fleet-chip[data-f="'+f+'"]');
+  document.querySelectorAll('#fleetTabs .fleet-chip').forEach(b=>b.classList.toggle('on', b===chip));
   filterFleet();
 }
+function sortFleet(items){
+  const order={high:0,medium:1,low:2};
+  return (items||[]).slice().sort((a,b)=>{
+    const ar=order[a.last_diagnosis?.risk] ?? 3, br=order[b.last_diagnosis?.risk] ?? 3;
+    if(S.fleetSort==='risk' && ar!==br) return ar-br;
+    if(S.fleetSort==='date') return String(b.last_diagnosis?.updated_at||'').localeCompare(String(a.last_diagnosis?.updated_at||''));
+    if(S.fleetSort==='plate') return String(a.plate||'').localeCompare(String(b.plate||''),'ru');
+    if(S.fleetSort==='name') return String(a.name||'').localeCompare(String(b.name||''),'ru');
+    return String(a.plate||'').localeCompare(String(b.plate||''),'ru');
+  });
+}
 function filterFleet(){
-  const q = ($('q')?.value || '').toLowerCase();
+  const q = ($('q')?.value || '').toLowerCase().trim();
   const items = S.vehicles.filter(v=>{
-    const match = !q || (v.name+' '+v.plate+' '+v.engine).toLowerCase().includes(q);
+    const hay = [v.name,v.plate,v.engine,v.garage_no,v.model,v.make].filter(Boolean).join(' ').toLowerCase();
+    const match = !q || hay.includes(q);
     const st = fleetStatus(v);
-    const risk = v.last_diagnosis?.risk;
     const f = fleetFilter==='attention'
-      ? (st==='check_failed' || (st==='anomaly' && (risk==='high'||risk==='medium')))
-      : fleetFilter==='done' ? !!v.last_diagnosis : true;
+      ? (st==='check_failed' || (st==='anomaly' && (v.last_diagnosis?.risk==='high'||v.last_diagnosis?.risk==='medium')))
+      : fleetFilter==='all' ? true : st===fleetFilter;
     return match && f;
   });
-  $('fleetRows').innerHTML = fleetRows(items);
+  const sorted=sortFleet(items);
+  const box=$('fleetRows'); if(box) box.innerHTML = fleetRows(sorted);
+  const count=$('fleetCount'); if(count) count.textContent = sorted.length+' из '+S.vehicles.length;
 }
 function attentionCount(items){
   return (items||[]).filter(v=>{
@@ -376,29 +417,38 @@ function fleetRows(items){
       <p class="muted">Добавьте первый автомобиль — и система подтянет документы модели.</p>
       <button class="btn primary" onclick="startNew()">Добавить автомобиль</button></div>`;
   }
-  return `<div class="rows">${items.map(v=>{
-    const st = fleetStatus(v);
-    const risk = v.last_diagnosis?.risk;
-    return `
-    <div class="row">
-      <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span>${v.is_demo?' <span class="badge demo">демо</span>':''}</div>
-        <div class="s">${[v.year, v.engine, v.mileage!=null?Number(v.mileage).toLocaleString('ru-RU')+' км':''].filter(Boolean).join(' · ')}</div></div>
-      <div class="s lead-clamp" title="${v.last_diagnosis ? esc(v.last_diagnosis.lead) : ''}">${v.last_diagnosis ? esc(v.last_diagnosis.lead) : 'Диагноз не проводился'}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
+  return `${items.map(v=>{
+    const st=fleetStatus(v);
+    const d=v.last_diagnosis||{};
+    const risk=d.risk;
+    const score=d.score!=null?Number(d.score).toFixed(2).replace('.',','):'—';
+    const conf=d.confidence!=null?Math.round(d.confidence*100)+'%':'—';
+    const date=(d.updated_at||'').slice(0,10);
+    return `<button class="fleet-row" onclick="openVehicle('${esc(v.id)}')">
+      <span class="fr-main">
+        <span class="fr-name">${esc(v.name||'—')} <span class="plate">${esc(v.plate||'')}</span>${v.is_demo?'<span class="badge demo">демо</span>':''}</span>
+        <span class="fr-meta">${[v.garage_no,v.engine,v.fuel].filter(Boolean).map(esc).join(' · ')||'—'}</span>
+      </span>
+      <span class="fr-status">
         <span class="chip status ${st}">${STATUS_LABEL[st]}</span>
-        ${st==='anomaly'&&risk?`<span class="chip risk ${esc(risk)}">Риск: ${riskWord(risk)}</span>`:''}
-      </div>
-      <button class="btn soft sm" data-analytics="vehicle-open" onclick="openVehicle('${v.id}')">Открыть</button>
-    </div>`;}).join('')}</div>`;
+        ${st==='anomaly'&&risk?`<span class="chip risk ${esc(risk)}">${riskWord(risk)}</span>`:''}
+      </span>
+      <span class="fr-check">
+        <span class="fr-lead">${esc(d.lead||'Диагноз не проводился')}</span>
+        <span class="fr-sub">${date||'—'}${d.session_id?' · '+esc(d.session_id):''} · score ${score} · ${conf}</span>
+      </span>
+      <span class="fr-go" aria-hidden="true">→</span>
+    </button>`;
+  }).join('')}`;
 }
 function resetFleet(){
   fleetFilter='all';
   const q=$('q'); if(q) q.value='';
-  document.querySelectorAll('#fleetTabs .tab').forEach(b=>b.classList.toggle('on', b.dataset.f==='all'));
+  const sort=$('fleetSort'); if(sort) sort.value='risk';
+  S.fleetSort='risk';
+  document.querySelectorAll('#fleetTabs .fleet-chip').forEach(b=>b.classList.toggle('on', b.dataset.f==='all'));
   filterFleet();
 }
-
-/* ---------------------------------------------------------------- vehicle / cockpit */
 async function openVehicle(id){
   S.vehicle = await api('/api/vehicles/'+id);
   await attachDiagnosis(id);
@@ -1385,50 +1435,87 @@ async function renderChief(){
   const s = await api('/api/chief');
   let fleet = [];
   try{ fleet = (await api('/api/vehicles')).items || []; }catch(e){ fleet = []; }
-  const failed = fleet.filter(v=>fleetStatus(v)==='check_failed');
   const c = s.counts || {};
-  const total = (c.normal||0)+(c.anomaly||0)+(c.check_failed||0);
+  const total = (c.normal||0)+(c.anomaly||0)+(c.check_failed||0)+(c.no_session||0);
   const pct = n => total ? Math.round(n/total*100) : 0;
   const prio = s.priority || [];
+  const failed = fleet.filter(v=>fleetStatus(v)==='check_failed');
+  const engines = {};
+  fleet.forEach(v=>{
+    const key=v.engine||'—';
+    const e=engines[key] || (engines[key]={all:0,anomaly:0,failed:0});
+    e.all++;
+    const st=fleetStatus(v);
+    if(st==='anomaly') e.anomaly++;
+    if(st==='check_failed') e.failed++;
+  });
+  const engineRows=Object.entries(engines).sort((a,b)=>b[1].all-a[1].all);
   return `${header('chief')}
   <div class="page" role="main">
-    <h1>Главный механик</h1>
-    <p class="lead">Сводка по парку и машины, которые требуют решения в первую очередь.</p>
+    <div class="page-head">
+      <div><h1>Главный механик</h1><p class="lead">Парк, приоритеты и состояние проверок — для решения, куда отправить мастера.</p></div>
+      <button class="btn soft" onclick="go('#/fleet')">Весь парк</button>
+    </div>
+    <div class="chief-hero">
+      <div class="chief-total"><span>Парк</span><b>${fleet.length||total}</b><small>машин</small></div>
+      <div class="chief-bar">
+        <div class="chief-stack" aria-hidden="true">
+          <span class="ok" style="width:${pct(c.normal)}%"></span>
+          <span class="hi" style="width:${pct(c.anomaly)}%"></span>
+          <span class="mid" style="width:${pct(c.check_failed)}%"></span>
+          <span class="none" style="width:${pct(c.no_session)}%"></span>
+        </div>
+        <div class="chief-legend">
+          <span><i class="ok"></i>Норма ${c.normal||0} · ${pct(c.normal)}%</span>
+          <span><i class="hi"></i>Отклонения ${c.anomaly||0} · ${pct(c.anomaly)}%</span>
+          <span><i class="mid"></i>Сбой ${c.check_failed||0} · ${pct(c.check_failed)}%</span>
+          ${c.no_session?`<span><i class="none"></i>Без проверок ${c.no_session}</span>`:''}
+        </div>
+      </div>
+      <div class="chief-alerts"><span>Заявок в ТОиР</span><b>${s.tickets||0}</b></div>
+    </div>
     <div class="kpis">
       <div class="card kpi"><div class="l">Норма</div><div class="n" style="color:var(--ok)">${c.normal||0}</div><div class="s">${pct(c.normal||0)}% парка</div></div>
       <div class="card kpi"><div class="l">Отклонения</div><div class="n" style="color:var(--risk-hi)">${c.anomaly||0}</div><div class="s">${pct(c.anomaly||0)}% парка</div></div>
       <div class="card kpi"><div class="l">Сбой проверки</div><div class="n" style="color:var(--risk-mid)">${c.check_failed||0}</div><div class="s">нужна повторная запись</div></div>
-      <div class="card kpi"><div class="l">Заявок в ТОиР</div><div class="n">${s.tickets||0}</div><div class="s">за всё время</div></div>
+      <div class="card kpi"><div class="l">Без проверок</div><div class="n">${c.no_session||0}</div><div class="s">вердикта нет</div></div>
     </div>
-    <section class="card">
-      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <h2 style="margin:0">Приоритетный список</h2><span class="badge">${prio.length}</span>
-        <span class="muted" style="margin-left:auto;font-size:16px">сортировка: оценка × уверенность</span>
-      </div>
-      <div class="rows">${prio.map(p=>`<div class="row">
-        <div><div class="n">${esc(p.name)} · <span class="badge">${esc(p.plate)}</span></div>
-          <div class="s">${esc(p.engine)} · ${esc(p.title||'')} · ${esc((p.checked_at||'').slice(0,10))}</div></div>
-        <div class="s">${esc(p.type||'')} · score ${Number(p.score||0).toFixed(2).replace('.',',')} · уверенность ${Math.round((p.confidence||0)*100)}%</div>
-        <button class="btn soft sm" onclick="openVehicle('${esc(p.vehicle_id)}')">Открыть</button>
-      </div>`).join('') || '<div class="empty"><div class="t">Отклонений нет</div><p class="muted">Парк в норме — приоритетный список пуст.</p></div>'}</div>
-    </section>
-    <section class="card" style="margin-top:12px">
-      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <h2 style="margin:0">Сбой проверки</h2><span class="badge">${failed.length}</span>
-        <span class="muted" style="margin-left:auto;font-size:16px">риск не рассчитывается — нужна новая запись</span>
-      </div>
-      <div class="rows">${failed.map(v=>`<div class="row">
-        <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span></div>
-          <div class="s">${esc(v.engine||'')} · ${esc((v.last_diagnosis?.updated_at||'').slice(0,10))}</div></div>
-        <div class="s">${esc(v.last_diagnosis?.lead||'')}</div>
-        <button class="btn soft sm" onclick="openVehicle('${esc(v.id)}')">Открыть</button>
-      </div>`).join('') || '<div class="empty"><div class="t">Сбоев нет</div><p class="muted">Все записи пригодны для разбора.</p></div>'}</div>
-    </section>
-    ${(c.no_session||0)>0?`<p class="muted" style="margin-top:12px">Машин без проверок: ${c.no_session}. Они не входят в сводку ${c.normal||0}/${c.anomaly||0}/${c.check_failed||0} и не получают вердикт.</p>`:''}
+    <div class="chief-grid">
+      <section class="card chief-prio">
+        <div class="chief-sec-head"><h2>Приоритетный список</h2><span class="badge">${prio.length}</span>
+          <span class="muted">сортировка: оценка × уверенность</span></div>
+        <div class="prio-list">${prio.map((p,i)=>{
+          const score=Number(p.score||0), conf=Number(p.confidence||0);
+          const risk=score>=0.7&&conf>=0.7?'high':score>=0.5?'medium':'low';
+          return `<button class="prio-row" onclick="openVehicle('${esc(p.vehicle_id)}')">
+            <span class="prio-rank">${i+1}</span>
+            <span class="prio-main"><b>${esc(p.name)} · ${esc(p.plate)}</b>
+              <small>${esc(p.engine)} · ${esc(p.type||'')} ${esc(p.title||'')} · ${esc((p.checked_at||'').slice(0,10))}</small></span>
+            <span class="prio-score"><b>${score.toFixed(2).replace('.',',')}</b>
+              <i><b class="${risk}" style="width:${Math.round(score*100)}%"></b></i>
+              <small>уверенность ${Math.round(conf*100)}%</small></span>
+            <span class="chip risk ${risk}">${riskWord(risk)}</span>
+            <span class="prio-go">→</span>
+          </button>`;}).join('') || '<div class="empty"><div class="t">Отклонений нет</div><p class="muted">Парк в норме — приоритетный список пуст.</p></div>'}</div>
+      </section>
+      <aside class="chief-side">
+        <section class="card">
+          <div class="chief-sec-head"><h2>Сбой проверки</h2><span class="badge">${failed.length}</span></div>
+          <div class="chief-failed">${failed.map(v=>`<button class="failed-row" onclick="openVehicle('${esc(v.id)}')">
+            <span><b>${esc(v.name)} · ${esc(v.plate)}</b><small>${esc(v.engine||'')} · ${esc((v.last_diagnosis?.updated_at||'').slice(0,10))}</small></span>
+            <span class="chip status check_failed">Сбой</span></button>`).join('') || '<p class="muted">Все записи пригодны.</p>'}</div>
+        </section>
+        <section class="card">
+          <div class="chief-sec-head"><h2>По двигателям</h2><span class="badge">${engineRows.length}</span></div>
+          <div class="engine-list">${engineRows.map(([engine,e])=>`<div class="engine-row">
+            <span><b>${esc(engine)}</b><small>${e.all} машин</small></span>
+            <span class="engine-bar"><i style="width:${e.all?Math.round(e.anomaly/e.all*100):0}%"></i></span>
+            <span class="muted">${e.anomaly} откл.${e.failed?' · '+e.failed+' сбой':''}</span></div>`).join('')}</div>
+        </section>
+      </aside>
+    </div>
   </div>`;
 }
-
-/* ---------------------------------------------------------------- knowledge */
 async function renderKnowledge(){
   const k = await api('/api/knowledge');
   const st = k.stats || {};
@@ -1461,48 +1548,138 @@ async function renderKnowledge(){
 
 /* ---------------------------------------------------------------- economics */
 async function renderEconomics(){
-  const e = await api('/api/economics');
-  const calls = (await api('/api/economics/calls?limit=300')).items || [];
-  const fmtTs = ts => { if(!ts) return '—'; const d=new Date(ts);
-    return isNaN(d) ? String(ts).slice(0,16).replace('T',' ')
-      : d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); };
-  const rows = calls.map(c=>`<div class="trow ${c.cached_response?'cached':''}">
-      <span class="muted">${esc(fmtTs(c.ts))}</span>
-      <span>${esc(c.step)}</span>
-      <span class="muted">${esc(c.model)}</span>
-      <span class="num">${num(c.input_tokens)}</span>
-      <span class="num">${num(c.output_tokens)}</span>
-      <span>${c.cached_response?'<span class="cache">кэш</span>':'—'}</span>
-      <span class="num">${num(c.latency_ms)} мс</span>
-      <span class="num">${rub(c.cost_rub)}</span>
-    </div>`).join('');
+  const [e, callsResp, fleetResp] = await Promise.all([
+    api('/api/economics'),
+    api('/api/economics/calls?limit=500'),
+    api('/api/vehicles').catch(()=>({items:[]})),
+  ]);
+  const calls=callsResp.items||[];
+  const vehicles=fleetResp.items||[];
+  S.econ={calls, vehicles, period:'all', step:'all', q:'', stepLabel:econStepLabel};
+  const steps=[...new Set(calls.map(c=>c.step).filter(Boolean))].sort();
   return `${header('econ')}
   <div class="page" role="main">
-    <h1>Экономика запросов</h1>
-    <p class="lead">Каждый вызов модели: время, шаг, токены, кэш, задержка и стоимость.</p>
-    <div class="kpis">
-      <div class="card kpi"><div class="l">Стоимость</div><div class="n">${rub(e.cost_rub)}</div></div>
-      <div class="card kpi"><div class="l">Вызовов</div><div class="n">${e.calls}</div></div>
-      <div class="card kpi"><div class="l">Вход / выход</div><div class="n">${num(e.input_tokens)} / ${num(e.output_tokens)}</div></div>
-      <div class="card kpi"><div class="l">Сэкономлено кэшем</div><div class="n">${rub(e.saved_rub)}</div></div>
+    <div class="page-head">
+      <div><h1>Экономика запросов</h1><p class="lead">Кто, зачем и сколько потратил: вызовы модели по машинам, шагам и стоимости.</p></div>
+      <a class="btn primary" href="/api/economics/export.xlsx">Выгрузить xlsx</a>
+    </div>
+    <div class="econ-bar">
+      <div class="econ-seg" id="econPeriod">
+        <button class="on" data-p="all" onclick="setEconPeriod('all',this)">Все время</button>
+        <button data-p="today" onclick="setEconPeriod('today',this)">Сегодня</button>
+      </div>
+      <select class="input" id="econStep" aria-label="Шаг" onchange="S.econ.step=this.value;renderEcon()">
+        <option value="all">Все шаги</option>
+        ${steps.map(st=>`<option value="${esc(st)}">${esc(econStepLabel(st))}</option>`).join('')}
+      </select>
+      <input class="input" id="econQ" placeholder="Машина, номер или модель" aria-label="Поиск по машине" oninput="S.econ.q=this.value;renderEcon()">
+      <span class="spacer"></span>
+      <span class="muted" id="econCount"></span>
+    </div>
+    <div class="kpis" id="econKpis"></div>
+    <div class="econ-grid">
+      <section class="card"><div class="chief-sec-head"><h2>По шагам</h2><span class="badge" id="econStepCount"></span></div>
+        <div class="econ-bars" id="econSteps"></div></section>
+      <section class="card"><div class="chief-sec-head"><h2>По машинам</h2><span class="badge" id="econVehCount"></span></div>
+        <div class="econ-bars" id="econVehicles"></div></section>
     </div>
     <section class="card">
-      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px">
-        <h2 style="margin:0">Вызовы</h2><span class="badge">${calls.length}</span>
-        <span class="spacer"></span>
-        <a class="btn primary" href="/api/economics/export.xlsx">Выгрузить xlsx</a>
-      </div>
-      <div class="table" tabindex="0" role="region" aria-label="Вызовы модели">
-        <div class="trow head"><span>Время</span><span>Шаг</span><span>Модель</span>
-          <span class="num">Вход</span><span class="num">Выход</span><span>Кэш</span>
-          <span class="num">Задержка</span><span class="num">₽</span></div>
-        ${rows || '<div class="trow"><span class="muted">Вызовов пока нет</span></div>'}
-      </div>
-      <p class="muted" style="margin-top:8px">Стоимость считается по тарифам Yandex AI Studio; кэш не расходует лимит.</p>
+      <div class="chief-sec-head"><h2>Вызовы</h2><span class="badge" id="econCallCount"></span>
+        <span class="muted">новые записи привязаны к машине</span></div>
+      <div class="econ-table-wrap"><div class="econ-table" id="econRows"></div></div>
     </section>
   </div>`;
 }
-
+const ECON_STEPS={agent:'Агент',checks:'Чек-лист',chat:'Чат',diagnose:'Диагноз',vision:'Фото',ocr:'OCR',translate:'Перевод',embed:'Поиск',ticket:'Заявка'};
+const ECON_STEP_CLASSES={agent:'accent',checks:'ok',chat:'accent',vision:'mid',ocr:'none'};
+function econStepLabel(step){
+  if(!step) return '—';
+  return ECON_STEPS[step] || step.charAt(0).toUpperCase()+step.slice(1);
+}
+function econVehiclesMap(){
+  const map={};
+  (S.econ?.vehicles||[]).forEach(v=>{ map[v.id]=v; });
+  return map;
+}
+function econFiltered(){
+  const st=S.econ||{}; const q=(st.q||'').toLowerCase().trim();
+  const today=new Date().toISOString().slice(0,10);
+  const vmap=econVehiclesMap();
+  return (st.calls||[]).filter(c=>{
+    if(st.period==='today' && !String(c.ts||'').startsWith(today)) return false;
+    if(st.step!=='all' && c.step!==st.step) return false;
+    if(!q) return true;
+    const v=vmap[c.vehicle_id]||{};
+    return [c.vehicle_id,v.name,v.plate,v.engine,c.step,c.model].filter(Boolean).join(' ').toLowerCase().includes(q);
+  });
+}
+function setEconPeriod(p,btn){
+  S.econ.period=p;
+  document.querySelectorAll('#econPeriod button').forEach(b=>b.classList.toggle('on',b===btn));
+  renderEcon();
+}
+function renderEcon(){
+  if(!S.econ) return;
+  const calls=econFiltered();
+  const vmap=econVehiclesMap();
+  const cost=calls.reduce((s,c)=>s+Number(c.cost_rub||0),0);
+  const saved=calls.reduce((s,c)=>s+Number(c.saved_rub||0),0);
+  const tin=calls.reduce((s,c)=>s+Number(c.input_tokens||0),0);
+  const tout=calls.reduce((s,c)=>s+Number(c.output_tokens||0),0);
+  const cached=calls.filter(c=>c.cached_response).length;
+  const avg=calls.length?cost/calls.length:0;
+  $('econKpis').innerHTML=`
+    <div class="card kpi"><div class="l">Стоимость</div><div class="n">${rub(cost)}</div></div>
+    <div class="card kpi"><div class="l">Вызовов</div><div class="n">${calls.length}</div><div class="s">из ${(S.econ.calls||[]).length}</div></div>
+    <div class="card kpi"><div class="l">Вход / выход</div><div class="n">${num(tin)} / ${num(tout)}</div></div>
+    <div class="card kpi"><div class="l">Средняя стоимость</div><div class="n">${rub(avg)}</div></div>
+    <div class="card kpi"><div class="l">Сэкономлено кэшем</div><div class="n">${rub(saved)}</div><div class="s">${cached} из кэша</div></div>`;
+  $('econCount').textContent=calls.length+' вызовов';
+  $('econCallCount').textContent=calls.length;
+  const byStep={}, byVeh={};
+  calls.forEach(c=>{
+    const st=byStep[c.step]||(byStep[c.step]={calls:0,cost:0,tokens:0});
+    st.calls++; st.cost+=Number(c.cost_rub||0); st.tokens+=Number(c.input_tokens||0)+Number(c.output_tokens||0);
+    const key=c.vehicle_id||'—';
+    const vb=byVeh[key]||(byVeh[key]={calls:0,cost:0,tokens:0});
+    vb.calls++; vb.cost+=Number(c.cost_rub||0); vb.tokens+=Number(c.input_tokens||0)+Number(c.output_tokens||0);
+  });
+  const stepRows=Object.entries(byStep).sort((a,b)=>b[1].cost-a[1].cost);
+  const vehRows=Object.entries(byVeh).sort((a,b)=>b[1].cost-a[1].cost).slice(0,8);
+  const maxStep=Math.max(1,...stepRows.map(([,v])=>v.cost));
+  const maxVeh=Math.max(1,...vehRows.map(([,v])=>v.cost));
+  $('econStepCount').textContent=stepRows.length;
+  $('econVehCount').textContent=vehRows.length;
+  $('econSteps').innerHTML=stepRows.map(([step,v])=>`<div class="econ-bar-row">
+    <span class="econ-bar-label">${esc(econStepLabel(step))}<small>${v.calls} выз. · ${num(v.tokens)} ток.</small></span>
+    <span class="econ-bar-track"><i class="${ECON_STEP_CLASSES[step]||'accent'}" style="width:${Math.round(v.cost/maxStep*100)}%"></i></span>
+    <b>${rub(v.cost)}</b></div>`).join('')||'<p class="muted">Нет вызовов за выбранный период.</p>';
+  $('econVehicles').innerHTML=(vehRows.map(([vid,v])=>{
+    const vehicle=vmap[vid]||{};
+    return `<button class="econ-bar-row econ-vehicle" onclick="${vid&&vid!=='—'?`openVehicle('${esc(vid)}')`:''}">
+      <span class="econ-bar-label">${vid==='—'?'Без привязки':esc(vehicle.name||vid)+' · '+esc(vehicle.plate||'')}<small>${v.calls} выз. · ${num(v.tokens)} ток.</small></span>
+      <span class="econ-bar-track"><i style="width:${Math.round(v.cost/maxVeh*100)}%"></i></span>
+      <b>${rub(v.cost)}</b></button>`;
+  }).join('')||'<p class="muted">Нет вызовов за выбранный период.</p>')+
+    (byVeh['—']?`<p class="econ-note">У старых вызовов не сохранялась привязка к машине. Новые записи привязаны автоматически.</p>`:'');
+  $('econRows').innerHTML=`
+    <div class="econ-trow head"><span>Время</span><span>Машина</span><span>Шаг</span><span>Модель</span>
+      <span class="num">Вход</span><span class="num">Выход</span><span>Кэш</span><span class="num">Задержка</span><span class="num">₽</span></div>`+
+    (calls.map(c=>{
+      const vehicle=vmap[c.vehicle_id]||{};
+      const dt=c.ts?new Date(c.ts):null;
+      const when=dt&&!isNaN(dt)?dt.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+      return `<div class="econ-trow ${c.cached_response?'cached':''}">
+        <span class="muted">${esc(when)}</span>
+        <span class="econ-veh">${c.vehicle_id?`${esc(vehicle.name||c.vehicle_id)}<small>${esc(vehicle.plate||'')}</small>`:'<span class="muted">без привязки</span>'}</span>
+        <span><span class="econ-step ${ECON_STEP_CLASSES[c.step]||''}">${esc(econStepLabel(c.step))}</span></span>
+        <span class="muted econ-model">${esc(c.model||'—')}</span>
+        <span class="num">${num(c.input_tokens)}</span><span class="num">${num(c.output_tokens)}</span>
+        <span>${c.cached_response?'<span class="cache">кэш</span>':'—'}</span>
+        <span class="num">${num(c.latency_ms)} мс</span>
+        <span class="num">${rub(c.cost_rub)}</span></div>`;
+    }).join('')||'<div class="econ-trow"><span class="muted">Нет вызовов за выбранный период.</span></div>');
+}
 /* ---------------------------------------------------------------- dialogs */
 let dlgPrev = null;
 function dialog(title, body, footer){
@@ -1926,6 +2103,7 @@ async function render(){
     app.innerHTML = html;
     if(h.startsWith('/new')) wireNew();
     if(h.startsWith('/source/')) setTimeout(scrollOutlineCurrent, 0);
+    if(h.startsWith('/economics')) renderEcon();
   }catch(e){
     if(seq !== renderSeq) return;
     app.innerHTML = `<div class="page" role="main"><div class="card" style="border-color:#FECACA;background:var(--risk-hi-soft)">

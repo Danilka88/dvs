@@ -182,7 +182,8 @@ def run(message: str, vehicle_id: str, session_id: str = "", use_llm: bool | Non
     try:
         for _ in range(3):
             data = adapter.chat(messages, step="agent", request_id="agent",
-                                tools=TOOLS, max_tokens=600, temperature=0.1)
+                                tools=TOOLS, max_tokens=600, temperature=0.1,
+                                vehicle_id=vehicle.get("id", ""))
             choice = data["choices"][0]["message"]
             calls = choice.get("tool_calls") or []
             if not calls:

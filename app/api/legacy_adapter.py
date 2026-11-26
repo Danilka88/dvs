@@ -413,11 +413,16 @@ def fleet_items() -> list[dict]:
             lead = ("Значимых отклонений не обнаружено." if status == "normal"
                     else "Сбой проверки: запись непригодна." if status == "check_failed"
                     else (last.get("anomaly_title") or "Отклонение"))
-            risk = "low" if status != "anomaly" else (
-                "high" if (last.get("anomaly_score") or 0) >= 0.7 else "medium")
-            item["last_diagnosis"] = {"id": f"v6-{row['id']}-{last['session_id']}",
-                                      "lead": lead, "risk": risk, "status": status,
-                                      "updated_at": last.get("checked_at")}
+            item["last_diagnosis"] = {
+                "id": f"v6-{row['id']}-{last['session_id']}",
+                "lead": lead, "risk": v6.risk_of(last), "status": status,
+                "session_id": last.get("session_id", ""),
+                "anomaly_type": last.get("anomaly_type"),
+                "anomaly_title": last.get("anomaly_title"),
+                "score": last.get("anomaly_score"),
+                "confidence": last.get("confidence"),
+                "updated_at": last.get("checked_at"),
+            }
         items.append(item)
     return items
 

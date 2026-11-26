@@ -569,7 +569,8 @@ def t_telemetry() -> None:
 
     before = telemetry.summary()
     telemetry.log_call(request_id="smoke-fresh", step="diagnose", model="m", provider="llm",
-                       usage={"prompt_tokens": 1000, "completion_tokens": 500}, latency_ms=100)
+                       usage={"prompt_tokens": 1000, "completion_tokens": 500}, latency_ms=100,
+                       vehicle_id="T976XB47")
     telemetry.log_call(request_id="smoke-cache", step="diagnose", model="m", provider="cache",
                        usage={"prompt_tokens": 1000, "completion_tokens": 500}, latency_ms=0,
                        cached=True)
@@ -581,6 +582,8 @@ def t_telemetry() -> None:
     check(summary["saved_rub"] == round(before["saved_rub"] + fresh, 6),
           "summary: saved_rub должен копиться отдельно")
     check(summary["by_step"]["diagnose"]["calls"] >= 2, "summary: нет разбивки по шагам")
+    check(summary["by_vehicle"].get("T976XB47", {}).get("calls") == 1,
+          "summary: вызов не привязался к машине")
 
     # Ротация лога не должна терять историю в сводке
     original = telemetry._MAX_BYTES

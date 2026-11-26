@@ -95,6 +95,7 @@ def rewrite(vehicle: dict, verdict: dict, checks: list[dict]) -> list[dict]:
             [{"role": "system", "content": system}, {"role": "user", "content": user}],
             step="checks", request_id=f"checks-{vehicle.get('id', '')}",
             max_tokens=700, temperature=0.0, reasoning_effort="none",
+            vehicle_id=vehicle.get("id", ""),
         )
         content = (data["choices"][0]["message"].get("content") or "").strip()
         content = re.sub(r"^```(?:json)?|```$", "", content, flags=re.MULTILINE).strip()

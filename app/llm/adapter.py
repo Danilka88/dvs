@@ -44,6 +44,7 @@ def chat(
     temperature: float = 0.2,
     reasoning_effort: str | None = "none",
     use_cache: bool = True,
+    vehicle_id: str = "",
 ) -> dict[str, Any]:
     if not settings.llm_enabled:
         raise LLMError("LLM не настроена")
@@ -79,7 +80,7 @@ def chat(
             telemetry.log_call(
                 request_id=request_id, step=step, model=settings.llm_model,
                 provider="cache", usage=data.get("usage", {}), latency_ms=0,
-                cached=True,
+                cached=True, vehicle_id=vehicle_id,
             )
             data["cached"] = True
             data["latency_ms"] = 0
@@ -118,7 +119,7 @@ def chat(
     usage = data.get("usage", {})
     telemetry.log_call(
         request_id=request_id, step=step, model=settings.llm_model,
-        provider="llm", usage=usage, latency_ms=latency_ms,
+        provider="llm", usage=usage, latency_ms=latency_ms, vehicle_id=vehicle_id,
     )
     data["latency_ms"] = latency_ms
     data["cached"] = False

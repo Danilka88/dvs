@@ -64,6 +64,7 @@ def log_call(
     cached: bool = False,
     retry_index: int = 0,
     scenario: str = "",
+    vehicle_id: str = "",
 ) -> dict:
     input_tokens = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
     output_tokens = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
@@ -76,6 +77,7 @@ def log_call(
         "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "request_id": request_id,
         "scenario": scenario,
+        "vehicle_id": vehicle_id,
         "step": step,
         "retry_index": retry_index,
         "provider": provider,
@@ -116,7 +118,7 @@ def calls(limit: int = 200) -> list[dict]:
 
 def summary() -> dict:
     empty = {"calls": 0, "input_tokens": 0, "output_tokens": 0,
-             "cost_rub": 0.0, "saved_rub": 0.0, "by_step": {}}
+             "cost_rub": 0.0, "saved_rub": 0.0, "by_step": {}, "by_vehicle": {}}
     files = [p for p in _log_files() if p.exists()]
     if not files:
         return empty
@@ -125,6 +127,7 @@ def summary() -> dict:
     total = 0.0
     saved = 0.0
     by_step: dict[str, dict] = {}
+    by_vehicle: dict[str, dict] = {}
     for file_path in files:
         try:
             content = file_path.read_text(encoding="utf-8")
@@ -143,10 +146,19 @@ def summary() -> dict:
             total += rec.get("cost_rub", 0.0)
             saved += rec.get("saved_rub", 0.0)
             step = rec.get("step", "?")
-            bucket = by_step.setdefault(step, {"calls": 0, "cost_rub": 0.0, "ms": 0})
+            bucket = by_step.setdefault(step, {"calls": 0, "cost_rub": 0.0, "ms": 0, "tokens": 0})
             bucket["calls"] += 1
             bucket["cost_rub"] = round(bucket["cost_rub"] + rec.get("cost_rub", 0.0), 6)
             bucket["ms"] += rec.get("latency_ms", 0)
+            bucket["tokens"] += rec.get("input_tokens", 0) + rec.get("output_tokens", 0)
+            vehicle = rec.get("vehicle_id") or ""
+            if vehicle:
+                vb = by_vehicle.setdefault(vehicle, {"calls": 0, "cost_rub": 0.0,
+                                                     "tokens": 0, "last_ts": ""})
+                vb["calls"] += 1
+                vb["cost_rub"] = round(vb["cost_rub"] + rec.get("cost_rub", 0.0), 6)
+                vb["tokens"] += rec.get("input_tokens", 0) + rec.get("output_tokens", 0)
+                vb["last_ts"] = max(vb["last_ts"], str(rec.get("ts", "")))
     return {
         "calls": calls,
         "input_tokens": tin,
@@ -154,6 +166,7 @@ def summary() -> dict:
         "cost_rub": round(total, 6),
         "saved_rub": round(saved, 6),
         "by_step": by_step,
+        "by_vehicle": by_vehicle,
     }
 
 
