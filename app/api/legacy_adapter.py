@@ -303,8 +303,12 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             "causes": [{"name": verdict["title"],
                         "p": verdict["ml"].get("anomaly_score") or 0.0,
                         "check": True,
+                        "kind": "ml",
+                        "type": verdict["ml"].get("anomaly_type"),
                         "basis": verdict.get("summary", "")}],
-            "consequence": f"Риск {risk_word(verdict['risk'])}. Проверьте по руководству.",
+            "causes_kind": "ml",
+            "consequence": (f"Риск {risk_word(verdict['risk'])}. Проверки из руководства ниже "
+                            "покажут, нужен ли ремонт."),
             "source": "ml",
             "causes_note": "вердикт Mock ML и руководство",
             "confidence_basis": "уверенность ML",
