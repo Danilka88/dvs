@@ -28,7 +28,43 @@ FAULT_QUERIES = {
     "F14": "цепь грм гидронатяжитель",
 }
 
-NUM = re.compile(r"\d+[.,]?\d*")
+NUM = re.compile(r"\d+(?:[.,]\d+)*")
+# Вопросы и общие слова: сами по себе не доказывают, что вопрос по руководству.
+STOP = {
+    "что", "как", "какой", "какая", "какие", "каких", "каким", "каков", "какова",
+    "сколько", "почему", "зачем", "когда", "где", "куда", "откуда", "кто", "чем",
+    "кого", "кому", "это", "этот", "эта", "эти", "такой", "такие", "такое", "есть",
+    "был", "была", "было", "были", "будет", "можно", "нужно", "надо", "стоит", "стоят",
+    "расскажи", "подскажи", "объясни", "покажи", "скажи", "дай", "мне", "нам", "вас",
+    "они", "оно", "она", "его", "её", "их", "для", "при", "или", "если", "чтобы",
+    "также", "очень", "более", "менее", "может", "про", "над", "под", "без", "через",
+    "после", "перед", "между", "пожалуйста", "подробнее", "рассказать",
+}
+# Слова, по которым видно, что вопрос действительно про двигатель, а не «погода в Москве».
+TECH = (
+    "двигател", "мотор", "давлен", "масл", "зазор", "момент", "затяж", "клапан", "ремонт",
+    "генератор", "подшип", "ремень", "ремн", "цепь", "грм", "форсунк", "насос", "турб",
+    "наддув", "компрессор", "охлажд", "температур", "топлив", "зажиган", "свеч", "сцеплен",
+    "коробк", "передач", "тормоз", "регулятор", "датчик", "фильтр", "вкладыш", "поршн",
+    "гильз", "коленчат", "распредвал", "стартер", "аккумулятор", "вентилятор", "шкив",
+    "сальник", "прокладк", "болт", "гайк", "шпильк", "муфт", "синхронизатор", "редуктор",
+    "натяж", "провер", "осмотр", "неисправ", "стук", "шум", "вибрац", "дым", "мощност",
+    "расход", "обороты", "холосто", "нагрузк", "износ", "течь", "утечк", "герметич",
+    "отработавш", "рециркул", "выпуск", "впуск", "дымн", "egr", "рог", "катализатор",
+)
+
+
+# Уточняющие вопросы по уже открытому отклонению: сами по себе не технические,
+# но осмысленны только вместе с контекстом проверки.
+FOLLOWUP = ("опасн", "гроз", "последств", "чреват", "важн", "риск", "ситуац", "срочн")
+
+
+def _followup(word: str) -> bool:
+    return any(stem in word for stem in FOLLOWUP)
+
+
+def _technical(word: str) -> bool:
+    return any(stem in word for stem in TECH)
 
 
 def mock_url(path: str) -> str:
@@ -77,9 +113,27 @@ MARKERS = ("провер", "замер", "момент", "зазор", "давл
            "не допуска", "должен", "норма")
 
 
+def _usable(sentence: str) -> bool:
+    """Отсекает обрывки чанков и дампы таблиц: ответ должен читаться как фраза."""
+    text = sentence.strip()
+    if len(text) < 30:
+        return False
+    if text.count("•") > 1 or text.count(";") > 5:
+        return False
+    first = text[0]
+    if not (first.isupper() or first.isdigit() or first in "«(\""):
+        return False  # начало с строчной буквы — обрывок слова на границе чанка
+    letters = sum(ch.isalpha() for ch in text)
+    return letters >= 20
+
+
 def _score_sentence(sentence: str, keywords: set[str]) -> int:
     low = sentence.lower()
     if any(bad in low for bad in BAD):
+        return -10
+    letters = [ch for ch in sentence if ch.isalpha()]
+    # Таблицы-перечни и оглавления: строки почти целиком капсом, это не процедура.
+    if len(sentence) > 80 and letters and sum(ch.isupper() for ch in letters) / len(letters) > 0.7:
         return -10
     fault_hits = sum(1 for word in keywords if word and word in low)
     if fault_hits == 0:
@@ -134,15 +188,25 @@ def pick_works(evidence: list[dict], limit: int = 4) -> list[str]:
     return works
 
 
+def _number_in_text(number: str, text: str) -> bool:
+    """Число найдено на странице как отдельный токен, а не как часть другого числа."""
+    needle = number.replace(",", ".")
+    hay = text.replace(",", ".")
+    return re.search(r"(?<!\d)" + re.escape(needle) + r"(?!\d)", hay) is not None
+
+
 def verify_numbers(checks: list[dict]) -> list[dict]:
-    """Каждое число из проверки должно встречаться на указанной странице."""
+    """Каждое число из проверки должно встречаться на указанной странице.
+
+    Без чисел проверять нечего: numbers_verified = None, а не «сверено» по умолчанию.
+    """
     verified = []
     for item in checks:
-        pages = index.page(item["manual"] and _manual_id(item["manual"]), item["page"])
+        pages = index.page(_manual_id(item["manual"]), item["page"])
         text = " ".join(p["text"] for p in pages) if pages else ""
         numbers = NUM.findall(item["text"])
-        ok = all(n.replace(",", ".") in text.replace(",", ".") or n in text for n in numbers) if numbers else True
-        verified.append({**item, "numbers_verified": ok})
+        ok = all(_number_in_text(n, text) for n in numbers) if numbers else None
+        verified.append({**item, "numbers": numbers, "numbers_verified": ok})
     return verified
 
 
@@ -206,14 +270,26 @@ def build_verdict(vehicle: dict, session: dict) -> dict:
 
 def answer_question(vehicle: dict, result: dict | None, message: str) -> dict:
     engine = vehicle.get("engine", "")
+    message_keywords = {w for w in re.findall(r"[а-яёa-z]{4,}", message.lower())
+                        if w not in STOP}
+    if (message_keywords and not any(_technical(w) for w in message_keywords)
+            and not (result and all(_followup(w) for w in message_keywords))):
+        # заголовок отклонения не должен «спасать» вопрос про погоду или билеты,
+        # но уточнение «чем это грозит» относится к открытой проверке
+        return {"answer": "В руководстве по этому двигателю подходящего раздела не нашёл. "
+                          "Рекомендую дефектовку у профильного специалиста.",
+                "citations": [], "refused": True}
     query = message
     if result and result.get("anomaly_title"):
         query = f"{result['anomaly_title']} {message}"
-    evidence = index.search(engine, query, top_k=8)
-    keywords = {w for w in re.findall(r"[а-яёa-z]{4,}", (message + " " + (result or {}).get("anomaly_title", "")).lower())}
+    evidence = index.search(engine, query, top_k=8, vehicle_id=vehicle.get("id", ""))
+    keywords = {w for w in re.findall(r"[а-яёa-z]{4,}", (message + " " + (result or {}).get("anomaly_title", "")).lower())
+                if w not in STOP}
     scored: list[tuple[int, str, dict]] = []
     for chunk in evidence:
         for sentence in _sentences(chunk["text"]):
+            if not _usable(sentence):
+                continue
             score = _score_sentence(sentence, keywords)
             if score >= 3:
                 scored.append((score, sentence, chunk))
@@ -238,8 +314,6 @@ def ticket_payload(vehicle: dict, session: dict, verdict: dict, conclusion: str 
     operations = [c["text"][:160] for c in verdict.get("checks", [])][:5] or ["Дефектовка двигателя"]
     references = [{"manual": c["manual"], "pdf_page": c["page"]}
                   for c in verdict.get("citations", [])][:5]
-    if not references:
-        references = [{"manual": "Руководство по ремонту", "pdf_page": 1}]
     return {
         "vehicle_id": vehicle["id"],
         "session_id": session["session_id"],

@@ -76,23 +76,41 @@ def chunk_page(text: str, size: int = 900, overlap: int = 120) -> list[str]:
         if end >= len(text):
             break
         start = max(end - overlap, start + 1)
+        space = text.find(" ", start, start + 40)
+        if space > 0:
+            start = space + 1  # не начинать фрагмент с середины слова
     return [p for p in parts if p]
 
 
 def main() -> None:
-    base = pathlib.Path(os.getenv("MANUALS_DIR",
-                                  "/Users/danil_ka88/Desktop/AI Forge 2026 /materials/007_хакатон_ИИ"))
+    # материалы лежат рядом с проектом, а не внутри репозитория; путь можно переопределить
+    default_dir = settings.root.parent / "materials" / "007_хакатон_ИИ"
+    base = pathlib.Path(os.getenv("MANUALS_DIR", str(default_dir)))
     settings.ensure_dirs()
+    available = [spec for spec in MANUALS if (base / spec["file"]).exists()]
+    if not available:
+        # не затираем рабочий индекс пустым файлом, если PDF не найдены
+        print(f"НЕТ PDF в {base} — индекс не изменён")
+        return
     out = settings.knowledge_dir / "manuals.jsonl"
     db.init()
+    # загруженные пользователем документы машин не теряются при переиндексации
+    preserved: list[dict] = []
+    if out.exists():
+        for line in out.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except Exception:
+                continue
+            if row.get("vehicle_id"):
+                preserved.append(row)
+    stats = {"manuals": [], "chunks": 0, "empty_pages": 0, "preserved_chunks": len(preserved)}
     total_chunks = 0
     empty_pages = 0
+    per_manual: dict[str, int] = {}
     with open(out, "w", encoding="utf-8") as fh:
-        for spec in MANUALS:
+        for spec in available:
             path = base / spec["file"]
-            if not path.exists():
-                print("НЕТ ФАЙЛА:", path)
-                continue
             reader = PdfReader(str(path), strict=False)
             pages = len(reader.pages)
             db.execute("INSERT OR REPLACE INTO manuals (id,engine,title,designation,pages,file)"
@@ -120,8 +138,23 @@ def main() -> None:
                     }
                     fh.write(json.dumps(row, ensure_ascii=False) + "\n")
                     total_chunks += 1
+                    per_manual[spec["id"]] = per_manual.get(spec["id"], 0) + 1
+            stats["manuals"].append({
+                "id": spec["id"], "file": spec["file"], "title": spec["title"],
+                "designation": spec["designation"], "engines": spec["engines"],
+                "pages": pages,
+            })
             print(f"{spec['file']}: {pages} стр., чанков добавлено")
-    print(f"итого чанков: {total_chunks}, пустых страниц: {empty_pages}")
+        for row in preserved:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    stats["chunks"] = total_chunks
+    stats["empty_pages"] = empty_pages
+    for item in stats["manuals"]:
+        item["chunks"] = per_manual.get(item["id"], 0)
+    (settings.knowledge_dir / "stats.json").write_text(
+        json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"итого чанков: {total_chunks}, пустых страниц: {empty_pages}, "
+          f"сохранено документов машин: {len(preserved)}")
 
 
 if __name__ == "__main__":

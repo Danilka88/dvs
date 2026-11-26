@@ -5,13 +5,16 @@ from typing import Optional
 
 import json
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.agent import orchestrator, pipeline, v6
 from app.api import ingest
+from app.api import legacy_adapter as legacy
 from mocks import ml as mock_ml, toir as mock_toir
 from app.llm import vision
 from app.core import telemetry
@@ -22,6 +25,23 @@ from app.storage import db
 app = FastAPI(title="Цифровой механик", version="0.1.0")
 app.include_router(mock_ml.router)
 app.include_router(mock_toir.router)
+
+
+@app.exception_handler(mock_toir.LegacyTicket)
+async def _legacy_ticket(_request: Request, exc: mock_toir.LegacyTicket):
+    return JSONResponse(status_code=418,
+                        content={"detail": mock_toir.LEGACY_DETAIL, "legacy_fields": exc.fields})
+
+
+@app.exception_handler(RequestValidationError)
+async def _legacy_ticket_contract(request: Request, exc: RequestValidationError):
+    """Старая схема заявки → 418 «чайник», а не обычная 422 по ТЗ v6."""
+    if request.url.path.rstrip("/").endswith("/mock/toir/tickets"):
+        found = mock_toir.legacy_fields(exc.body)
+        if found:
+            return JSONResponse(status_code=418,
+                                content={"detail": mock_toir.LEGACY_DETAIL, "legacy_fields": found})
+    return await request_validation_exception_handler(request, exc)
 
 
 def _json_dict(value) -> dict:
@@ -42,7 +62,9 @@ def _startup() -> None:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "mode": settings.mode, "llm": settings.llm_enabled}
+    # в демо модель не вызывается, даже если ключ провайдера прописан в .env
+    llm = settings.llm_enabled and settings.mode != "demo"
+    return {"status": "ok", "mode": settings.mode, "llm": llm}
 
 
 @app.get("/api/capabilities")
@@ -171,10 +193,16 @@ def v6_ticket(payload: V6TicketIn) -> dict:
                      (payload.vehicle_id, payload.session_id))
     if not vehicle or not session:
         raise HTTPException(404, "vehicle or session not found")
-    verdict = v6.build_verdict(vehicle, session)
+    try:
+        verdict = v6.build_verdict(vehicle, session)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"ML недоступен: {exc}") from exc
     if not verdict.get("request_allowed"):
         raise HTTPException(409, "для этого статуса заявка не формируется")
     body = v6.ticket_payload(vehicle, session, verdict, payload.conclusion)
+    if not body["references"]:
+        # выдуманная ссылка «страница 1» хуже отказа: заявка без источника не уходит
+        raise HTTPException(409, "в руководстве нет ссылок на процедуру — заявка не сформирована")
     try:
         result = v6.send_ticket(body)
     except Exception as exc:  # noqa: BLE001
@@ -202,7 +230,8 @@ def v6_agent(payload: V6AgentIn) -> dict:
 
 @app.get("/api/v6/summary")
 def v6_summary() -> dict:
-    rows = db.rows("SELECT * FROM vehicles")
+    # только машины контура v6: старые демо-ТС без проверок не должны раздувать no_session
+    rows = db.rows("SELECT * FROM vehicles WHERE id IN (SELECT DISTINCT vehicle_id FROM sessions)")
     counts = {"normal": 0, "anomaly": 0, "check_failed": 0, "no_session": 0}
     priority = []
     for row in rows:
@@ -228,13 +257,61 @@ def v6_summary() -> dict:
 @app.get("/api/v6/manuals")
 def v6_manuals() -> dict:
     from app.rag.manuals import index as manual_index
-    return {"stats": manual_index.stats(),
-            "manuals": db.rows("SELECT * FROM manuals ORDER BY title")}
+    # индекс — источник истины: manuals.jsonl лежит в репозитории, ingest мог не запускаться
+    rows = {row["id"]: row for row in db.rows("SELECT * FROM manuals")}
+    manuals = []
+    for item in manual_index.catalog():
+        row = rows.get(item["id"], {})
+        manuals.append({**item,
+                        "pages": row.get("pages") or item["pages"],
+                        "file": row.get("file", "")})
+    return {"stats": manual_index.stats(), "manuals": manuals}
 
 
-@app.get("/api/v6/page/{manual_id}/{page}")
-def v6_page(manual_id: str, page: int) -> dict:
+@app.get("/api/chief")
+def chief_summary() -> dict:
+    """Сводка для главного механика: та же логика, что /api/v6/summary."""
+    return v6_summary()
+
+
+@app.get("/api/knowledge")
+def knowledge_catalog() -> dict:
+    """Каталог базы знаний: руководства по двигателям и статистика индекса."""
     from app.rag.manuals import index as manual_index
+    rows = {row["id"]: row for row in db.rows("SELECT * FROM manuals")}
+    manual_stats = {}
+    stats_data = {}
+    stats_path = settings.knowledge_dir / "stats.json"
+    if stats_path.exists():
+        try:
+            stats_data = json.loads(stats_path.read_text(encoding="utf-8"))
+            manual_stats = {m["id"]: m for m in stats_data.get("manuals", [])}
+        except Exception:
+            manual_stats = {}
+    base_stats = manual_index.stats()
+    if stats_data.get("empty_pages") is not None:
+        base_stats["empty_pages"] = stats_data["empty_pages"]
+    manuals = []
+    for item in manual_index.catalog():
+        row = rows.get(item["id"], {})
+        extra = manual_stats.get(item["id"], {})
+        manuals.append({**item,
+                        "pages": row.get("pages") or item["pages"],
+                        "file": row.get("file", extra.get("file", "")),
+                        "chunks": extra.get("chunks", item.get("chunks"))})
+    by_engine: dict[str, list[str]] = {}
+    for item in manuals:
+        for engine in item.get("engines", []):
+            by_engine.setdefault(engine, []).append(item["title"])
+    return {"stats": base_stats, "manuals": manuals, "by_engine": by_engine}
+
+
+@app.get("/api/v6/page/{manual_id:path}/{page}")
+def v6_page(manual_id: str, page: int) -> dict:
+    from urllib.parse import unquote
+    from app.rag.manuals import index as manual_index
+    # обозначение «ЗМЗ-40904/40905 РЭ» содержит «/»: path-конвертер и unquote его сохраняют
+    manual_id = unquote(manual_id)
     chunks = manual_index.page(manual_id, page)
     if not chunks:
         # пришло обозначение документа, а не внутренний id
@@ -251,40 +328,23 @@ def v6_page(manual_id: str, page: int) -> dict:
 
 @app.get("/api/vehicles")
 def vehicles() -> dict:
-    items = db.rows("SELECT * FROM vehicles ORDER BY name")
-    for item in items:
-        diag = db.one("SELECT id, blocks, updated_at FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (item["id"],))
-        item["last_diagnosis"] = None
-        if diag:
-            blocks = _json_dict(diag["blocks"])
-            diag_block = blocks.get("diagnosis")
-            if not isinstance(diag_block, dict):
-                diag_block = {}
-            item["last_diagnosis"] = {
-                "id": diag["id"],
-                "lead": diag_block.get("lead", ""),
-                "risk": diag_block.get("risk", ""),
-                "updated_at": diag["updated_at"],
-            }
+    items = legacy.fleet_items()
     today = db.now()[:10]
-    sent_today = db.one("SELECT COUNT(*) AS n FROM requests WHERE sent_at LIKE ?", (today + "%",)) or {"n": 0}
-    return {"items": items, "total": len(items),
-            "sent_today": sent_today["n"],
-            "attention": sum(1 for i in items if (i.get("last_diagnosis") or {}).get("risk") in ("high", "medium"))}
+    sent = db.one("SELECT COUNT(*) AS n FROM tickets WHERE created_at LIKE ?", (today + "%",)) or {"n": 0}
+    def needs_attention(item: dict) -> bool:
+        last = item.get("last_diagnosis") or {}
+        return last.get("risk") in ("high", "medium") or last.get("status") == "check_failed"
+
+    return {"items": items, "total": len(items), "sent_today": sent["n"],
+            "attention": sum(1 for i in items if needs_attention(i))}
 
 
 @app.get("/api/vehicles/{vehicle_id}")
 def vehicle(vehicle_id: str) -> dict:
-    item = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
-    if not item:
+    payload = legacy.vehicle_payload(vehicle_id)
+    if not payload:
         raise HTTPException(404, "vehicle not found")
-    item["documents"] = db.rows("SELECT * FROM documents WHERE vehicle_id=? OR vehicle_id=''", (vehicle_id,))
-    item["history"] = db.rows(
-        "SELECT * FROM history WHERE vehicle_id=?"
-        " ORDER BY substr(date,7,4)||substr(date,4,2)||substr(date,1,2) DESC",
-        (vehicle_id,),
-    )
-    return item
+    return payload
 
 
 @app.post("/api/vehicles")
@@ -317,20 +377,24 @@ def create_vehicle(payload: dict) -> dict:
 # ------------------------------------------------------------------ inspections / diagnosis
 
 class InspectionIn(BaseModel):
-    vehicle_id: str = "veh-001"
+    vehicle_id: str = ""
     features: dict = {}
 
 
 @app.post("/api/inspections")
 def create_inspection(payload: InspectionIn) -> dict:
     payload_dict = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
-    inspection_id = db.new_id("insp")
-    db.execute("INSERT INTO inspections (id,vehicle_id,payload,created_at) VALUES (?,?,?,?)",
-               (inspection_id, payload_dict["vehicle_id"], json.dumps(payload_dict), db.now()))
-    blocks = pipeline.build_blocks(payload_dict)
-    diagnosis_id = db.new_id("diag")
-    db.save_diagnosis(diagnosis_id, inspection_id, payload_dict["vehicle_id"], blocks)
-    return {"diagnosis_id": diagnosis_id, "inspection_id": inspection_id, "blocks": blocks}
+    if not (payload_dict.get("vehicle_id") or "").strip():
+        raise HTTPException(422, "vehicle_id обязателен")
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (payload_dict["vehicle_id"],))
+    if not vehicle:
+        raise HTTPException(404, "vehicle not found")
+    session_id = payload_dict.get("session_id") or ""
+    session = legacy.session_by_id(vehicle["id"], session_id) if session_id else legacy.latest_session(vehicle["id"])
+    if not session:
+        raise HTTPException(409, "у этой машины нет записи акустической диагностики")
+    diagnosis_id, blocks = legacy.store(vehicle, session)
+    return {"diagnosis_id": diagnosis_id, "inspection_id": f"v6-{session['session_id']}", "blocks": blocks}
 
 
 @app.get("/api/diagnosis/{diagnosis_id}")
@@ -415,9 +479,11 @@ async def upload_document(vehicle_id: str, file: UploadFile = File(...)) -> dict
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(413, f"файл больше {settings.max_upload_mb} МБ")
     try:
-        result = ingest.add_document(vehicle_id, file.filename or "document.txt", data)
+        result = legacy.add_vehicle_document(vehicle_id, file.filename or "document.txt", data)
     except ingest.IngestError as exc:
         raise HTTPException(400, str(exc))
+    if result.get("error"):
+        raise HTTPException(404, result["error"])
     return result
 
 
@@ -431,23 +497,19 @@ def latest_diagnosis(vehicle_id: str) -> dict:
 
 
 @app.get("/api/documents")
-def documents(scope: Optional[str] = None) -> dict:
+def documents(scope: Optional[str] = None, vehicle_id: str = "") -> dict:
+    items = legacy.documents_for(vehicle_id)
     if scope:
-        items = db.rows("SELECT * FROM documents WHERE scope=?", (scope,))
-    else:
-        items = db.rows("SELECT * FROM documents")
+        items = [i for i in items if (i.get("scope") or "") == scope]
     return {"items": items}
 
 
 @app.get("/api/sources/{source_id}/pages/{page}")
 def source_page(source_id: str, page: int) -> dict:
-    chunks = [c for c in pipeline.corpus().chunks
-              if c["source_id"] == source_id and c["pdf_page"] == page]
+    chunks = legacy.source_page(source_id, page)
     if not chunks:
         raise HTTPException(404, "page not found")
-    # служебные токены BM25 не должны уходить в API
-    public = [{k: v for k, v in c.items() if not k.startswith("_")} for c in chunks]
-    return {"source_id": source_id, "page": page, "chunks": public}
+    return {"source_id": source_id, "page": page, "chunks": chunks}
 
 
 # ------------------------------------------------------------------ requests / feedback
@@ -462,10 +524,14 @@ def create_request(payload: RequestIn) -> dict:
     if not row:
         raise HTTPException(404, "diagnosis not found")
     vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (row["vehicle_id"],)) or {"id": row["vehicle_id"]}
-    body = pipeline.request_payload(vehicle, row["blocks"])
+    body = legacy.request_payload_from_blocks(vehicle, row["blocks"])
+    if not body.get("references"):
+        raise HTTPException(409, "нет проверенных ссылок на руководство")
     rid = db.new_id("req")
-    db.execute("INSERT INTO requests (id,vehicle_id,diagnosis_id,payload,status,created_at) VALUES (?,?,?,?,?,?)",
-               (rid, row["vehicle_id"], payload.diagnosis_id, json.dumps(body, ensure_ascii=False), "draft", db.now()))
+    db.execute("INSERT INTO requests (id,vehicle_id,diagnosis_id,payload,status,created_at)"
+               " VALUES (?,?,?,?,?,?)",
+               (rid, row["vehicle_id"], payload.diagnosis_id,
+                json.dumps(body, ensure_ascii=False), "draft", db.now()))
     return {"id": rid, "status": "draft", "payload": body}
 
 
@@ -474,12 +540,19 @@ def send_request(request_id: str) -> dict:
     row = db.one("SELECT * FROM requests WHERE id=?", (request_id,))
     if not row:
         raise HTTPException(404, "request not found")
+    body = json.loads(row["payload"])
+    try:
+        result = v6.send_ticket(body)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"ТОиР недоступен: {exc}") from exc
     db.execute("UPDATE requests SET status='sent', sent_at=? WHERE id=?", (db.now(), request_id))
-    # Внешняя система не подключена: статус меняем локально, доставку не изображаем
+    db.execute("INSERT INTO tickets (id,ticket_id,vehicle_id,session_id,payload,created_at)"
+               " VALUES (?,?,?,?,?,?)",
+               (db.new_id("tkt"), result["ticket_id"], row["vehicle_id"],
+                body.get("session_id", ""), row["payload"], db.now()))
     return {"id": request_id, "status": "sent", "system": "1С:ТОиР",
-            "number": "ТОиР-" + request_id.split("-")[-1].upper(), "sent_at": db.now(),
-            "delivered": False, "simulated": True,
-            "note": "интеграция с 1С:ТОиР не подключена — заявка сохранена локально"}
+            "number": result["ticket_id"], "sent_at": db.now(),
+            "simulated": False, "delivered": True}
 
 
 @app.get("/api/requests")
@@ -537,6 +610,7 @@ class ChatIn(BaseModel):
     vehicle_id: str = "veh-001"
     diagnosis_id: str = ""
     message: str = ""
+    demo: bool = False
 
 
 @app.get("/api/chat/{vehicle_id}")
@@ -548,17 +622,15 @@ def chat_history(vehicle_id: str) -> dict:
 def chat(payload: ChatIn) -> dict:
     if not payload.message.strip():
         raise HTTPException(400, "пустое сообщение")
-    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (payload.vehicle_id,)) or {"id": payload.vehicle_id}
-    row = db.get_diagnosis(payload.diagnosis_id) if payload.diagnosis_id else None
-    blocks = row["blocks"] if row else {}
-    use_llm = settings.mode != "demo"
-    reply = pipeline.chat_reply(vehicle, blocks, payload.message, use_llm=use_llm)
-    mid = db.new_id("msg")
     db.execute("INSERT INTO messages (id,vehicle_id,role,text,created_at) VALUES (?,?,?,?,?)",
-               (mid, payload.vehicle_id, "user", payload.message, db.now()))
-    db.execute("INSERT INTO messages (id,vehicle_id,role,text,created_at) VALUES (?,?,?,?,?)",
-               (db.new_id("msg"), payload.vehicle_id, "agent", reply["text"], db.now()))
-    return {"reply": reply}
+               (db.new_id("msg"), payload.vehicle_id, "user", payload.message.strip(), db.now()))
+    result = legacy.chat_reply(payload.vehicle_id, payload.diagnosis_id, payload.message,
+                               demo=payload.demo)
+    answer = (result.get("reply") or {}).get("text", "")
+    if answer:
+        db.execute("INSERT INTO messages (id,vehicle_id,role,text,created_at) VALUES (?,?,?,?,?)",
+                   (db.new_id("msg"), payload.vehicle_id, "agent", answer, db.now()))
+    return result
 
 
 # ------------------------------------------------------------------ demo
@@ -583,17 +655,43 @@ def demo_scenarios() -> dict:
 
 
 @app.post("/api/demo/run")
-def demo_run(vehicle_id: str = "veh-001") -> dict:
-    blocks = pipeline.build_blocks({"vehicle_id": vehicle_id, "features": DEMO_FEATURES}, use_llm=False)
+def demo_run(vehicle_id: str = "") -> dict:
+    # Демо работает на реальных данных заказчика: берём последнюю проверку из Mock ML
+    if not vehicle_id:
+        row = db.one("SELECT vehicle_id FROM sessions ORDER BY checked_at DESC LIMIT 1")
+        vehicle_id = row["vehicle_id"] if row else ""
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+    if not vehicle:
+        raise HTTPException(404, "vehicle not found")
+    session = legacy.latest_session(vehicle_id)
+    if not session:
+        raise HTTPException(409, "у этой машины нет записи акустической диагностики")
+    diagnosis_id, blocks = legacy.store(vehicle, session)
     blocks["demo"] = True
-    blocks["trace"].append({"stage": "DEMO", "detail": "ответ из подготовленного примера", "ms": 0})
-    diagnosis_id = db.new_id("demo")
-    db.save_diagnosis(diagnosis_id, "demo", vehicle_id, blocks)
+    blocks["cost"] = {"rub": 0.0}
+    blocks["trace"].append({"stage": "DEMO", "detail": "ответ из записанной проверки ML", "ms": 0})
+    db.save_diagnosis(diagnosis_id, f"demo-{session['session_id']}", vehicle_id, blocks)
     return {"diagnosis_id": diagnosis_id, "blocks": blocks}
 
 
 @app.get("/api/sources/{source_id}")
 def source_outline(source_id: str) -> dict:
+    # реальные руководства и документы машин — из индекса manuals.jsonl
+    from app.rag.manuals import index as manual_index
+    chunks = [c for c in manual_index.chunks if c["manual_id"] == source_id]
+    if not chunks:
+        chunks = [c for c in manual_index.chunks if c["manual"] == source_id]
+    if chunks:
+        seen, pages = set(), []
+        for chunk in sorted(chunks, key=lambda c: c["pdf_page"]):
+            if chunk["pdf_page"] in seen:
+                continue
+            seen.add(chunk["pdf_page"])
+            section = (chunk.get("title") or "") + " · " + (chunk.get("text") or "")[:70].strip()
+            pages.append({"page": chunk["pdf_page"], "section": section})
+        return {"source_id": source_id, "title": chunks[0].get("title") or source_id,
+                "pages": pages, "total": len(pages)}
+    # старый демо-корпус: только для записанных примеров
     chunks = [c for c in pipeline.corpus().chunks if c["source_id"] == source_id]
     if not chunks:
         raise HTTPException(404, "source not found")
@@ -674,8 +772,8 @@ def live_app() -> FileResponse:
 
 
 @app.get("/v6")
-def v6_app() -> FileResponse:
-    return FileResponse(WEB / "v6.html")
+def v6_app() -> RedirectResponse:
+    return RedirectResponse("/app")
 
 
 if DESIGN.exists():

@@ -7,7 +7,127 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
+<meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
 <link rel="stylesheet" href="static/app.css?v=20261125c">
+<style>
+/* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
+   Правим только этот файл; базовые токены и шкала — в app.css. */
+.badge.status-normal{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
+.badge.status-anomaly{background:var(--risk-hi-soft);border-color:var(--risk-hi-line);color:var(--risk-hi)}
+.badge.status-check_failed{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
+.badge.status-none{background:var(--surface2);border-color:var(--line);color:var(--ink2)}
+.chip.status{font-weight:700}
+.chip.status.normal{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
+.chip.status.anomaly{background:var(--risk-hi-soft);border-color:var(--risk-hi-line);color:var(--risk-hi)}
+.chip.status.check_failed{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
+.chip.status.none{background:var(--surface2);border-color:var(--line);color:var(--ink2)}
+.chip.risk.unknown{background:var(--surface2);border-color:var(--line);color:var(--ink2)}
+.dx-head{flex-wrap:wrap;row-gap:4px}
+.dx-head .badge,.dx-head .chip{height:30px}
+.verdict-actions{display:none;gap:8px;flex-wrap:wrap;margin-top:10px}
+.verdict-actions .btn{flex:1 1 auto}
+.consequence.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok);font-weight:600}
+.status-note{display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:16px;
+  line-height:1.45;color:var(--ink2)}
+.status-note .badge{flex:none}
+.topnav{display:flex;gap:4px;min-width:0;flex:none}
+button.badge{cursor:pointer;font-family:inherit;min-height:44px}
+.input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.doc-btn{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.doc-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.doc-btn .go{font-size:16px;font-weight:650;color:var(--accent-ink);white-space:nowrap}
+@media (max-width:1600px){ .vehicle-line .vl-rest{display:none} }
+/* Риск уже показан в карточке диагноза; в шапке он освобождает место длинному имени */
+@media (max-width:1500px){ #riskChip{display:none} }
+.state-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.recap{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.recap .doc{min-height:52px}
+.chat-cites{display:flex;flex-direction:column;gap:4px;margin-top:8px;
+  border-top:1px solid var(--line3);padding-top:6px}
+.chat-cites .link{min-height:44px;text-align:left;white-space:normal}
+.chat-msg{font-size:16px;line-height:1.45;white-space:pre-wrap}
+.check .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;padding:2px 0}
+.req-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;
+  padding:8px 10px;border:1px solid var(--line);border-radius:var(--r2);min-height:52px}
+.req-row .n{font-weight:700;font-size:16px}
+#dlgRoot [role="dialog"]{min-width:0;max-width:calc(100vw - 24px)}
+#dlgRoot [role="dialog"] > *{min-width:0}
+#dlgRoot [role="dialog"] .btn{white-space:normal;text-align:center;max-width:100%}
+#dlgRoot [role="dialog"] .chat-cites .link{white-space:normal}
+
+@media (max-width:1100px){
+  .verdict-actions{display:flex}
+  .reader{display:flex;flex-direction:column}
+  .reader .docpage{order:1}
+  .reader .aside-norms{order:2}
+  .reader .outline{order:3}
+  header.top{height:auto;min-height:0;flex-wrap:wrap;padding:6px var(--pad);row-gap:6px;overflow:visible}
+  header.top .sep{display:none}
+  header.top .vehicle-line{display:none}
+  header.top #vehicleDetails,
+  header.top #riskChip{display:none}
+  header.top > .btn.icon{display:none}
+  header.top button.badge{cursor:pointer;font-family:inherit;height:44px}
+  header.top .brand{order:1;min-height:44px}
+  header.top .back{order:2;padding:0 10px}
+  header.top .spacer{order:3}
+  header.top .badge{order:4}
+  .topnav{order:6;width:100%;margin-top:2px}
+  .topnav .btn{flex:1 1 0;padding:0 10px;min-width:0}
+}
+
+@media (max-width:700px){
+  header.top{height:auto;min-height:0;flex-wrap:wrap;padding:6px var(--pad);row-gap:6px;overflow:visible}
+  header.top .sep{display:none}
+  header.top .brand{min-height:44px;order:1}
+  header.top .brand-name{font-size:17px;white-space:nowrap;max-width:none}
+  header.top .spacer{order:3}
+  header.top .badge{order:4}
+  header.top > .btn.icon{order:5;display:none}
+  header.top button.badge{cursor:pointer;font-family:inherit;height:44px}
+  header.top #vehicleDetails,
+  header.top #riskChip{display:none}
+  header.top .back{order:2;padding:0;width:44px;flex:none}
+  header.top .back .back-label{display:none}
+  .topnav{order:6;width:100%;display:flex;gap:6px}
+  .topnav .btn{flex:1 1 0;padding:0 8px;min-width:0}
+  .dx-lead{font-size:20px}
+  .causes-head{flex-wrap:wrap;row-gap:2px}
+  .causes-head .sub{display:none}
+  .causes-head .link{margin-left:0}
+  .stepper{flex-wrap:wrap;overflow:visible;padding:4px 6px;gap:4px}
+  .stepper .arr{display:none}
+  .stepper .st{flex:1 1 45%;justify-content:flex-start;padding:0 6px;min-width:0}
+  .stepper .st.on{flex-basis:100%}
+  .zone-head{flex-wrap:wrap;row-gap:2px}
+  .zone-head h2{white-space:normal}
+  .zone-head .link{margin-left:0;width:100%;margin-top:0;margin-bottom:0}
+  .check .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;padding:2px 0}
+  .row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:12px}
+  .row > div:first-child{grid-column:1 / -1}
+  .row > .lead-clamp{grid-column:1;grid-row:2}
+  .row > div:nth-child(3){grid-column:1 / -1;grid-row:3}
+  .row > .btn{grid-column:2;grid-row:2}
+  .check .s{white-space:normal}
+  .toolbar .input{flex:1 1 100%;max-width:none}
+  .toolbar .spacer{display:none}
+  .toolbar > .btn.primary{flex:1 1 100%}
+  .kpis{grid-template-columns:1fr 1fr;gap:8px}
+  .kpi .n{font-size:24px}
+  .tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  .tab{padding:0 8px}
+  .tab:last-child{grid-column:1 / -1}
+  .actions .btn.primary,.actions .btn.attn{flex:1 1 auto;min-width:0;padding:0 12px}
+  .actions{gap:8px}
+  .verdict-actions .btn{flex:1 1 45%}
+}
+@media (max-width:420px){
+  header.top .brand-name{font-size:16px}
+  .badge{margin-right:0}
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -20,7 +140,7 @@ const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: []
 /* ---------------------------------------------------------------- utils */
 const $ = id => document.getElementById(id);
 function esc(v){ return String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function mark(text){ return esc(text).replace(/(\d+[.,]?\d*)/g, '<mark>$1</mark>'); }
+function mark(text){ return esc(text).replace(/(\d{1,3}(?:[ \u00A0]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)/g, '<mark>$1</mark>'); }
 function toast(t){ const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.textContent=t;
   el.style.cssText='position:fixed;right:16px;bottom:20px;background:#0F172A;color:#fff;padding:10px 14px;border-radius:10px;z-index:99';
   document.body.appendChild(el); setTimeout(()=>el.remove(), 2600); }
@@ -38,6 +158,23 @@ const rub = v => (Number(v)||0).toFixed(2).replace('.', ',')+' ₽';
 const RECORDED_INSPECTION = {vibration_mm_s:7.8, oil_pressure_kpa:210,
   compression_bar:[24.1,23.8,22.9,24.0], coolant_temp_c:96, noise_db:88};
 const num = v => Number(v||0).toLocaleString('ru-RU');
+
+/* Статус проверки — единственный источник правды для кокпита.
+   LTS (последняя сессия) приходит из Mock ML: normal / anomaly / check_failed. */
+const STATUS_LABEL = {normal:'Норма', anomaly:'Отклонение', check_failed:'Сбой проверки', none:'Нет проверок'};
+const STATUS_HINT = {
+  normal: 'Отклонений не найдено — заявка не нужна.',
+  anomaly: 'Есть отклонение: причины, проверки и заявка.',
+  check_failed: 'Запись непригодна: заключение не формируется.',
+  none: 'Проверок ещё не было.'
+};
+function fleetStatus(v){
+  const ld = v && v.last_diagnosis;
+  if(!ld) return 'none';
+  if(/сбой проверки/i.test(ld.lead||'')) return 'check_failed';
+  if(/значимых отклонений/i.test(ld.lead||'')) return 'normal';
+  return 'anomaly';
+}
 
 /* ---------------------------------------------------------------- router */
 function go(hash){ location.hash = hash; }
@@ -59,17 +196,19 @@ function header(active){
     : (S.mode==='hosted' ? 'Стенд с ИИ: живая модель' : 'Полный набор: модель, поиск, OCR, vision, перевод');
   return `<header class="top">
     <a class="brand" href="#/fleet" data-analytics="nav-fleet"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="brand-name">Цифровой механик</span></a>
-    ${active!=='fleet' ? `<span class="sep"></span>
-    <button class="btn sm ghost" onclick="go('#/fleet')">← Мои автомобили</button>` : ''}
-    ${v ? `<span class="sep"></span><div class="vehicle-line" title="${esc(v.name)} · ${esc(v.plate)} · ${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км">
-      <span class="v-name">${esc(v.name)}</span><span class="plate">${esc(v.plate)}</span>${v.is_demo?'<span class="badge demo">демо-данные</span>':''}
-      <span class="vl-rest"><span class="dot vl-year">·</span><span class="vl-meta vl-year">${esc(v.year)}</span>
-      <span class="dot vl-engine">·</span><span class="vl-meta vl-engine">${esc(v.engine)}</span>
-      <span class="dot">·</span><span class="vl-meta">${Number(v.mileage).toLocaleString('ru-RU')} км</span></span></div>` : ''}
+    ${active!=='fleet' ? `<button class="btn sm ghost back" onclick="go('#/fleet')" aria-label="Мои автомобили" title="Мои автомобили"><span aria-hidden="true">←</span><span class="back-label">Мои автомобили</span></button>` : ''}
+    <nav class="topnav" aria-label="Разделы">
+      <button class="btn sm ghost" onclick="go('#/chief')">Главный механик</button>
+      <button class="btn sm ghost" onclick="go('#/knowledge')">База знаний</button>
+    </nav>
+    ${v ? `<div class="vehicle-line" title="${esc(v.name)} · ${esc(v.plate)}">
+      <span class="v-name">${esc(v.name)}</span><span class="plate">${esc(v.plate)}</span>
+      ${[v.year, v.engine, (v.mileage!=null? Number(v.mileage).toLocaleString('ru-RU')+' км':'')]
+        .filter(Boolean).map(part=>`<span class="dot vl-rest">·</span><span class="vl-meta vl-rest">${esc(part)}</span>`).join('')}</div>` : ''}
     <span class="spacer"></span>
-    <span class="badge ${S.mode==='demo'?'demo':'mode'}" title="${esc(modeTitle)}">${modeLabel}</span>
-    ${v && S.blocks?.diagnosis?.risk ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : ''}
-    ${v ? `<button class="btn sm soft" onclick="showVehicle()">Подробнее об авто</button>` : ''}
+    <button class="badge ${S.mode==='demo'?'demo':'mode'}" onclick="showCaps()" aria-label="${modeLabel} · режим и возможности стенда" title="${esc(modeTitle)}">${modeLabel}</button>
+    ${v && S.blocks?.diagnosis?.risk && (S.vehicle?.sessions||[])[0]?.status==='anomaly' ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : ''}
+    ${v ? `<button class="btn sm soft" id="vehicleDetails" onclick="showVehicle()">Подробнее об авто</button>` : ''}
     <button class="btn sm ghost icon" onclick="showCaps()" aria-label="Возможности стенда" title="Возможности стенда">ⓘ</button>
   </header>`;
 }
@@ -78,7 +217,7 @@ function header(active){
 function renderLogin(){
   const c = S.caps || {};
   const full = c.mode === 'local';
-  return `<div class="login-wrap"><div class="login">
+  return `<div class="login-wrap" role="main"><div class="login">
     <div class="brand" style="margin-bottom:8px"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span>Цифровой механик</div>
     <h1>Выберите кабинет</h1>
     <p class="lead">Один проект, три режима. Судья всегда видит, где живой ИИ, а где подготовленные данные.</p>
@@ -115,13 +254,13 @@ async function renderFleet(){
   let fleetCost = null;
   try{ fleetCost = (await api('/api/economics')).cost_rub; }catch(e){ fleetCost = null; }
   return `${header('fleet')}
-  <div class="page">
+  <div class="page" role="main">
     <h1>Мои автомобили</h1>
     <p class="lead">Парк в работе: сводка, поиск, последние диагнозы.</p>
     ${S.mode==='hosted'?capsBanner():''}
     <div class="kpis">
       <div class="card kpi"><div class="l">Машин в работе</div><div class="n">${data.total}</div></div>
-      <div class="card kpi"><div class="l">Требуют внимания</div><div class="n">${data.attention}</div></div>
+      <div class="card kpi"><div class="l">Требуют внимания</div><div class="n">${attentionCount(data.items)}</div><div class="s">отклонения и сбои записи</div></div>
       <div class="card kpi"><div class="l">Заявок сегодня</div><div class="n">${data.sent_today ?? 0}</div></div>
       <div class="card kpi"><div class="l">Стоимость запросов</div><div class="n">${fleetCost==null?'—':rub(fleetCost)}</div></div>
     </div>
@@ -130,12 +269,12 @@ async function renderFleet(){
       <div class="tabs" id="fleetTabs">
         <button class="tab on" data-f="all" onclick="setFleetFilter('all', this)">Все</button>
         <button class="tab" data-f="attention" onclick="setFleetFilter('attention', this)">Требует внимания</button>
-        <button class="tab" data-f="done" onclick="setFleetFilter('done', this)">С диагнозом</button>
+        <button class="tab" data-f="done" onclick="setFleetFilter('done', this)">С проверкой</button>
       </div>
       <span class="spacer"></span>
       <button class="btn primary" onclick="startNew()">Добавить автомобиль</button>
     </div>
-    <div id="fleetRows">${fleetRows(S.vehicles)}</div>
+    <div id="fleetRows" aria-live="polite">${fleetRows(S.vehicles)}</div>
   </div>`;
 }
 let fleetFilter='all';
@@ -147,11 +286,20 @@ function filterFleet(){
   const q = ($('q')?.value || '').toLowerCase();
   const items = S.vehicles.filter(v=>{
     const match = !q || (v.name+' '+v.plate+' '+v.engine).toLowerCase().includes(q);
+    const st = fleetStatus(v);
     const risk = v.last_diagnosis?.risk;
-    const f = fleetFilter==='attention' ? (risk==='high'||risk==='medium') : fleetFilter==='done' ? !!v.last_diagnosis : true;
+    const f = fleetFilter==='attention'
+      ? (st==='check_failed' || (st==='anomaly' && (risk==='high'||risk==='medium')))
+      : fleetFilter==='done' ? !!v.last_diagnosis : true;
     return match && f;
   });
   $('fleetRows').innerHTML = fleetRows(items);
+}
+function attentionCount(items){
+  return (items||[]).filter(v=>{
+    const st=fleetStatus(v); const risk=v.last_diagnosis?.risk;
+    return st==='check_failed' || (st==='anomaly' && (risk==='high'||risk==='medium'));
+  }).length;
 }
 function capsBanner(){
   const items = (S.caps?.items||[]).filter(i=>i.status!=='on');
@@ -179,14 +327,20 @@ function fleetRows(items){
       <p class="muted">Добавьте первый автомобиль — и система подтянет документы модели.</p>
       <button class="btn primary" onclick="startNew()">Добавить автомобиль</button></div>`;
   }
-  return `<div class="rows">${items.map(v=>`
+  return `<div class="rows">${items.map(v=>{
+    const st = fleetStatus(v);
+    const risk = v.last_diagnosis?.risk;
+    return `
     <div class="row">
       <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span>${v.is_demo?' <span class="badge demo">демо</span>':''}</div>
-        <div class="s">${esc(v.year)} · ${esc(v.engine)} · ${Number(v.mileage).toLocaleString('ru-RU')} км</div></div>
+        <div class="s">${[v.year, v.engine, v.mileage!=null?Number(v.mileage).toLocaleString('ru-RU')+' км':''].filter(Boolean).join(' · ')}</div></div>
       <div class="s lead-clamp" title="${v.last_diagnosis ? esc(v.last_diagnosis.lead) : ''}">${v.last_diagnosis ? esc(v.last_diagnosis.lead) : 'Диагноз не проводился'}</div>
-      <div>${v.last_diagnosis ? `<span class="chip risk ${esc(v.last_diagnosis.risk)}">Риск: ${riskWord(v.last_diagnosis.risk)}</span>` : '<span class="badge">ожидает</span>'}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span class="chip status ${st}">${STATUS_LABEL[st]}</span>
+        ${st==='anomaly'&&risk?`<span class="chip risk ${esc(risk)}">Риск: ${riskWord(risk)}</span>`:''}
+      </div>
       <button class="btn soft sm" data-analytics="vehicle-open" onclick="openVehicle('${v.id}')">Открыть</button>
-    </div>`).join('')}</div>`;
+    </div>`;}).join('')}</div>`;
 }
 function resetFleet(){
   fleetFilter='all';
@@ -203,54 +357,115 @@ async function openVehicle(id){
 }
 
 /* Диагноз всегда читается каноническим GET (обогащённые blocks: facts, cases,
-   suggestions). Если его нет — создаётся один раз: в демо из записанного
-   ответа, в кабинете с ИИ — живой разбор того же осмотра. */
+   suggestions). Сохранённый диагноз принимается, только если он собран по
+   последней проверке машины и ссылается на документы её двигателя. Иначе он
+   устарел: пересобираем из последней сессии (Mock ML), а не показываем старый
+   вердикт с чужими цитатами. */
+function currentSession(){ return (S.vehicle?.sessions||[])[0] || null; }
+function validSourceIds(){
+  return new Set((S.vehicle?.documents||[]).map(d=>d.source_id).filter(Boolean));
+}
+function citationsValid(blocks){
+  const ids = validSourceIds();
+  if(!ids.size) return true;
+  return (blocks?.citations||[]).every(c=>!c.source_id || ids.has(c.source_id));
+}
+function validCitations(cites){
+  const ids = validSourceIds();
+  if(!ids.size) return cites||[];
+  return (cites||[]).filter(c=>!c.source_id || ids.has(c.source_id));
+}
+/* Страницы каждого документа: нужны, чтобы «стр. N» открывала тот документ,
+   где эта страница действительно размечена (у модели бывает 2 руководства). */
+async function docPageIndex(){
+  const vid=S.vehicle?.id||'';
+  if(S.docPages && S.docPagesFor===vid) return S.docPages;
+  const docs=(S.vehicle?.documents||[]).filter(d=>d.source_id);
+  const map={};
+  await Promise.all(docs.map(async d=>{
+    try{
+      const o=await api('/api/sources/'+encodeURIComponent(d.source_id));
+      map[d.source_id]=new Set((o.pages||[]).map(p=>Number(p.page)));
+    }catch(e){ map[d.source_id]=new Set(); }
+  }));
+  S.docPages=map; S.docPagesFor=vid; return map;
+}
+function sourceForPage(page){
+  const p=Number(page)||0;
+  const map=S.docPages||{};
+  for(const [sid,set] of Object.entries(map)) if(set.has(p)) return sid;
+  const docs=(S.vehicle?.documents||[]).filter(d=>d.source_id && Number(d.pages||0)>=p);
+  if(docs.length) return docs.sort((a,b)=>Number(a.pages)-Number(b.pages))[0].source_id;
+  return modelSource();
+}
+function sourceForPageOr(page, sid){
+  if(!page) return '';
+  const map=S.docPages||{};
+  if(sid && (!map[sid] || map[sid].has(Number(page)))) return sid;
+  return sourceForPage(page) || sid || '';
+}
 async function attachDiagnosis(id){
-  S.done = {}; S.extraChecks = []; S.doneFor = id;
+  S.done = {}; S.extraChecks = []; S.doneFor = id; S.mlDown = false; S.failedSession = null;
+  const last = currentSession();
+  if(!last){ S.diagnosisId = null; S.blocks = null; return; }
+  if(last.status === 'check_failed'){
+    /* Заключение не формируется: диагноз по непригодной записи не создаём. */
+    S.diagnosisId = null; S.blocks = null; S.failedSession = last; return;
+  }
+  let stored = null;
+  try{ stored = await api('/api/vehicles/'+id+'/diagnosis'); }catch(e){ /* диагноза ещё нет */ }
+  if(stored && stored.blocks
+     && stored.blocks.session_id === last.session_id
+     && citationsValid(stored.blocks)){
+    S.diagnosisId = stored.diagnosis_id; S.blocks = stored.blocks; return;
+  }
   let created = null;
-  try{
-    const d = await api('/api/vehicles/'+id+'/diagnosis');
-    S.diagnosisId = d.diagnosis_id; S.blocks = d.blocks; return;
-  }catch(e){ /* диагноза ещё нет */ }
   try{
     created = S.mode==='demo'
       ? await api('/api/demo/run?vehicle_id='+encodeURIComponent(id), {method:'POST'})
       : await api('/api/inspections', {method:'POST', body: JSON.stringify({
           vehicle_id:id, features:RECORDED_INSPECTION})});
   }catch(e){
-    S.diagnosisId = null; S.blocks = null;
-    toast('Диагноз не построен: '+(e.message||'').slice(0,60));
+    S.diagnosisId = null; S.blocks = null; S.mlDown = true;
+    S.mlError = String(e.message||e).slice(0,120);
     return;
   }
-  S.diagnosisId = created.diagnosis_id; S.blocks = created.blocks;
+  S.diagnosisId = created.diagnosis_id; S.blocks = created.blocks || null;
   try{
     const d = await api('/api/vehicles/'+id+'/diagnosis');
-    S.diagnosisId = d.diagnosis_id; S.blocks = d.blocks;
+    if(d.blocks && d.blocks.session_id === last.session_id && citationsValid(d.blocks)){
+      S.diagnosisId = d.diagnosis_id; S.blocks = d.blocks;
+    }
   }catch(e){ /* остаёмся с тем, что вернул разбор */ }
 }
 
 async function renderCockpit(id){
   if(!S.vehicle || S.vehicle.id !== id){
     S.vehicle = await api('/api/vehicles/'+id);
-    S.blocks = null; S.diagnosisId = null;
+    S.blocks = null; S.diagnosisId = null; S.doneFor = null; S.mlDown = false;
   }
   if(S.doneFor !== id) { S.done = {}; S.extraChecks = []; S.doneFor = id; }
-  if(!S.blocks) await attachDiagnosis(id);
-  if(!S.blocks) return `${header('cockpit')}<div class="page"><div class="empty">
-    <div class="t">Диагноз не построен</div>
-    <p class="muted">Сервис диагностики не ответил. Данные машины сохранены — повторите позже.</p>
-    <button class="btn" onclick="attachDiagnosis('${esc(id)}').then(render)">Повторить</button></div></div>`;
+  const last = currentSession();
+  if(!last) return renderNoChecks(id);
+  await docPageIndex();
+  if(last.status === 'check_failed') return renderCheckFailed(id, last);
+  if(!S.blocks && !S.mlDown) await attachDiagnosis(id);
+  if(S.mlDown) return renderMlDown(id);
+  if(!S.blocks) return renderMlDown(id);
+  const status = last.status;                 // normal | anomaly — источник правды
   const b=S.blocks, d=b.diagnosis||{};
-  const cites=b.citations||[];
+  const cites = validCitations(b.citations||[]);
   const scored = cites.filter(c=>Number(c.score)>0).slice().sort((x,y)=>Number(y.score)-Number(x.score));
   const q0 = scored.find(c=>c.scope==='model') || scored[0] || cites[0] || null;
-  const facts=b.facts||[], cases=b.cases||[], ext=b.external||[], sug=b.suggestions||[];
+  const validIds = validSourceIds();
+  const facts=(b.facts||[]).filter(f=>!f.source_id || !validIds.size || validIds.has(f.source_id));
+  const cases=b.cases||[], ext=b.external||[], sug=b.suggestions||[];
   const docs=(S.vehicle.documents||[]).filter(x=>x.vehicle_id===id || !x.vehicle_id);
   const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
   const modelDocs=docs.filter(x=>(x.scope||'').startsWith('model:'));
   const indexed = docs.filter(x=>x.status==='в индексе').length;
   const causes = (d.causes||[]);
-  const noFindings = causes.length===0 || causes.every(c=>/не выявлен|не загружен/i.test(c.name||''));
+  const noFindings = status==='normal' || causes.length===0 || causes.every(c=>/не выявлен|не загружен|непригодн/i.test(c.name||''));
   const checks=[...(b.checklist||[]), ...(S.extraChecks||[])];
   const citeFor = c => cites.find(x=>x.id===c.citation_id) || q0;
   const doneCount = checks.filter(c=>S.done[c.action] || c.done).length;
@@ -259,8 +474,15 @@ async function renderCockpit(id){
   const docsCount = vehDocs.length + modelDocs.length + ext.length;
   const questions = b.questions||[];
   const qCount = noFindings ? 0 : questions.filter(q=>!q.answered).length;
+  const risk = d.risk || 'low';
+  const sessionMeta = `Проверка ${relTime(last.checked_at)}${last.session_id?' · '+esc(last.session_id):''}`;
+  const heroActions = status==='anomaly'
+    ? `<button class="btn primary" data-analytics="request-create" onclick="createRequest()">Сформировать заявку</button>
+       <button class="btn soft" onclick="document.getElementById('checksList')?.scrollIntoView({behavior:'smooth',block:'start'})">К проверкам</button>`
+    : `<button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>
+       <button class="btn soft" onclick="go('#/fleet')">К парку</button>`;
   const citeBtn = (page, sid) => page
-    ? `<button class="ref" onclick="go('#/source/${esc(sid||modelSource())}/${page}')">стр. ${page}</button>`
+    ? `<button class="ref" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">стр. ${page}</button>`
     : '<span class="ref muted">без страницы</span>';
 
   return `${header('cockpit')}
@@ -270,10 +492,15 @@ async function renderCockpit(id){
         <div class="diagnosis">
           <div class="dx-head">
             <span class="badge">Что найдено</span>
+            <span class="badge status-${status}">${STATUS_LABEL[status]}</span>
+            ${status==='anomaly'&&last.anomaly_type?`<span class="badge">${esc(last.anomaly_type)}</span>`:''}
+            <span class="chip risk ${status==='normal'?'low':esc(risk)}">Риск: ${riskWord(risk)}</span>
             ${b.demo?'<span class="badge demo">Демо: ответ из записи</span>':''}
           </div>
           <div class="dx-hero"><p class="dx-lead">${esc(d.lead)}</p></div>
+          <p class="muted" style="margin-top:4px">${sessionMeta}</p>
           <p class="dx-text">${mark(fmtNum(d.explain||''))}</p>
+          <div class="verdict-actions">${heroActions}</div>
           <div class="dx-causes">
             <div class="causes-head">
               <h2>${noFindings?'Причины':'Вероятные причины'}</h2>
@@ -292,11 +519,11 @@ async function renderCockpit(id){
                   : `<button class="link" onclick="openCause(${i})" title="Почему такая оценка" aria-label="Почему: ${esc(c.name)}">Почему</button>`}</li>`).join('')}
             </ol>`}
           </div>
-          ${d.consequence?`<p class="consequence"><span class="ci" aria-hidden="true">⚠</span>
-            <span><b>Если не проверить:</b> ${esc(d.consequence)}</span></p>`:''}
+          ${d.consequence?`<p class="consequence${status==='normal'?' ok':''}"><span class="ci" aria-hidden="true">${status==='normal'?'✓':'⚠'}</span>
+            <span><b>${status==='normal'?'Можно продолжать:':'Если не проверить:'}</b> ${esc(d.consequence)}</span></p>`:''}
         </div>
 
-        <nav class="stepper" aria-label="Этапы работы">
+        ${status==='anomaly'?`<nav class="stepper" aria-label="Этапы работы">
           <div class="st on" aria-current="step"><span class="n">1</span> Проверки
             <span class="progress"><i><b style="width:${checks.length?Math.round(doneCount/checks.length*100):0}%"></b></i><span id="progText">${doneCount} из ${checks.length}</span></span></div>
           <span class="arr" aria-hidden="true">›</span>
@@ -305,7 +532,7 @@ async function renderCockpit(id){
           <button class="st" type="button" onclick="createRequest()"><span class="n">3</span> Заявка</button>
           <span class="arr" aria-hidden="true">›</span>
           <button class="st" type="button" onclick="showFeedback()"><span class="n">4</span> Обратная связь</button>
-        </nav>
+        </nav>`:''}
 
         <div class="bottom-grid">
           <section class="checks" aria-label="Что проверить">
@@ -324,11 +551,14 @@ async function renderCockpit(id){
                   <span class="norm"><span>Норма</span><b>${esc(c.norm)}</b></span>
                   ${citeBtn(c.page, (cite&&cite.source_id) || modelSource())}
                 </div>`; }).join('')
-              : '<p class="muted">Проверок нет: для этой машины не нашлось процедуры в документации.</p>'}
+              : `<p class="muted">${status==='normal'
+                  ? 'Проверок не требуется: отклонений не выявлено.'
+                  : 'Проверок нет: для этой машины не нашлось процедуры в документации.'}</p>`}
             </div>
             <p class="checks-hint" id="checksHint">${(()=>{ const next=checks.find(c=>!S.done[c.action]);
               return next ? `Дальше: <b>${esc(next.action)}</b>${next.page?' — стр. '+next.page:''}`
-                : (checks.length ? 'Все проверки выполнены — можно переходить к уточнениям и заявке.' : 'Проверок нет.'); })()}</p>
+                : (checks.length ? 'Все проверки выполнены — можно переходить к уточнениям и заявке.'
+                  : (status==='normal'?'Проверок не требуется: отклонений нет.':'Проверок нет.')); })()}</p>
           </section>
 
           <section class="quick" aria-labelledby="quickTitle">
@@ -363,22 +593,23 @@ async function renderCockpit(id){
             <h3>Цитата из руководства</h3>
             <p class="sub">Фрагмент, на который опирается диагноз</p>
             <p class="meta">${q0?`<span>${esc(q0.source)}</span>${q0.section&&q0.section!==q0.source?`<span>§ ${esc(q0.section)}</span>`:''}<span>стр. ${q0.pdf_page}</span>
-              <span class="badge ${q0.scope==='vehicle'?'car':'model'}">${q0.scope==='vehicle'?'Авто':'Модель'}</span>`:'Источник ещё не готов'}</p>
+              <span class="badge ${q0.scope==='vehicle'?'car':'model'}">${q0.scope==='vehicle'?'Авто':'Модель'}</span>`:(status==='normal'?'Отклонений нет — цитата не нужна':'Источник ещё не готов')}</p>
             <p class="text clamped" id="quoteText">${q0?mark(q0.span):''}</p>
+            ${status==='normal'&&!q0?`<p class="muted" style="font-size:16px">Проверка в норме: опираться на фрагмент руководства не требуется.</p>`:''}
             ${!b.model?`<p class="muted" style="font-size:16px">Документ из общего индекса: для этой модели нормативы не загружены, цитата диагноз не подтверждает.</p>`:''}
             <div class="trace">
               <button class="link qtoggle" onclick="toggleQuote(this)" aria-expanded="false" aria-controls="quoteText">Показать полностью</button>
               <span class="trace-meta">score ${score} · чанк ${q0?.chunk_id?.slice(-2)||'—'}</span>
             </div>
           </div>
-          <button class="btn soft" ${q0?`onclick="go('#/source/${esc(q0.source_id)}/${q0.pdf_page}')"`:'disabled title="Источника нет"'}>Открыть источник</button>
+          <button class="btn soft" ${q0?`onclick="openDoc('${esc(q0.source_id)}',${Number(q0.pdf_page)})"`:'disabled title="Источника нет"'}>Открыть источник</button>
 
           <details class="acc">
             <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Что здесь важно</span> <span class="badge">${facts.length}</span></span>
               <span class="acc-hint">${facts.slice(0,2).map(f=>esc(f.value)).join(' · ')}</span></span></summary>
             <div class="body">${facts.length?facts.map(f=>`<div class="fact">
               <span class="v">${esc(f.value)}</span><span>${esc(f.label)}</span>
-              <button class="link" onclick="go('#/source/${esc(f.source_id||modelSource())}/${f.page}')">стр. ${f.page}</button>
+              <button class="link" onclick="openDoc('${esc(f.source_id||modelSource())}',${Number(f.page)})">стр. ${f.page}</button>
             </div>`).join(''):'<p class="muted">Числовых нормативов в этом фрагменте нет.</p>'}</div>
           </details>
 
@@ -393,20 +624,20 @@ async function renderCockpit(id){
         ` : `
           <h2>Документы</h2>
           <p class="docs-status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-            ${indexed} из ${docs.length} в индексе</p>
+            ${indexed} из ${docs.length} в индексе · ${num(docs.reduce((s,x)=>s+(Number(x.pages)||0),0))} стр.</p>
           <details class="grp" open>
             <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
-            <div class="rows">${vehDocs.map(doc=>`<div class="doc">
+            <div class="rows">${vehDocs.map(doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
               <span><span style="font-weight:650">${esc(doc.title)}</span>
-                <div class="s">${esc(doc.kind)} · ${doc.pages} стр.</div></span>
-              <span class="badge">${esc(doc.status)}</span></div>`).join('') || '<p class="muted">Документов этой машины пока нет.</p>'}</div>
+                <div class="s">${esc(doc.kind)} · ${doc.pages} стр. · ${esc(doc.status||'')}</div></span>
+              <span class="go">Открыть</span></button>`).join('') || '<p class="muted">Документов этой машины пока нет: акты ТО и наряды сюда не загружали.</p>'}</div>
           </details>
           <details class="grp">
-            <summary>Марка и модель <span class="badge">${modelDocs.length}</span></summary>
-            <div class="rows">${modelDocs.map(doc=>`<div class="doc">
+            <summary>Марка и модель · ${esc(S.vehicle.engine||'')} <span class="badge">${modelDocs.length}</span></summary>
+            <div class="rows">${modelDocs.map(doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
               <span><span style="font-weight:650">${esc(doc.title)}</span>
-                <div class="s">${esc(doc.kind)} · ${doc.pages} стр.${doc.translated?' · переведено':''}</div></span>
-              <span class="badge model">${doc.translated?'ZH → RU':esc(doc.lang||'—')}</span></div>`).join('') || '<p class="muted">Документов модели нет.</p>'}</div>
+                <div class="s">${esc(doc.kind)} · ${doc.pages} стр.${doc.translated?' · переведено':''} · ${esc(doc.status||'')}</div></span>
+              <span class="go">Открыть</span></button>`).join('') || `<p class="muted">Для двигателя ${esc(S.vehicle.engine||'—')} руководств в индексе нет — диагноз опирается только на данные осмотра.</p>`}</div>
           </details>
           <details class="grp">
             <summary>Внешние источники <span class="badge">${ext.length}</span></summary>
@@ -421,8 +652,13 @@ async function renderCockpit(id){
   </main>
 
   <footer class="actions">
+    ${status==='anomaly'?`
     <button class="btn primary" data-analytics="request-create" onclick="createRequest()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Сформировать заявку</button>
     <button class="btn attn" data-analytics="questions-open" onclick="showQuestions()" ${noFindings?'disabled title="Уточнений нет"':''}>Нужно уточнить ${qCount?`<span class="attn-count">${qCount}</span>`:''}</button>
+    `:`
+    <button class="btn primary" onclick="showVehicle()">Подробнее об авто</button>
+    <button class="btn soft" onclick="go('#/fleet')">К парку</button>
+    `}
     <div class="composer">
       <input class="input" id="composerInput" placeholder="Написать агенту…" aria-label="Написать агенту"
         onkeydown="if(event.key==='Enter'){openChat(this.value);this.value=''}">
@@ -432,8 +668,175 @@ async function renderCockpit(id){
     <span class="spacer"></span>
     <span class="cost-label">Цикл:</span>
     <span class="cost" title="Стоимость цикла по телеметрии">${b.cost && b.cost.rub!=null ? rub(b.cost.rub) : '—'}</span>
+    <button class="link" onclick="showRequests()">заявки</button>
     <button class="link" onclick="go('#/economics')">экономика</button>
   </footer>`;
+}
+
+/* ------------------------------------------------------- статусы без диагноза */
+function statusChip(status){ return `<span class="chip status ${status}">${STATUS_LABEL[status]}</span>`; }
+function historyList(sessions, limit=5){
+  const rows=(sessions||[]).slice(0,limit).map(s=>`<div class="doc">
+    <span><span class="badge">${esc((s.checked_at||'').slice(0,10))}</span>
+      <div class="s" style="margin-top:4px">${esc(s.anomaly_title||STATUS_HINT[s.status]||'')}</div></span>
+    ${statusChip(s.status)}</div>`).join('');
+  return rows || '<p class="muted">Записей пока нет.</p>';
+}
+function docsPanel(){
+  const docs=(S.vehicle?.documents||[]);
+  const vehDocs=docs.filter(x=>(x.scope||'').startsWith('vehicle:'));
+  const modelDocs=docs.filter(x=>(x.scope||'').startsWith('model:'));
+  const docBtn=doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
+        <span><span style="font-weight:650">${esc(doc.title)}</span>
+          <div class="s">${esc(doc.kind)} · ${doc.pages} стр. · ${esc(doc.status||'')}</div></span>
+        <span class="go">Открыть</span></button>`;
+  return `<section class="card side" aria-label="Документы">
+    <div class="tab-panel" style="padding:12px">
+      <h2>Документы</h2>
+      <p class="muted">${esc(S.vehicle?.engine||'')}</p>
+      <details class="grp" open>
+        <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
+        <div class="rows">${vehDocs.map(docBtn).join('') || '<p class="muted">Документов этой машины пока нет.</p>'}</div>
+      </details>
+      <details class="grp" open>
+        <summary>Марка и модель · ${esc(S.vehicle?.engine||'')} <span class="badge">${modelDocs.length}</span></summary>
+        <div class="rows">${modelDocs.map(docBtn).join('') || '<p class="muted">Руководств для этого двигателя в индексе нет.</p>'}</div>
+      </details>
+    </div>
+  </section>`;
+}
+function renderCheckFailed(id, s){
+  return `${header('cockpit')}
+  <main class="cock">
+    <div class="col">
+      <section class="card work" aria-label="Сбой проверки">
+        <div class="diagnosis" style="padding:var(--card-pad)">
+          <div class="dx-head">
+            <span class="badge">Что найдено</span>
+            <span class="badge status-check_failed">Сбой проверки</span>
+            <span class="chip risk unknown">Риск не определён</span>
+          </div>
+          <div class="dx-hero"><p class="dx-lead">Запись непригодна — заключение не формируется</p></div>
+          <p class="muted" style="margin-top:4px">Проверка ${relTime(s.checked_at)} · ${esc(s.session_id||'')}${s.anomaly_title?' · '+esc(s.anomaly_title):''}</p>
+          <p class="dx-text">ML не смог разобрать сигнал: запись не даёт достаточных данных. Риск, причины и заявка не рассчитываются — иначе это был бы выдуманный результат.</p>
+          <p class="consequence"><span class="ci" aria-hidden="true">↻</span>
+            <span><b>Что делать:</b> повторите запись на холостом ходу и дождитесь пригодного сигнала. Пока записи нет, машина остаётся в статусе «сбой проверки».</span></p>
+          <div class="verdict-actions">
+            <button class="btn primary" onclick="repeatRecording()">Повторить запись</button>
+            <button class="btn soft" onclick="showVehicle()">Подробнее об авто</button>
+          </div>
+          <section style="margin-top:18px">
+            <h2>История проверок</h2>
+            <div class="src-list" style="margin-top:8px">${historyList(S.vehicle.sessions)}</div>
+          </section>
+        </div>
+      </section>
+    </div>
+    <div class="col">${docsPanel()}</div>
+  </main>
+  <footer class="actions">
+    <button class="btn primary" onclick="repeatRecording()">Повторить запись</button>
+    <button class="btn soft" onclick="showVehicle()">Подробнее об авто</button>
+    <div class="composer">
+      <input class="input" id="composerInput" placeholder="Написать агенту…" aria-label="Написать агенту"
+        onkeydown="if(event.key==='Enter'){openChat(this.value);this.value=''}">
+      <button class="send" onclick="openChat(document.getElementById('composerInput')?.value||'')" aria-label="Отправить сообщение агенту" title="Отправить"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
+    </div>
+    <span class="spacer"></span>
+    <button class="link" onclick="showRequests()">заявки</button>
+    <button class="link" onclick="go('#/economics')">экономика</button>
+  </footer>`;
+}
+function repeatRecording(){
+  const s = S.failedSession || currentSession() || {};
+  dialog('Повторить запись', `
+    <div class="card soft">
+      <div class="field"><label>Почему сбой</label>
+        <div>Запись ${esc(s.session_id||'')} от ${esc(relTime(s.checked_at)||'—')} непригодна: уровень сигнала и шум не позволяют выделить акустическую картину двигателя.</div></div>
+      <div class="field"><label>Как повторить</label>
+        <div>1. Заглушите двигатель и дайте ему остыть 2–3 минуты.<br>
+        2. Запустите, дайте выйти на устойчивый холостой ход.<br>
+        3. Запишите 60–90 секунд без перегазовок и посторонних шумов.<br>
+        4. Дождитесь нового статуса проверки.</div></div>
+    </div>
+    <p class="muted" style="margin:0">В демо новой записи нет: сбой проверки не подменяется результатом.</p>`,
+    `<button class="btn primary" onclick="closeDlg()">Понятно</button>
+     <button class="btn" onclick="closeDlg();showVehicle()">История проверок</button>`);
+}
+function renderNoChecks(id){
+  return `${header('cockpit')}
+  <div class="page" role="main">
+    <div class="empty">
+      <div class="t">Проверок ещё не было</div>
+      <p class="muted">У этой машины нет записи акустической диагностики. Без записи ML не строит вердикт: риск и причины не выдумываются.</p>
+      <p class="muted" style="margin-top:6px">${esc(S.vehicle?.name||'')} · ${esc(S.vehicle?.plate||'')}${S.vehicle?.engine?' · '+esc(S.vehicle.engine):''}</p>
+      <div class="state-actions">
+        <button class="btn primary" onclick="showVehicle()">Данные автомобиля</button>
+        <button class="btn" onclick="retryDiagnosis('${esc(id)}')">Обновить</button>
+        <button class="btn" onclick="go('#/fleet')">К парку</button>
+      </div>
+    </div>
+  </div>`;
+}
+function renderMlDown(id){
+  return `${header('cockpit')}
+  <div class="page" role="main">
+    <div class="empty">
+      <div class="t">ML-сервис недоступен</div>
+      <p class="muted">Запись проверки есть, но сервис диагностики не ответил. Данные машины сохранены — вердикт не подменяется.</p>
+      ${S.mlError?`<p class="muted" style="margin-top:6px">Ответ: ${esc(S.mlError)}</p>`:''}
+      <div class="state-actions">
+        <button class="btn primary" onclick="retryDiagnosis('${esc(id)}')">Повторить разбор</button>
+        <button class="btn" onclick="showVehicle()">Подробнее об авто</button>
+        <button class="btn" onclick="go('#/fleet')">К парку</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function retryDiagnosis(id){
+  S.blocks=null; S.diagnosisId=null; S.mlDown=false; S.doneFor=null;
+  await attachDiagnosis(id);
+  render();
+}
+async function openDoc(sid, page){
+  if(!sid) return toast('У документа нет идентификатора');
+  let p=Number(page)||0;
+  let set=S.docPages?.[sid];
+  if(!set){
+    try{ const o=await api('/api/sources/'+encodeURIComponent(sid)); set=new Set((o.pages||[]).map(x=>Number(x.page))); }
+    catch(e){ set=null; }
+  }
+  if(set && set.size && (!p || !set.has(p))) p=Math.min(...set);
+  go('#/source/'+encodeURIComponent(sid)+'/'+(p||1));
+}
+
+/* Заявки: список и пустое состояние. */
+async function showRequests(){
+  let items=[];
+  try{ items=(await api('/api/requests')).items||[]; }
+  catch(e){ items=null; }
+  if(items===null){
+    dialog('Заявки в ТОиР', '<p class="muted">Список заявок не получен: сервис заявок не ответил.</p>',
+      `<button class="btn primary" onclick="closeDlg()">Понятно</button>`);
+    return;
+  }
+  const stWord = s => s==='sent' ? 'отправлена' : s==='draft' ? 'черновик' : (s||'—');
+  const rows = items.map(r=>{
+    let p={}; try{ p=JSON.parse(r.payload||'{}'); }catch(e){}
+    const defect = p.defect || p.conclusion || '';
+    return `<div class="req-row">
+      <span class="badge ${r.status==='sent'?'ok':''}">${esc(stWord(r.status))}</span>
+      <span><span class="n">${esc(p.vehicle||r.vehicle_id||'')}</span>
+        <div class="s muted">${esc((r.created_at||'').slice(0,16).replace('T',' '))}${defect?' · '+esc(defect):''}</div></span>
+      <button class="btn soft sm" onclick="closeDlg();openVehicle('${esc(r.vehicle_id)}')">Открыть</button>
+    </div>`;
+  }).join('');
+  dialog('Заявки в ТОиР', rows ||
+    `<div class="empty" style="padding:24px">
+      <div class="t">Заявок ещё нет</div>
+      <p class="muted">Заявка формируется из карточки машины со статусом «Отклонение». Для «Нормы» и «Сбоя проверки» кнопки заявки нет.</p>
+    </div>`,
+    `<button class="btn primary" onclick="closeDlg()">Закрыть</button>`);
 }
 
 function toggleQuote(btn){
@@ -473,18 +876,19 @@ function toggleCheck(btn){
 
 /* источник для страницы: рук-во модели → документы модели → цитаты → нормативы */
 function modelSource(){
-  const cites=S.blocks?.citations||[];
+  const docs=(S.vehicle?.documents||[]);
+  const modelDoc=(docs.find(d=>(d.scope||'').startsWith('model:')&&d.source_id)||{}).source_id;
+  if(modelDoc) return modelDoc;
+  const cites=validCitations(S.blocks?.citations||[]);
   const fromCite=(cites.find(c=>c.scope==='model'&&c.source_id)||{}).source_id;
   if(fromCite) return fromCite;
-  const modelDoc=((S.vehicle?.documents||[]).find(d=>(d.scope||'').startsWith('model:'))||{}).source_id;
-  if(modelDoc) return modelDoc;
   return (S.blocks?.facts||[])[0]?.source_id || '';
 }
 function openSourcePage(page, hint){
   if(!page) return false;
-  const sid = hint || modelSource();
+  const sid = hint ? sourceForPageOr(page, hint) : (sourceForPage(page) || modelSource());
   if(!sid){ toast('Источник для этой страницы не найден'); return false; }
-  go('#/source/'+sid+'/'+page); return true;
+  go('#/source/'+encodeURIComponent(sid)+'/'+page); return true;
 }
 function openCause(i){
   const c=(S.blocks?.diagnosis?.causes||[])[i];
@@ -510,6 +914,8 @@ async function runSuggestion(i){
   const x = (S.blocks?.suggestions||[])[i];
   if(!x) return;
   if(x.action==='create_request') return createRequest();
+  if(x.action==='history' || x.action==='open_act' || x.target==='history') return showVehicle();
+  if(x.action==='repeat') return repeatRecording();
   if(x.source_id && x.page) return openSourcePage(Number(x.page), x.source_id);
   const target = String(x.target||'');
   const ref = target.startsWith('source:') ? target.slice(7) : '';
@@ -522,12 +928,12 @@ async function runSuggestion(i){
   if(ref){
     const docs = S.vehicle?.documents||[];
     const doc = docs.find(d => (d.source_id||'').includes(ref) || (d.kind||'')===ref || (d.id||'').includes(ref));
-    if(doc) return go('#/source/'+doc.source_id+'/1');
+    if(doc) return openDoc(doc.source_id, 1);
     return toast('Документ для этого действия не найден');
   }
   if(x.action==='open_source'){
-    const c=(S.blocks?.citations||[])[0];
-    if(c) return go('#/source/'+c.source_id+'/'+c.pdf_page);
+    const c=validCitations(S.blocks?.citations||[])[0];
+    if(c) return openSourcePage(c.pdf_page, c.source_id);
   }
   toast('Для этого действия нет открытого источника');
 }
@@ -558,22 +964,25 @@ async function doUpload(){
     }catch(e){ fail++; toast(f.name+': '+String(e.message||e).slice(0,60)); }
   }
   S.vehicle = await api('/api/vehicles/'+S.vehicle.id);
+  S.docPages = null; S.docPagesFor = null;
   closeDlg(); S.tab='docs'; render();
   if(ok) toast('Добавлено документов: '+ok+(fail?' · ошибок: '+fail:''));
 }
 
 /* ---------------------------------------------------------------- source reader */
 async function renderSource(sourceId, page){
+  try{ sourceId = decodeURIComponent(sourceId); }catch(e){}
+  const sidEnc = encodeURIComponent(sourceId);
   let data, outline;
   try{
-    data = await api(`/api/sources/${sourceId}/pages/${page}`);
+    data = await api(`/api/sources/${sidEnc}/pages/${page}`);
   }catch(e){
     data = {source_id: sourceId, page, chunks: [], missing: true};
   }
   try{
-    outline = await api(`/api/sources/${sourceId}`);
+    outline = await api(`/api/sources/${sidEnc}`);
   }catch(e){
-    outline = {pages: (S.blocks?.citations||[]).filter(c=>c.source_id===sourceId)
+    outline = {pages: validCitations(S.blocks?.citations||[]).filter(c=>c.source_id===sourceId)
       .map(c=>({page:c.pdf_page, section:c.section}))};
   }
   const pages = [...new Map((outline.pages||[]).map(p=>[p.page,p])).values()]
@@ -582,14 +991,21 @@ async function renderSource(sourceId, page){
   const current = pages.find(p=>p.page===page);
   const prev = [...pages].reverse().find(p=>p.page<page);
   const next = pages.find(p=>p.page>page);
-  const norms = (chunks.map(c=>c.text).join(' ').match(/\d+[.,]?\d*\s?(мм\/с|кПа|бар|мм|Н·м|км)/g)||[])
-    .slice(0,6);
+  const unit = '(мм\\/с|кПа|МПа|бар|кгс\\/см2|Н·м|Нм|мм|км|°C)';
+  const numRe = new RegExp('(\\d{1,3}(?:[ \\u00A0]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)\\s?'+unit,'g');
+  const norms = [...new Set((chunks.map(c=>c.text).join(' ').replace(/\u00A0/g,' ')
+    .match(numRe)||[]).map(v=>v.replace(/\s+/g,' ').trim()))].slice(0,6);
   return `${header('source')}
-  <div class="reader">
+  <div class="reader" role="main">
     <aside class="card outline">
       <p class="muted" style="margin:0 0 6px">Оглавление · ${pages.length} стр.</p>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
+        <input class="input" id="jumpPage" type="number" inputmode="numeric" min="1" max="${pages.length?pages[pages.length-1].page:page}"
+          placeholder="Стр." aria-label="Перейти к странице" style="height:44px;flex:1;min-width:0">
+        <button class="btn sm" onclick="jumpPage()">Перейти</button>
+      </div>
       ${pages.map(p=>`<button class="${p.page==page?'on':''}" title="${esc(p.section)}"
-        onclick="go('#/source/${esc(sourceId)}/${p.page}')">стр. ${p.page} · ${esc(p.section).slice(0,28)}</button>`).join('')
+        onclick="go('#/source/${sidEnc}/${p.page}')">стр. ${p.page} · ${esc(p.section).slice(0,28)}</button>`).join('')
         || `<button class="on">стр. ${page}</button>`}
     </aside>
     <section class="docpage">
@@ -598,8 +1014,8 @@ async function renderSource(sourceId, page){
       ${chunks.length ? `<div id="docText">${chunks.map(c=>`<p>${mark(c.text)}</p>`).join('')}</div>`
         : `<p class="muted">Страница ${page} не размечена в индексе.</p>`}
       <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-        <button class="btn soft" ${prev?'':'disabled'} ${prev?`onclick="go('#/source/${esc(sourceId)}/${prev.page}')"`:'title="Предыдущей размеченной страницы нет"'}>← стр. ${prev?prev.page:'—'}</button>
-        <button class="btn soft" ${next?'':'disabled'} ${next?`onclick="go('#/source/${esc(sourceId)}/${next.page}')"`:'title="Следующей размеченной страницы нет"'}>стр. ${next?next.page:'—'} →</button>
+        <button class="btn soft" ${prev?'':'disabled'} ${prev?`onclick="go('#/source/${sidEnc}/${prev.page}')"`:'title="Предыдущей размеченной страницы нет"'}>← стр. ${prev?prev.page:'—'}</button>
+        <button class="btn soft" ${next?'':'disabled'} ${next?`onclick="go('#/source/${sidEnc}/${next.page}')"`:'title="Следующей размеченной страницы нет"'}>стр. ${next?next.page:'—'} →</button>
         <button class="btn soft" id="fullDocBtn" aria-expanded="false" aria-controls="fullDoc" onclick="toggleFullDoc(this)">Показать документ целиком</button>
         <span class="spacer"></span>
         ${S.vehicle
@@ -608,9 +1024,9 @@ async function renderSource(sourceId, page){
       </div>
       <div id="fullDoc" style="display:none;margin-top:16px"></div>
     </section>
-    <aside class="card">
+    <aside class="card aside-norms">
       <h2>Что здесь важно</h2>
-      <p class="muted">Числа из этого фрагмента</p>
+      <p class="muted">Числа из этого фрагмента — целиком, с единицами</p>
       <div class="src-list">
         ${norms.length?norms.map(v=>`<div class="doc"><span class="norm">${esc(v)}</span>
           <button class="link" onclick="addFromSource(this.dataset.v, ${page}, '${esc(sourceId)}')" data-v="${esc(v)}">В чек-лист</button></div>`).join('')
@@ -620,6 +1036,12 @@ async function renderSource(sourceId, page){
     </aside>
   </div>`;
 }
+function jumpPage(){
+  const v=Number($('jumpPage')?.value||0);
+  const m=location.hash.match(/#\/source\/([^/]+)\/\d+/);
+  if(!v||!m) return toast('Укажите номер страницы');
+  go('#/source/'+m[1]+'/'+v);
+}
 
 async function toggleFullDoc(btn){
   const box = document.getElementById('fullDoc');
@@ -628,12 +1050,14 @@ async function toggleFullDoc(btn){
     if(btn){ btn.textContent='Показать документ целиком'; btn.setAttribute('aria-expanded','false'); } return; }
   const m = location.hash.match(/#\/source\/([^/]+)\/(\d+)/);
   if(!m) return;
-  const [, sid] = m;
-  const outline = await api(`/api/sources/${sid}`);
+  let [, sid] = m;
+  try{ sid = decodeURIComponent(sid); }catch(e){}
+  const sidEnc = encodeURIComponent(sid);
+  const outline = await api(`/api/sources/${sidEnc}`);
   const parts = [];
   for(const p of (outline.pages||[])){
     try{
-      const d = await api(`/api/sources/${sid}/pages/${p.page}`);
+      const d = await api(`/api/sources/${sidEnc}/pages/${p.page}`);
       parts.push(`<h3 style="margin:16px 0 6px">стр. ${p.page} · ${esc(p.section)}</h3>` +
         (d.chunks||[]).map(c=>`<p>${mark(c.text)}</p>`).join(''));
     }catch(e){ /* пропускаем пустые */ }
@@ -656,7 +1080,7 @@ function renderNew(){
   const w = S.wizard;
   const step = w.step;
   return `${header('new')}
-  <div class="page" style="max-width:920px">
+  <div class="page" role="main" style="max-width:920px">
     <h1>Новый автомобиль</h1>
     <p class="lead">Шаг ${step} из 4. Данные можно изменить позже.</p>
     <div class="steps">${['Найти или добавить','Данные','История и документы','Готово'].map((t,i)=>`
@@ -807,7 +1231,87 @@ async function wizCreate(){
     manuals: manuals.length,
     manualPages: manuals.reduce((s,x)=>s+(Number(x.pages)||0),0)}};
   S.vehicle = await api('/api/vehicles/'+created.id);
+  S.docPages = null; S.docPagesFor = null;
   render();
+}
+
+/* ---------------------------------------------------------------- chief */
+async function renderChief(){
+  const s = await api('/api/chief');
+  let fleet = [];
+  try{ fleet = (await api('/api/vehicles')).items || []; }catch(e){ fleet = []; }
+  const failed = fleet.filter(v=>fleetStatus(v)==='check_failed');
+  const c = s.counts || {};
+  const total = (c.normal||0)+(c.anomaly||0)+(c.check_failed||0);
+  const pct = n => total ? Math.round(n/total*100) : 0;
+  const prio = s.priority || [];
+  return `${header('chief')}
+  <div class="page" role="main">
+    <h1>Главный механик</h1>
+    <p class="lead">Сводка по парку и машины, которые требуют решения в первую очередь.</p>
+    <div class="kpis">
+      <div class="card kpi"><div class="l">Норма</div><div class="n" style="color:var(--ok)">${c.normal||0}</div><div class="s">${pct(c.normal||0)}% парка</div></div>
+      <div class="card kpi"><div class="l">Отклонения</div><div class="n" style="color:var(--risk-hi)">${c.anomaly||0}</div><div class="s">${pct(c.anomaly||0)}% парка</div></div>
+      <div class="card kpi"><div class="l">Сбой проверки</div><div class="n" style="color:var(--risk-mid)">${c.check_failed||0}</div><div class="s">нужна повторная запись</div></div>
+      <div class="card kpi"><div class="l">Заявок в ТОиР</div><div class="n">${s.tickets||0}</div><div class="s">за всё время</div></div>
+    </div>
+    <section class="card">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <h2 style="margin:0">Приоритетный список</h2><span class="badge">${prio.length}</span>
+        <span class="muted" style="margin-left:auto;font-size:16px">сортировка: оценка × уверенность</span>
+      </div>
+      <div class="rows">${prio.map(p=>`<div class="row">
+        <div><div class="n">${esc(p.name)} · <span class="badge">${esc(p.plate)}</span></div>
+          <div class="s">${esc(p.engine)} · ${esc(p.title||'')} · ${esc((p.checked_at||'').slice(0,10))}</div></div>
+        <div class="s">${esc(p.type||'')} · score ${Number(p.score||0).toFixed(2).replace('.',',')} · уверенность ${Math.round((p.confidence||0)*100)}%</div>
+        <button class="btn soft sm" onclick="openVehicle('${esc(p.vehicle_id)}')">Открыть</button>
+      </div>`).join('') || '<div class="empty"><div class="t">Отклонений нет</div><p class="muted">Парк в норме — приоритетный список пуст.</p></div>'}</div>
+    </section>
+    <section class="card" style="margin-top:12px">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <h2 style="margin:0">Сбой проверки</h2><span class="badge">${failed.length}</span>
+        <span class="muted" style="margin-left:auto;font-size:16px">риск не рассчитывается — нужна новая запись</span>
+      </div>
+      <div class="rows">${failed.map(v=>`<div class="row">
+        <div><div class="n">${esc(v.name)} · <span class="badge">${esc(v.plate)}</span></div>
+          <div class="s">${esc(v.engine||'')} · ${esc((v.last_diagnosis?.updated_at||'').slice(0,10))}</div></div>
+        <div class="s">${esc(v.last_diagnosis?.lead||'')}</div>
+        <button class="btn soft sm" onclick="openVehicle('${esc(v.id)}')">Открыть</button>
+      </div>`).join('') || '<div class="empty"><div class="t">Сбоев нет</div><p class="muted">Все записи пригодны для разбора.</p></div>'}</div>
+    </section>
+    ${(c.no_session||0)>0?`<p class="muted" style="margin-top:12px">Машин без проверок: ${c.no_session}. Они не входят в сводку ${c.normal||0}/${c.anomaly||0}/${c.check_failed||0} и не получают вердикт.</p>`:''}
+  </div>`;
+}
+
+/* ---------------------------------------------------------------- knowledge */
+async function renderKnowledge(){
+  const k = await api('/api/knowledge');
+  const st = k.stats || {};
+  const docs = k.manuals || [];
+  const grouped = {};
+  docs.forEach(d=>(d.engines||[]).forEach(e=>{ (grouped[e] = grouped[e] || []).push(d); }));
+  const engines = Object.keys(grouped).sort();
+  return `${header('knowledge')}
+  <div class="page" role="main">
+    <h1>База знаний</h1>
+    <p class="lead">Руководства сгруппированы по двигателям. Документ показывается только машинам своего двигателя; общее руководство (40904/40905) стоит в обеих группах.</p>
+    <div class="kpis">
+      <div class="card kpi"><div class="l">Руководств</div><div class="n">${docs.length}</div></div>
+      <div class="card kpi"><div class="l">Двигателей</div><div class="n">${engines.length}</div></div>
+      <div class="card kpi"><div class="l">Фрагментов в индексе</div><div class="n">${num(st.chunks||0)}</div></div>
+      <div class="card kpi"><div class="l">Страниц без текста</div><div class="n">${st.empty_pages||0}</div><div class="s">OCR не выполнялся</div></div>
+    </div>
+    ${engines.map(e=>`<section class="card" style="margin-bottom:12px">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px">
+        <h2 style="margin:0">${esc(e)}</h2><span class="badge">${grouped[e].length}</span>
+      </div>
+      <div class="rows">${grouped[e].map(d=>`<button class="doc doc-btn" onclick="openDoc('${esc(d.id)}',1)" title="Открыть ${esc(d.title)}">
+        <span><span style="font-weight:650">${esc(d.title)}</span>
+          <div class="s">${esc(d.designation||'')} · ${d.pages||0} стр.${d.chunks!=null?' · '+num(d.chunks)+' фрагментов':''}</div></span>
+        <span class="go">Открыть</span></button>`).join('')}</div>
+    </section>`).join('')}
+    <p class="muted">Страницы без текстового слоя (сканы) в индекс не попадают — всего ${st.empty_pages||0}. Для них нужен OCR; сейчас система честно не цитирует эти страницы.</p>
+  </div>`;
 }
 
 /* ---------------------------------------------------------------- economics */
@@ -828,7 +1332,7 @@ async function renderEconomics(){
       <span class="num">${rub(c.cost_rub)}</span>
     </div>`).join('');
   return `${header('econ')}
-  <div class="page">
+  <div class="page" role="main">
     <h1>Экономика запросов</h1>
     <p class="lead">Каждый вызов модели: время, шаг, токены, кэш, задержка и стоимость.</p>
     <div class="kpis">
@@ -843,7 +1347,7 @@ async function renderEconomics(){
         <span class="spacer"></span>
         <a class="btn primary" href="/api/economics/export.xlsx">Выгрузить xlsx</a>
       </div>
-      <div class="table">
+      <div class="table" tabindex="0" role="region" aria-label="Вызовы модели">
         <div class="trow head"><span>Время</span><span>Шаг</span><span>Модель</span>
           <span class="num">Вход</span><span class="num">Выход</span><span>Кэш</span>
           <span class="num">Задержка</span><span class="num">₽</span></div>
@@ -903,15 +1407,54 @@ function showCaps(){
       || '<p class="muted">Сервис возможностей не ответил.</p>',
     `<button class="btn primary" onclick="closeDlg()">Продолжить</button>`);
 }
+function severityWord(status){
+  return status==='anomaly' ? 'отклонение' : status==='check_failed' ? 'сбой проверки' : 'норма';
+}
+function scoreChart(sessions){
+  const points = (sessions||[]).slice(0,12).slice().reverse()
+    .filter(s=>s.anomaly_score!=null && s.status!=='check_failed')
+    .map(s=>({x:s.checked_at||'', y:Number(s.anomaly_score||0), st:s.status}));
+  if(points.length<2) return '';
+  const w=520, h=90, pad=8;
+  const xs = i => pad + i*(w-2*pad)/Math.max(points.length-1,1);
+  const ys = v => h-pad - Math.min(Math.max(v,0),1)*(h-2*pad);
+  const line = points.map((p,i)=>`${i?'L':'M'}${xs(i).toFixed(0)},${ys(p.y).toFixed(0)}`).join(' ');
+  const dots = points.map((p,i)=>`<circle cx="${xs(i).toFixed(0)}" cy="${ys(p.y).toFixed(0)}" r="3.5"
+    fill="${p.st==='anomaly'?'var(--risk-hi)':p.st==='check_failed'?'var(--risk-mid)':'var(--ok)'}"><title>${esc((p.x||'').slice(0,10))}: ${severityWord(p.st)}</title></circle>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img"
+    aria-label="Оценка отклонения по последним проверкам" style="background:var(--surface2);border-radius:8px">
+    <line x1="${pad}" y1="${ys(0.5).toFixed(0)}" x2="${w-pad}" y2="${ys(0.5).toFixed(0)}"
+      stroke="var(--line)" stroke-dasharray="4 4"/>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    ${dots}</svg>`;
+}
+function sessionText(s){
+  if(s.status==='check_failed') return 'Сбой проверки · запись непригодна, заключения нет';
+  if(s.status==='normal') return `Норма · score ${Number(s.anomaly_score||0).toFixed(2).replace('.',',')} · уверенность ${Math.round((s.confidence||0)*100)}%`;
+  return `${severityWord(s.status)}${s.anomaly_title?' · '+s.anomaly_title:''} · score ${Number(s.anomaly_score||0).toFixed(2).replace('.',',')} · уверенность ${Math.round((s.confidence||0)*100)}%`;
+}
 function showVehicle(){
   const v = S.vehicle||{};
-  const hist = v.history||[];
+  const hist = (v.sessions||[]).map(s=>({date:(s.checked_at||'').slice(0,10),
+    text:sessionText(s), status:s.status}));
   const dg = S.blocks?.diagnosis;
+  const last = currentSession();
   const rk = dg?.risk;
+  const st = last?.status || 'none';
   const rkStyle = rk==='high' ? 'background:var(--risk-hi-soft);border-color:var(--risk-hi-line)'
     : rk==='medium' ? 'background:var(--risk-mid-soft);border-color:var(--risk-mid-line)'
     : rk ? 'background:var(--ok-soft);border-color:var(--ok-line)' : 'background:var(--surface2);border-color:var(--line)';
   const rkInk = rk==='high' ? 'var(--risk-hi)' : rk==='medium' ? 'var(--risk-mid)' : 'var(--ok)';
+  const verdictCard = st==='check_failed'
+    ? `<h3 style="color:var(--risk-mid)">Сбой проверки · риск не определён</h3>
+       <p class="muted" style="margin:0">Запись непригодна: заключение о двигателе не формируется. Повторите запись на холостом ходу.</p>`
+    : st==='none'
+    ? `<h3>Проверок ещё не было</h3><p class="muted" style="margin:0">Риск и уверенность появятся после первой записи.</p>`
+    : dg
+    ? `<h3 style="color:${rkInk}">${STATUS_LABEL[st]} · риск: ${riskWord(rk)} · уверенность ${Math.round((dg.confidence||0)*100)}%</h3>
+      <p class="muted" style="margin:0">${esc(dg.explain||'')}</p>
+      ${dg.confidence_basis?`<p class="muted" style="margin:4px 0 0">${esc(dg.confidence_basis)}</p>`:''}`
+    : `<h3>Диагноз ещё не построен</h3><p class="muted" style="margin:0">Риск и уверенность появятся после разбора осмотра.</p>`;
   dialog('Подробнее об авто', `
     <div class="form">
       <div class="card soft"><h3>Идентификация</h3>
@@ -919,21 +1462,17 @@ function showVehicle(){
         <div class="field"><label>Номер и год</label><div>${esc(v.plate||'—')} · ${esc(v.year||'—')}</div></div></div>
       <div class="card soft"><h3>Эксплуатация</h3>
         <div class="field"><label>Двигатель</label><div>${esc(v.engine||'—')}</div></div>
-        <div class="field"><label>Пробег</label><div>${num(v.mileage)} км</div></div>
+        <div class="field"><label>Пробег</label><div>${v.mileage!=null?num(v.mileage)+' км':'не указан'}</div></div>
         <div class="field"><label>Последнее ТО</label><div>${v.last_service?esc(v.last_service)+(v.service_interval?' · интервал '+esc(v.service_interval):''):'не указано'}</div></div>
         <div class="field"><label>Владелец</label><div>${esc(v.owner||'—')}</div></div></div>
     </div>
-    <div class="card" style="${rkStyle}">
-      ${dg ? `<h3 style="color:${rkInk}">Риск: ${riskWord(rk)} · уверенность ${Math.round((dg.confidence||0)*100)}%</h3>
-      <p class="muted" style="margin:0">${esc(dg.explain||'')}</p>
-      ${dg.confidence_basis?`<p class="muted" style="margin:4px 0 0">${esc(dg.confidence_basis)}</p>`:''}`
-      : `<h3>Диагноз ещё не проводился</h3><p class="muted" style="margin:0">Риск и уверенность появятся после разбора осмотра.</p>`}
-    </div>
+    <div class="card" style="${rkStyle}">${verdictCard}</div>
     <div>
       <h3>История <span class="badge">${hist.length ? 'записей: '+hist.length : 'нет записей'}</span></h3>
-      <div class="src-list">${hist.map(h=>`<div class="doc">
+      ${scoreChart(v.sessions)}
+      <div class="src-list" style="margin-top:8px">${hist.map(h=>`<div class="doc">
         <span><span class="badge">${esc(h.date)}</span>
-          <div style="margin-top:4px">${esc(h.text)}</div></span><span class="badge car">Авто</span></div>`).join('')
+          <div style="margin-top:4px">${esc(h.text)}</div></span>${statusChip(h.status)}</div>`).join('')
         || '<p class="muted">Записей пока нет.</p>'}</div>
     </div>`,
     `<button class="btn primary" onclick="closeDlg();showFeedback()">Добавить запись</button>
@@ -942,7 +1481,7 @@ function showVehicle(){
 function showQuestions(){
   const qs = S.blocks?.questions||[];
   const causes = S.blocks?.diagnosis?.causes||[];
-  const noFindings = causes.length && causes.every(c=>/не выявлен|не загружен/i.test(c.name||''));
+  const noFindings = causes.length && causes.every(c=>/не выявлен|не загружен|непригодн/i.test(c.name||''));
   if(noFindings) return toast('Уточнять нечего: причин не выявлено');
   if(!qs.length) return toast('Уточнений не требуется');
   dialog('Нужно уточнить', qs.map(q=>`
@@ -975,6 +1514,8 @@ async function submitAnswers(){
 }
 async function createRequest(){
   if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  const last=currentSession();
+  if(!last || last.status!=='anomaly') return toast('Заявка формируется только по отклонению: для «Нормы» и «Сбоя проверки» её нет');
   if(!S.diagnosisId) await attachDiagnosis(S.vehicle.id);
   if(!S.diagnosisId) return toast('Нет сохранённого диагноза для заявки');
   let data;
@@ -984,15 +1525,20 @@ async function createRequest(){
     return toast('Не удалось создать заявку: '+(e.message||'').slice(0,80));
   }
   window.__rid = data.id;
-  const reqCauses = (data.payload.suspected_causes||[]).filter(c=>!/не выявлен|не загружен/i.test(c.name||''));
+  const causes = (S.blocks?.diagnosis?.causes||[]).filter(c=>!/не выявлен|не загружен|непригодн/i.test(c.name||''));
+  const refs = [...new Map((data.payload.references || data.payload.sources || [])
+    .map(s=>[(s.manual||s.source||'')+'|'+(s.pdf_page||s.page), s])).values()];
+  const vehicleLabel = data.payload.vehicle
+    || (S.vehicle ? S.vehicle.name+' · '+S.vehicle.plate : (data.payload.vehicle_id||''));
+  const defect = data.payload.defect || data.payload.conclusion || '';
   dialog('Заявка на дефектовку', `
-    <div class="field"><label>Автомобиль</label><div>${esc(data.payload.vehicle)}</div></div>
-    <div class="field"><label>Дефект</label><div>${esc(data.payload.defect)}</div></div>
-    <div class="field"><label>Причины</label><div>${reqCauses.length
-      ? reqCauses.map(c=>esc(c.name)+' — '+Math.round(c.p*100)+'%').join(' · ')
+    <div class="field"><label>Автомобиль</label><div>${esc(vehicleLabel)}</div></div>
+    <div class="field"><label>Дефект</label><div>${esc(defect||'—')}</div></div>
+    <div class="field"><label>Причины</label><div>${causes.length
+      ? causes.map(c=>esc(c.name)+' — '+Math.round((c.p||0)*100)+'%').join(' · ')
       : 'причины не ранжировались'}</div></div>
-    <div class="field"><label>Источники</label><div>${(data.payload.sources||[]).length
-      ? data.payload.sources.map(s=>esc(s.source)+', стр. '+s.page).join(' · ')
+    <div class="field"><label>Источники</label><div>${refs.length
+      ? refs.map(s=>esc(s.manual||s.source||'')+', стр. '+(s.pdf_page||s.page)).join(' · ')
       : 'источников нет'}</div></div>`,
     `<button class="btn primary" onclick="sendRequest()">Отправить заявку</button>
      <button class="btn" onclick="closeDlg()">Черновик</button>`);
@@ -1063,11 +1609,28 @@ async function openChat(prefill){
   renderChat(prefill);
 }
 
+function chatCitationSource(c){
+  const docs=S.vehicle?.documents||[];
+  const d=docs.find(x=>x.title===c.title) || docs.find(x=>x.source_id===c.manual) || docs.find(x=>x.id===c.manual);
+  return d?d.source_id:'';
+}
+function chatCites(m){
+  const cites=(m.citations||[]);
+  if(!cites.length) return '';
+  return `<div class="chat-cites">${cites.map((c,i)=>{
+    const sid=chatCitationSource(c);
+    const label=`${esc(c.manual||c.title||'документ')}, стр. ${esc(c.page)}`;
+    return sid
+      ? `<button class="link" onclick="closeDlg();openDoc('${esc(sid)}',${Number(c.page)||1})">${label}</button>`
+      : `<span class="muted">${label}</span>`;
+  }).join('')}</div>`;
+}
 function renderChat(prefill){
   const list = S.chat.map(m=>`<div class="card ${m.role==='user'?'soft':''}" style="padding:10px 12px">
-    <div class="muted" style="font-size:14px">${m.role==='user'?'Вы':'Агент'}</div>
-    <div>${esc(m.text)}</div></div>`).join('') || '<p class="muted">Спросите про причины, проверки или источник чисел.</p>';
-  const top=(S.blocks?.diagnosis?.causes||[]).find(c=>!/не выявлен|не загружен/i.test(c.name||''));
+    <div class="muted" style="font-size:16px">${m.role==='user'?'Вы':'Агент'}${m.demo?' · демо, без модели':''}</div>
+    <div class="chat-msg">${esc(m.text)}</div>${m.role==='agent'?chatCites(m):''}</div>`).join('')
+    || '<p class="muted">Спросите про причины, проверки или источник чисел.</p>';
+  const top=(S.blocks?.diagnosis?.causes||[]).find(c=>!/не выявлен|не загружен|непригодн/i.test(c.name||''));
   const quick = [top?`Почему ${top.name.toLowerCase()}?`:'Почему такой вывод?','Что проверить первым?','Откуда цифры?']
     .map(q=>`<button class="btn soft sm" data-q="${esc(q)}" onclick="sendChat(this.dataset.q)">${esc(q)}</button>`).join(' ');
   dialog('Агент · '+esc(S.vehicle.name||''),
@@ -1076,7 +1639,7 @@ function renderChat(prefill){
     `<input class="input" id="chatInput" style="flex:1" placeholder="Написать агенту…"
         onkeydown="if(event.key==='Enter')sendChat(this.value)">
      <button class="btn primary" onclick="sendChat(document.getElementById('chatInput').value)">Отправить</button>`);
-  if(prefill) setTimeout(()=>sendChat(prefill), 50);
+  if(prefill) sendChat(prefill).then(()=>{ const box=$('chatList'); if(box) box.scrollTop=box.scrollHeight; });
 }
 
 async function sendChat(text){
@@ -1087,29 +1650,43 @@ async function sendChat(text){
   renderChat();
   try{
     const r = await api('/api/chat', {method:'POST', body: JSON.stringify({
-      vehicle_id: S.vehicle.id, diagnosis_id: S.diagnosisId||'', message: text})});
-    S.chat.push({role:'agent', text: r.reply.text});
+      vehicle_id: S.vehicle.id, diagnosis_id: S.diagnosisId||'', message: text,
+      demo: S.mode==='demo'})});
+    S.chat.push({role:'agent', text: r.reply.text,
+      citations: r.reply.citations||[], demo: S.mode==='demo'});
   }catch(e){
-    S.chat.push({role:'agent', text: 'Не удалось ответить: '+e.message});
+    S.chat.push({role:'agent', text: 'Не удалось ответить: '+(e.message||'')});
   }
   renderChat();
+  const box=$('chatList'); if(box) box.scrollTop=box.scrollHeight;
 }
 
 /* ---------------------------------------------------------------- render */
+/* Токен рендера: медленный ответ старого экрана не должен затирать новый.
+   Иначе «Мои автомобили» перерисовывает уже открытую карточку или читатель. */
+let renderSeq = 0;
 async function render(){
   const h = location.hash.replace(/^#/,'') || '/';
   const app = $('app');
+  const seq = ++renderSeq;
   try{
-    if(h==='/login' || (!S.mode && h!=='/login')) return app.innerHTML = renderLogin();
-    if(h.startsWith('/fleet')){ app.innerHTML = await renderFleet(); return; }
-    if(h.startsWith('/new')){ app.innerHTML = renderNew(); wireNew(); return; }
-    if(h.startsWith('/vehicle/')){ const id=h.split('/')[2]; app.innerHTML = await renderCockpit(id); return; }
-    if(h.startsWith('/source/')){ const [, , sid, page] = h.split('/');
-      app.innerHTML = await renderSource(sid, Number(page||1)); return; }
-    if(h.startsWith('/economics')){ app.innerHTML = await renderEconomics(); return; }
-    app.innerHTML = renderLogin();
+    let html;
+    if(h==='/login' || (!S.mode && h!=='/login')) html = renderLogin();
+    else if(h.startsWith('/fleet')) html = await renderFleet();
+    else if(h.startsWith('/new')) html = renderNew();
+    else if(h.startsWith('/vehicle/')) html = await renderCockpit(h.split('/')[2]);
+    else if(h.startsWith('/source/')){ const [, , sid, page] = h.split('/');
+      html = await renderSource(sid, Number(page||1)); }
+    else if(h.startsWith('/chief')) html = await renderChief();
+    else if(h.startsWith('/knowledge')) html = await renderKnowledge();
+    else if(h.startsWith('/economics')) html = await renderEconomics();
+    else html = renderLogin();
+    if(seq !== renderSeq) return;              // экран уже сменился
+    app.innerHTML = html;
+    if(h.startsWith('/new')) wireNew();
   }catch(e){
-    app.innerHTML = `<div class="page"><div class="card" style="border-color:#FECACA;background:var(--risk-hi-soft)">
+    if(seq !== renderSeq) return;
+    app.innerHTML = `<div class="page" role="main"><div class="card" style="border-color:#FECACA;background:var(--risk-hi-soft)">
       <h2>Не удалось открыть экран</h2><p>${esc(e.message)}</p>
       <button class="btn" onclick="go('#/fleet')">К парку</button></div></div>`;
   }

@@ -7,11 +7,38 @@ import threading
 from typing import List, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.core.config import settings
 
 router = APIRouter(prefix="/mock/toir", tags=["mock-toir"])
+
+# Прежние имена полей заявки. Действует контракт раздела 5 ТЗ v6, старые поля → 418.
+LEGACY_FIELDS = ("fault_id", "diagnosis", "priority", "works", "parts", "source_pages")
+LEGACY_REFERENCE_FIELDS = ("document", "page")
+LEGACY_DETAIL = ("Я чайник. Заявка собрана по прежней схеме, действует контракт из раздела 5 "
+                 "ТЗ версии 6. Механик заварил чай и ждёт заявку по ТЗ.")
+
+
+def legacy_fields(body) -> list[str]:
+    """Имена полей старого контракта, найденные в теле заявки."""
+    if not isinstance(body, dict):
+        return []
+    found = [key for key in LEGACY_FIELDS if key in body]
+    refs = body.get("references")
+    for item in refs if isinstance(refs, list) else []:
+        if isinstance(item, dict):
+            found += [key for key in LEGACY_REFERENCE_FIELDS if key in item and key not in found]
+    return found
+
+
+class LegacyTicket(Exception):
+    """Заявка собрана по старой схеме — отвечаем 418, даже если новые поля тоже переданы."""
+
+    def __init__(self, fields: list[str]) -> None:
+        super().__init__(", ".join(fields))
+        self.fields = fields
+
 
 _counter = itertools.count(1)
 _lock = threading.Lock()
@@ -42,10 +69,18 @@ class TicketRequest(BaseModel):
     spare_parts: List[str]
     references: List[Reference] = Field(min_length=1)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_legacy(cls, data):
+        found = legacy_fields(data)
+        if found:
+            raise LegacyTicket(found)
+        return data
+
 
 class TicketResponse(BaseModel):
     ticket_id: str
-    status: str
+    status: Literal["created"]
 
 
 @router.get("/health")

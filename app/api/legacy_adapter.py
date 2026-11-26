@@ -1,0 +1,391 @@
+"""Мост между старым интерфейсом и данными v6.
+
+Старый кокпит продолжает работать, но вердикт, цитаты и заявка берутся из ML и руководств.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+from app.agent import orchestrator, v6
+from app.core.config import settings
+from app.rag.manuals import index
+from app.storage import db
+
+NUMBER = re.compile(r"\d{1,3}(?:[ \u00A0]\d{3})*(?:[.,]\d+)?\s?"
+                    r"(?:мм/с|кПа|МПа|бар|мм|Н·м|Нм|км|кгс/см2|°C)")
+
+
+def manual_map() -> dict[str, str]:
+    mapping = {}
+    for chunk in index.chunks:
+        mapping.setdefault(chunk["manual"], chunk["manual_id"])
+    return mapping
+
+
+def manual_title(manual_id: str) -> str:
+    for chunk in index.chunks:
+        if chunk["manual_id"] == manual_id:
+            return chunk["title"]
+    return manual_id
+
+
+def latest_session(vehicle_id: str) -> dict | None:
+    return db.one("SELECT * FROM sessions WHERE vehicle_id=? ORDER BY checked_at DESC LIMIT 1",
+                  (vehicle_id,))
+
+
+def session_by_id(vehicle_id: str, session_id: str) -> dict | None:
+    return db.one("SELECT * FROM sessions WHERE vehicle_id=? AND session_id=?",
+                  (vehicle_id, session_id))
+
+
+def risk_word(risk: str) -> str:
+    return {"high": "высокий", "medium": "средний", "low": "низкий"}.get(risk, "низкий")
+
+
+def _facts(citations: list[dict]) -> list[dict]:
+    facts, seen = [], set()
+    for citation in citations[:2]:
+        page = citation.get("pdf_page") or citation.get("page")
+        source_id = citation.get("source_id") or ""
+        if not source_id or not page:
+            continue
+        chunks = index.page(source_id, page)
+        for chunk in chunks:
+            for match in NUMBER.findall(chunk["text"]):
+                value = re.sub(r"\s+", " ", match).strip()
+                if value in seen:
+                    continue
+                seen.add(value)
+                facts.append({"value": value, "label": citation.get("source", ""), "page": page,
+                              "source_id": source_id})
+                if len(facts) >= 6:
+                    return facts
+    return facts
+
+
+def verdict_blocks(vehicle: dict, session: dict) -> dict:
+    verdict = v6.build_verdict(vehicle, session)
+    mapping = manual_map()
+    status = verdict["status"]
+    base = {
+        "request_id": f"v6-{vehicle['id']}-{session['session_id']}",
+        "model": vehicle.get("engine", ""),
+        "session_id": session["session_id"],
+        "demo": settings.mode == "demo",
+        "inspection": {"vehicle_id": vehicle["id"],
+                       "features": {}, "flags": []},
+        "cost": {"rub": 0.0},
+    }
+    if status == "normal":
+        base.update({
+            "abstain": False,
+            "diagnosis": {
+                "lead": "Значимых отклонений не обнаружено.",
+                "explain": verdict["ml"].get("description", ""),
+                "risk": "low", "confidence": verdict["ml"].get("confidence") or 0.5,
+                "causes": [{"name": "Отклонений не выявлено", "p": 1.0, "check": False,
+                            "basis": "Акустическая картина соответствует исправному двигателю."}],
+                "consequence": "Можно продолжать эксплуатацию, плановое ТО по регламенту.",
+                "source": "ml",
+                "causes_note": "вердикт Mock ML",
+                "confidence_basis": "результат ML",
+            },
+            "citations": [], "checklist": [], "questions": [], "facts": [], "cases": [],
+            "suggestions": [{"action": "open_act", "title": "История проверок машины",
+                             "why": "прошлые сессии", "target": "history"}],
+            "trace": [{"stage": "ML", "detail": f"статус {status}", "ms": 0}],
+        })
+        return base
+    if status == "check_failed":
+        base.update({
+            "abstain": True,
+            "diagnosis": {
+                "lead": "Сбой проверки: запись непригодна.",
+                "explain": verdict["ml"].get("description", ""),
+                "risk": "low", "confidence": 0.0,
+                "causes": [{"name": "Запись непригодна", "p": 0.0, "check": False,
+                            "basis": "Качество сигнала не позволяет сделать вывод."}],
+                "consequence": "Заключение о двигателе не формируется. Повторите запись.",
+                "source": "ml", "causes_note": "вердикт Mock ML",
+                "confidence_basis": "нет пригодного сигнала",
+            },
+            "citations": [], "checklist": [], "questions": [], "facts": [], "cases": [],
+            "suggestions": [{"action": "repeat", "title": "Повторить запись",
+                             "why": "сбой проверки", "target": "repeat"}],
+            "trace": [{"stage": "ML", "detail": f"статус {status}", "ms": 0}],
+        })
+        return base
+
+    citations = []
+    for item in verdict.get("citations", []):
+        citations.append({
+            "id": f"c{len(citations) + 1}",
+            "source_id": mapping.get(item["manual"], ""),
+            "source": item["manual"],
+            "section": item.get("title", ""),
+            "pdf_page": item["page"],
+            "label_page": item["page"],
+            "span": item.get("span", ""),
+            "scope": "model",
+            "score": item.get("score"),
+            "bbox": None,
+        })
+    citation_by_page = {c["pdf_page"]: c["id"] for c in citations}
+    checklist = []
+    for check in verdict.get("checks", []):
+        checklist.append({
+            "action": check["text"][:120],
+            "detail": "",
+            "norm": "по руководству",
+            "page": check["page"],
+            "citation_id": citation_by_page.get(check["page"]),
+            "minutes": 10,
+            "verified": check.get("numbers_verified"),
+        })
+    suggestions = []
+    if verdict.get("request_allowed"):
+        suggestions.append({"action": "create_request", "title": "Сформировать заявку",
+                            "why": "по проверкам из руководства", "target": "request"})
+    if citations:
+        suggestions.append({"action": "open_source", "title": "Открыть руководство",
+                            "why": f"стр. {citations[0]['pdf_page']}", "target": "source"})
+    suggestions.append({"action": "history", "title": "История проверок",
+                        "why": "прошлые сессии", "target": "history"})
+    base.update({
+        "abstain": False,
+        "diagnosis": {
+            "lead": f"{verdict['title']}",
+            "explain": verdict.get("summary", "") + (" " + verdict["note"] if verdict.get("note") else ""),
+            "risk": verdict["risk"],
+            "confidence": verdict["ml"].get("confidence") or 0.5,
+            "causes": [{"name": verdict["title"],
+                        "p": verdict["ml"].get("anomaly_score") or 0.0,
+                        "check": True,
+                        "basis": verdict.get("summary", "")}],
+            "consequence": f"Риск {risk_word(verdict['risk'])}. Проверьте по руководству.",
+            "source": "ml",
+            "causes_note": "вердикт Mock ML и руководство",
+            "confidence_basis": "уверенность ML",
+        },
+        "citations": citations,
+        "checklist": checklist,
+        "questions": [],
+        "facts": _facts(citations),
+        "cases": [dict(row) for row in db.rows("SELECT count, title, note FROM cases ORDER BY count DESC LIMIT 3")],
+        "suggestions": suggestions,
+        "trace": [{"stage": "ML", "detail": f"статус anomaly, {verdict['ml'].get('anomaly_type')}", "ms": 0},
+                  {"stage": "RETRIEVE", "detail": f"цитат: {len(citations)}", "ms": 0}],
+    })
+    return base
+
+
+def store(vehicle: dict, session: dict) -> tuple[str, dict]:
+    blocks = verdict_blocks(vehicle, session)
+    diagnosis_id = db.new_id("diag")
+    db.save_diagnosis(diagnosis_id, f"v6-{session['session_id']}", vehicle["id"], blocks)
+    return diagnosis_id, blocks
+
+
+def fleet_items() -> list[dict]:
+    items = []
+    for row in db.rows("SELECT * FROM vehicles ORDER BY name"):
+        last = latest_session(row["id"])
+        item = dict(row)
+        item["last_diagnosis"] = None
+        if last:
+            status = last["status"]
+            lead = ("Значимых отклонений не обнаружено." if status == "normal"
+                    else "Сбой проверки: запись непригодна." if status == "check_failed"
+                    else (last.get("anomaly_title") or "Отклонение"))
+            risk = "low" if status != "anomaly" else (
+                "high" if (last.get("anomaly_score") or 0) >= 0.7 else "medium")
+            item["last_diagnosis"] = {"id": f"v6-{row['id']}-{last['session_id']}",
+                                      "lead": lead, "risk": risk, "status": status,
+                                      "updated_at": last.get("checked_at")}
+        items.append(item)
+    return items
+
+
+def vehicle_payload(vehicle_id: str) -> dict | None:
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+    if not vehicle:
+        return None
+    vehicle["sessions"] = db.rows(
+        "SELECT session_id, status, anomaly_type, anomaly_title, anomaly_score, confidence,"
+        " checked_at FROM sessions WHERE vehicle_id=? ORDER BY checked_at DESC", (vehicle_id,))
+    vehicle["documents"] = manual_documents(vehicle)
+    vehicle["history"] = []
+    vehicle["tickets"] = db.rows("SELECT ticket_id, session_id, created_at FROM tickets"
+                                 " WHERE vehicle_id=? ORDER BY created_at DESC", (vehicle_id,))
+    return vehicle
+
+
+def documents_for(vehicle_id: str = "") -> list[dict]:
+    if vehicle_id:
+        vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+        # неизвестная машина — пусто, а не весь каталог: фильтр не должен «исчезать»
+        return manual_documents(vehicle) if vehicle else []
+    rows, seen = [], set()
+    for chunk in index.chunks:
+        if chunk.get("vehicle_id"):
+            continue
+        if chunk["manual_id"] in seen:
+            continue
+        seen.add(chunk["manual_id"])
+        pages = len({c["pdf_page"] for c in index.chunks if c["manual_id"] == chunk["manual_id"]})
+        rows.append({"id": chunk["manual_id"], "source_id": chunk["manual_id"],
+                     "title": chunk["title"], "kind": "руководство", "pages": pages,
+                     "scope": f"model:{chunk['engine']}", "lang": "RU",
+                     "status": "в индексе", "translated": 0, "vehicle_id": ""})
+    for row in db.rows("SELECT * FROM documents"):
+        rows.append(row)
+    return rows
+
+
+def add_vehicle_document(vehicle_id: str, filename: str, data: bytes) -> dict:
+    import pathlib
+    vehicle = db.one("SELECT * FROM vehicles WHERE id=?", (vehicle_id,))
+    if not vehicle:
+        return {"error": "vehicle not found"}
+    existing = db.one("SELECT * FROM documents WHERE vehicle_id=? AND title=?", (vehicle_id, filename))
+    if existing and existing.get("status") == "в индексе":
+        return {"document_id": existing["id"], "source_id": existing["source_id"],
+                "pages": existing.get("pages", 0), "chunks": 0,
+                "status": "в индексе", "duplicate": True}
+    from app.api.ingest import IngestError, _pdf_pages, _text_pages
+    suffix = pathlib.Path(filename).suffix.lower()
+    if suffix not in (".pdf", ".txt", ".md"):
+        raise IngestError("поддерживаются PDF, TXT и MD")
+    try:
+        pages = _pdf_pages(data) if suffix == ".pdf" else _text_pages(data)
+    except Exception as exc:  # noqa: BLE001
+        raise IngestError(f"не удалось разобрать файл: {str(exc)[:120]}") from exc
+    doc_id = db.new_id("doc")
+    source_id = f"{vehicle_id}-{doc_id}"
+    target = settings.knowledge_dir / "sources" / vehicle_id
+    target.mkdir(parents=True, exist_ok=True)
+    (target / f"{doc_id}{suffix or '.txt'}").write_bytes(data)
+    import json as _json
+    written = 0
+    with open(settings.knowledge_dir / "manuals.jsonl", "a", encoding="utf-8") as fh:
+        for number, text in pages:
+            for position, chunk in enumerate(_chunk_text(text)):
+                fh.write(_json.dumps({
+                    "chunk_id": f"{source_id}-p{number:03d}-{position:02d}",
+                    "manual_id": source_id, "manual": filename,
+                    "title": filename, "engines": [vehicle.get("engine", "")],
+                    "engine": vehicle.get("engine", ""), "pdf_page": number,
+                    "vehicle_id": vehicle_id, "text": chunk,
+                }, ensure_ascii=False) + "\n")
+                written += 1
+    index.reload()
+    db.save_document({"id": doc_id, "vehicle_id": vehicle_id, "source_id": source_id,
+                      "title": filename, "kind": suffix.lstrip(".") or "текст",
+                      "pages": len(pages), "scope": f"vehicle:{vehicle_id}",
+                      "lang": "RU", "status": "в индексе" if written else "не распознан"})
+    return {"document_id": doc_id, "source_id": source_id, "pages": len(pages),
+            "chunks": written, "status": "в индексе" if written else "не распознан"}
+
+
+def _chunk_text(text: str, size: int = 900, overlap: int = 120) -> list[str]:
+    import re as _re
+    text = _re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return []
+    if len(text) <= size:
+        return [text]
+    parts, start = [], 0
+    while start < len(text):
+        end = min(start + size, len(text))
+        if end < len(text):
+            cut = text.rfind(". ", start + size // 2, end)
+            if cut > 0:
+                end = cut + 1
+        parts.append(text[start:end].strip())
+        if end >= len(text):
+            break
+        start = max(end - overlap, start + 1)
+        space = text.find(" ", start, start + 40)
+        if space > 0:
+            start = space + 1  # не начинать фрагмент с середины слова
+    return [p for p in parts if p]
+
+
+def manual_documents(vehicle: dict) -> list[dict]:
+    engine = vehicle.get("engine", "")
+    docs = []
+    seen = set()
+    for chunk in index.chunks:
+        if chunk.get("vehicle_id"):
+            continue
+        if chunk["engine"] != engine and engine not in chunk.get("engines", []):
+            continue
+        if chunk["manual_id"] in seen:
+            continue
+        seen.add(chunk["manual_id"])
+        pages = len({c["pdf_page"] for c in index.chunks if c["manual_id"] == chunk["manual_id"]})
+        docs.append({"id": chunk["manual_id"], "source_id": chunk["manual_id"],
+                     "title": chunk["title"],
+                     "kind": "руководство", "pages": pages, "scope": f"model:{engine}",
+                     "lang": "RU", "status": "в индексе", "vehicle_id": "",
+                     "translated": 0})
+    for row in db.rows("SELECT * FROM documents WHERE vehicle_id=?", (vehicle["id"],)):
+        docs.append(row)
+    return docs
+
+
+def source_page(source_id: str, page: int) -> list[dict]:
+    if not source_id:
+        return []
+
+    def with_scope(chunks: list[dict]) -> list[dict]:
+        for chunk in chunks:
+            if not chunk.get("scope"):
+                chunk["scope"] = (f"vehicle:{chunk['vehicle_id']}" if chunk.get("vehicle_id")
+                                  else f"model:{chunk.get('engine', '')}")
+        return chunks
+
+    if index.page(source_id, page):
+        return with_scope(index.page(source_id, page))
+    for chunk in index.chunks:
+        if chunk["manual"] == source_id:
+            return with_scope(index.page(chunk["manual_id"], page))
+    return []
+
+
+def request_payload_from_blocks(vehicle: dict, blocks: dict) -> dict:
+    diagnosis = blocks.get("diagnosis") or {}
+    ml_type = None
+    session_id = blocks.get("session_id", "")
+    session = session_by_id(vehicle["id"], session_id)
+    if session and session.get("anomaly_type"):
+        ml_type = session["anomaly_type"]
+    references = [{"manual": c["source"], "pdf_page": c["pdf_page"]}
+                  for c in blocks.get("citations", [])][:5]
+    return {
+        "vehicle_id": vehicle["id"],
+        "session_id": session_id,
+        "anomaly_type": ml_type,
+        "conclusion": diagnosis.get("lead", "Отклонение"),
+        "urgency": {"high": "high", "medium": "medium"}.get(diagnosis.get("risk"), "low"),
+        "operations": [c["action"][:160] for c in blocks.get("checklist", [])][:5] or ["Дефектовка"],
+        "spare_parts": [],
+        "references": references,
+    }
+
+
+def chat_reply(vehicle_id: str, diagnosis_id: str, message: str, demo: bool = False) -> dict:
+    session_id = ""
+    if diagnosis_id:
+        row = db.get_diagnosis(diagnosis_id)
+        if row:
+            session_id = (row.get("blocks") or {}).get("session_id", "")
+    result = orchestrator.run(message, vehicle_id, session_id,
+                              use_llm=False if demo else (settings.mode != "demo"))
+    return {"reply": {"text": result.get("answer", ""),
+                      "source": "agent",
+                      "citations": result.get("citations", []),
+                      "tools": result.get("tools", []),
+                      "refused": result.get("refused", False)}}

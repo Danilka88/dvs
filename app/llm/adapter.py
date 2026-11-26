@@ -144,7 +144,8 @@ def content_of(data: dict) -> str:
 
 def embed(text: str) -> list[float] | None:
     """Локальные эмбеддинги через Ollama. Возвращает None, если недоступно."""
-    if settings.embed_provider != "ollama":
+    # демо работает без сети: даже локальная модель не опрашивается
+    if settings.mode in ("hosted", "demo") or settings.embed_provider != "ollama":
         return None
     try:
         with httpx.Client(timeout=20.0) as client:

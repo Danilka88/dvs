@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -30,12 +30,12 @@ class DiagnoseRequest(BaseModel):
 class DiagnoseResponse(BaseModel):
     vehicle_id: str
     session_id: str
-    status: str
-    anomaly_type: Optional[str]
+    status: Literal["normal", "anomaly", "check_failed"]
+    anomaly_type: Optional[str] = Field(default=None, pattern=r"^F(0[1-9]|1[0-4])$")
     anomaly_title: Optional[str]
-    anomaly_score: Optional[float]
-    confidence: Optional[float]
-    signal_quality: str
+    anomaly_score: Optional[float] = Field(default=None, ge=0, le=1)
+    confidence: Optional[float] = Field(default=None, ge=0, le=1)
+    signal_quality: Literal["good", "warning", "bad"]
     description: str
     model_version: str
 

@@ -6,7 +6,7 @@ meta:
 
 build:
   requirements: requirements.txt
-  buildCommand: "pip install -r requirements.txt && python -m scripts.seed"
+  buildCommand: "pip install -r requirements.txt && python -c \"from app.storage import db; db.init()\" && python -m scripts.import_v6"
 
 run:
   persistenceMount: /data

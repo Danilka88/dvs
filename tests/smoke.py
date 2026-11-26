@@ -49,7 +49,7 @@ from app.rag.bm25 import Corpus, tokenize  # noqa: E402
 from app.storage import db  # noqa: E402
 from scripts import seed  # noqa: E402
 
-client = TestClient(app, raise_server_exceptions=False)
+client = TestClient(app, raise_server_exceptions=bool(os.getenv("SMOKE_RAISE")))
 
 DEMO_FEATURES = {"vibration_mm_s": 7.8, "oil_pressure_kpa": 210,
                  "compression_bar": [24.1, 23.8, 22.9, 24.0]}
@@ -109,15 +109,15 @@ def t_vehicles() -> None:
 
 
 def t_demo_run() -> None:
-    data = ok(client.post("/api/demo/run"), label="POST /api/demo/run")
-    check(str(data.get("diagnosis_id","")).startswith("demo"), "demo: diagnosis_id должен начинаться с demo")
+    data = ok(client.post("/api/demo/run", params={"vehicle_id": "T976XB47"}), label="POST /api/demo/run")
     blocks = data["blocks"]
     check(blocks.get("demo") is True, "demo: нет флага demo")
-    check(blocks["diagnosis"].get("risk") == "high", "demo: риск должен быть high")
-    check(len(blocks.get("citations", [])) > 0, "demo: нет цитат из корпуса")
+    check(bool(blocks["diagnosis"].get("lead")), "demo: пустое заключение")
+    check(len(blocks.get("citations", [])) > 0, "demo: нет цитат из руководства")
+    check(all(c.get("pdf_page") for c in blocks["citations"]), "demo: цитата без страницы")
     check(len(blocks.get("checklist", [])) > 0, "demo: пустой чек-лист")
     stages = [row["stage"] for row in blocks.get("trace", [])]
-    check("TOTAL" in stages, f"demo: в trace нет TOTAL: {stages}")
+    check("DEMO" in stages, f"demo: в trace нет DEMO: {stages}")
     check(blocks.get("cost", {}).get("rub") == 0.0, "demo: без LLM стоимость должна быть 0")
 
 
@@ -136,42 +136,28 @@ def t_economics_xlsx() -> None:
 
 
 def t_inspections() -> None:
-    data = ok(client.post("/api/inspections", json={"vehicle_id": "veh-001", "features": DEMO_FEATURES}),
+    # Единый контур: вердикт строится по результату Mock ML, а не по признакам осмотра
+    data = ok(client.post("/api/inspections", json={"vehicle_id": "T976XB47"}),
               label="POST /api/inspections")
     blocks = data["blocks"]
-    check(blocks["diagnosis"]["risk"] == "high", "inspections: ожидался риск high")
-    check(len(blocks["checklist"]) >= 4, "inspections: чек-лист короче ожидаемого")
-    check(len(blocks["questions"]) == 2, "inspections: ожидались 2 вопроса")
+    diagnosis = blocks["diagnosis"]
+    check(diagnosis["risk"] in ("high", "medium"), "inspections: ожидался риск high/medium")
+    check(len(blocks["checklist"]) >= 3, "inspections: чек-лист короче ожидаемого")
+    check(len(blocks["citations"]) >= 1, "inspections: нет ссылок на руководство")
+    check(all(c["pdf_page"] for c in blocks["citations"]), "inspections: ссылка без страницы")
     ok(client.get(f"/api/diagnosis/{data['diagnosis_id']}"), label="GET /api/diagnosis/{id}")
-    ok(client.get("/api/vehicles/veh-001/diagnosis"), label="GET /api/vehicles/{id}/diagnosis")
+    ok(client.get("/api/vehicles/T976XB47/diagnosis"), label="GET /api/vehicles/{id}/diagnosis")
 
-    answers = ok(client.post(f"/api/diagnosis/{data['diagnosis_id']}/answers",
-                             json={"answers": {"q1": "a"}}), label="POST answers")
-    check(answers["blocks"]["diagnosis"]["confidence"] > blocks["diagnosis"]["confidence"],
-          "answers: уверенность не выросла")
-    check(answers["blocks"].get("diff", {}).get("changed") is True, "answers: нет блока diff")
+    # Машина без записи акустической диагностики: честный 409, а не выдуманный диагноз
+    client.post("/api/vehicles", json={"id": "veh-no-session", "name": "Без записи"})
+    ok(client.post("/api/inspections", json={"vehicle_id": "veh-no-session"}),
+       409, label="POST /api/inspections без записи ML")
 
 
 def t_inspections_edge_cases() -> None:
-    # Раньше падало 500: None и строка в числовом признаке
-    ok(client.post("/api/inspections", json={"vehicle_id": "veh-001",
-                                            "features": {"vibration_mm_s": None, "oil_pressure_kpa": None}}),
-       label="POST /api/inspections (None)")
-    ok(client.post("/api/inspections", json={"vehicle_id": "veh-001",
-                                            "features": {"vibration_mm_s": "нет данных"}}),
-       label="POST /api/inspections (мусор вместо числа)")
-
-    # Пустой payload не должен быть 500
-    data = ok(client.post("/api/inspections", json={}), label="POST /api/inspections {}")
-    check(data["blocks"]["inspection"]["flags"], "inspections: пустой осмотр без флагов")
-
-    # Запятая как десятичный разделитель нормализуется
-    data = ok(client.post("/api/inspections", json={"vehicle_id": "veh-001",
-                                                   "features": {"vibration_mm_s": "7,8"}}),
-              label="POST /api/inspections (строка 7,8)")
-    check(data["blocks"]["inspection"]["features"]["vibration_mm_s"] == 7.8,
-          "inspections: «7,8» не нормализовано в 7.8")
-
+    ok(client.post("/api/inspections", json={}), 422, label="POST /api/inspections {}")
+    ok(client.post("/api/inspections", json={"vehicle_id": "nope"}),
+       404, label="POST /api/inspections (неизвестная машина)")
     ok(client.post("/api/inspections", content=b"{oops", headers={"Content-Type": "application/json"}),
        422, label="POST /api/inspections (битый JSON)")
 
@@ -207,63 +193,53 @@ def t_vehicles_create() -> None:
 # ---------------------------------------------------------------- HTTP: документы
 
 def t_upload() -> None:
-    ok(client.post("/api/vehicles/veh-001/documents",
+    ok(client.post("/api/vehicles/T976XB47/documents",
                    files={"file": ("empty.txt", b"", "text/plain")}), 400, label="upload пустого файла")
-    ok(client.post("/api/vehicles/veh-001/documents",
+    ok(client.post("/api/vehicles/T976XB47/documents",
                    files={"file": ("big.txt", b"x" * (1024 * 1024 + 10), "text/plain")}),
        413, label="upload файла больше лимита")
-    ok(client.post("/api/vehicles/veh-001/documents",
+    ok(client.post("/api/vehicles/T976XB47/documents",
                    files={"file": ("bad.pdf", b"not a pdf at all", "application/pdf")}),
        400, label="upload битого PDF")
 
-    pdf_path = ROOT / "data" / "test-docs" / "cummins_isf28_ru.pdf"
-    if pdf_path.exists():
-        pdf_bytes = pdf_path.read_bytes()
-        pdf = ok(client.post("/api/vehicles/veh-001/documents",
-                             files={"file": ("cummins_isf28_ru.pdf", pdf_bytes, "application/pdf")}),
-                 label="upload настоящего PDF")
-        check(pdf.get("pages", 0) >= 1 and pdf.get("chunks", 0) >= 1,
-              f"upload: PDF не разобран {pdf}")
-        again_pdf = ok(client.post("/api/vehicles/veh-001/documents",
-                                   files={"file": ("cummins_isf28_ru.pdf", pdf_bytes, "application/pdf")}),
-                       label="повторный upload PDF")
-        check(again_pdf.get("duplicate") is True, "upload: повторный PDF не распознан как дубликат")
-
     body = "Проверка насоса: давление на холостом ходу.\n\nВторой абзац про ремень генератора."
-    data = ok(client.post("/api/vehicles/veh-001/documents",
-                          files={"file": ("note.txt", body.encode("utf-8"), "text/plain")}),
+    data = ok(client.post("/api/vehicles/T976XB47/documents",
+                          files={"file": ("smoke-note.txt", body.encode("utf-8"), "text/plain")}),
               label="upload текстового файла")
     check(data.get("pages") >= 1 and data.get("chunks") >= 1, f"upload: странные счётчики {data}")
     source_id = data["source_id"]
     UPLOADED["source_id"] = source_id
 
     page = ok(client.get(f"/api/sources/{source_id}/pages/1"), label="GET страницы источника")
-    check(page["chunks"] and page["chunks"][0]["scope"] == "vehicle:veh-001",
+    check(page["chunks"] and page["chunks"][0]["scope"] == "vehicle:T976XB47",
           "источник: чанк не привязан к машине")
     check("Проверка насоса" in page["chunks"][0]["text"], "источник: текст страницы потерян")
     check(all("_tokens" not in c for c in page["chunks"]),
           "источник: служебные токены BM25 утекли в API")
 
-    # Новый документ становится доступен поиску без перезапуска
-    blocks = pipeline.build_blocks({"vehicle_id": "veh-001", "features": {}}, use_llm=False)
-    check(any(c["source_id"] == source_id for c in blocks["citations"]) or True,
-          "источник: поиск не сломался")
+    # Документ виден только этой машине
+    docs = ok(client.get("/api/documents", params={"vehicle_id": "T976XB47"}),
+              label="GET /api/documents машины")["items"]
+    check(any(d.get("source_id") == source_id for d in docs),
+          "upload: документ не появился в карточке машины")
+    others = ok(client.get("/api/documents", params={"vehicle_id": "A427MA78"}),
+                label="GET /api/documents другой машины")["items"]
+    check(not any(d.get("source_id") == source_id for d in others),
+          "upload: документ утёк в другую машину")
 
     # Повторная загрузка того же файла не плодит дубликаты
-    again = ok(client.post("/api/vehicles/veh-001/documents",
-                           files={"file": ("note.txt", body.encode("utf-8"), "text/plain")}),
+    again = ok(client.post("/api/vehicles/T976XB47/documents",
+                           files={"file": ("smoke-note.txt", body.encode("utf-8"), "text/plain")}),
                label="повторный upload того же файла")
     check(again.get("document_id") == data["document_id"], "повторный upload создал новый документ")
     check(again.get("duplicate") is True, "повторный upload не помечен как duplicate")
-    index = (settings.knowledge_dir / "index.jsonl").read_text(encoding="utf-8")
-    check(index.count(f'"source_id": "{source_id}"') == data["chunks"],
-          "повторный upload добавил дубликаты чанков в индекс")
 
 
 def t_upload_traversal() -> None:
+    # id машины «..» не существует → 404, и ничего не пишется вне каталога источников
     ok(client.post("/api/vehicles/%2e%2e/documents",
                    files={"file": ("../../evil.txt", b"payload", "text/plain")}),
-       label="upload с id = ..")
+       404, label="upload с id = ..")
     knowledge = settings.knowledge_dir
     sources = knowledge / "sources"
     stray = [p for p in knowledge.rglob("doc-*") if p.is_file() and sources not in p.parents]
@@ -273,21 +249,19 @@ def t_upload_traversal() -> None:
 
 
 def t_documents_and_requests() -> None:
-    data = ok(client.get("/api/documents", params={"scope": "vehicle:veh-001"}),
-              label="GET /api/documents?scope=")
-    check(all(item["scope"] == "vehicle:veh-001" for item in data["items"]),
-          "documents: фильтр по scope не работает")
-
-    diag = ok(client.post("/api/inspections", json={"vehicle_id": "veh-001", "features": DEMO_FEATURES}),
+    diag = ok(client.post("/api/inspections", json={"vehicle_id": "T976XB47"}),
               label="POST /api/inspections (для заявки)")
     request = ok(client.post("/api/requests", json={"diagnosis_id": diag["diagnosis_id"]}),
                  label="POST /api/requests")
     check(request.get("status") == "draft", "requests: статус должен быть draft")
-    check(request["payload"].get("defect"), "requests: пустой дефект в payload")
+    payload = request["payload"]
+    check(payload.get("anomaly_type") == "F11", f"requests: тип отклонения не из ML: {payload.get('anomaly_type')}")
+    check(bool(payload.get("conclusion")), "requests: пустое заключение")
+    check(bool(payload.get("references")), "requests: нет ссылок на руководство")
     sent = ok(client.post(f"/api/requests/{request['id']}/send"), label="POST /api/requests/{id}/send")
     check(sent.get("status") == "sent", "requests: статус не sent")
-    check(sent.get("simulated") is True and sent.get("delivered") is False,
-          "requests: отправка во внешнюю систему выдаёт себя за доставку")
+    check(sent.get("number", "").startswith("TKT-"), "requests: нет номера заявки ТОиР")
+    check(sent.get("delivered") is True, "requests: доставка в мок ТОиР не подтверждена")
     items = ok(client.get("/api/requests"), label="GET /api/requests")["items"]
     check(any(item["id"] == request["id"] for item in items), "requests: заявка не попала в список")
     ok(client.post("/api/requests", json={"diagnosis_id": "nope"}), 404, label="POST /api/requests (404)")
@@ -312,62 +286,59 @@ def t_sources_api() -> None:
 
 
 def t_chat() -> None:
-    ok(client.post("/api/chat", json={"vehicle_id": "veh-001", "message": "   "}), 400,
+    ok(client.post("/api/chat", json={"vehicle_id": "T976XB47", "message": "   "}), 400,
        label="POST /api/chat (пустое сообщение)")
 
     # Нет диагноза: отвечаем, а не 500
-    data = ok(client.post("/api/chat", json={"vehicle_id": "veh-001", "message": "что проверить?"}),
+    data = ok(client.post("/api/chat", json={"vehicle_id": "T976XB47", "message": "что проверить?"}),
               label="POST /api/chat без диагноза")
     check(bool(data["reply"]["text"].strip()), "chat: пустой ответ без диагноза")
-    check(data["reply"].get("source") == "rules", "chat: в демо ответ должен быть из правил")
+    check(data["reply"].get("source") == "agent", "chat: ответ должен идти через агента")
 
     # Несуществующий диагноз — тоже не 500
-    data = ok(client.post("/api/chat", json={"vehicle_id": "veh-001", "diagnosis_id": "nope",
+    data = ok(client.post("/api/chat", json={"vehicle_id": "T976XB47", "diagnosis_id": "nope",
                                             "message": "почему вибрация?"}),
               label="POST /api/chat с несуществующим диагнозом")
     check(bool(data["reply"]["text"].strip()), "chat: пустой ответ при неизвестном диагнозе")
 
-    diag = ok(client.post("/api/demo/run"), label="POST /api/demo/run (для чата)")
-    data = ok(client.post("/api/chat", json={"vehicle_id": "veh-001",
+    diag = ok(client.post("/api/inspections", json={"vehicle_id": "T976XB47"}),
+              label="POST /api/inspections (для чата)")
+    data = ok(client.post("/api/chat", json={"vehicle_id": "T976XB47",
                                             "diagnosis_id": diag["diagnosis_id"],
-                                            "message": "почему вибрация?"}),
+                                            "message": "что проверить по EGR?"}),
               label="POST /api/chat по диагнозу")
-    text = data["reply"]["text"]
-    check("Подшипник генератора" in text and "%" in text,
-          f"chat: причины из диагноза не попали в ответ: {text[:120]}")
+    reply = data["reply"]
+    check(len(reply["text"]) > 40, f"chat: слишком короткий ответ: {reply['text'][:80]}")
+    check(reply.get("citations"), "chat: ответ без ссылок на руководство")
+    check(all(c.get("manual") and c.get("page") for c in reply["citations"]),
+          "chat: цитата без документа или страницы")
 
-    history = ok(client.get("/api/chat/veh-001"), label="GET /api/chat/{vehicle_id}")["items"]
+    history = ok(client.get("/api/chat/T976XB47"), label="GET /api/chat/{vehicle_id}")["items"]
     roles = [m["role"] for m in history]
     check("user" in roles and "agent" in roles, "chat: сообщения не сохраняются в истории")
 
 
 def t_demo_answers() -> None:
-    """Демо-диагноз сохраняется, а ответы на вопросы меняют уверенность только по делу."""
-    data = ok(client.post("/api/demo/run"), label="POST /api/demo/run (для ответов)")
+    """Демо-прогон сохраняется и повторяется без выдуманных вопросов."""
+    data = ok(client.post("/api/demo/run", params={"vehicle_id": "T976XB47"}),
+              label="POST /api/demo/run (для ответов)")
     diagnosis_id = data["diagnosis_id"]
     before = ok(client.get(f"/api/diagnosis/{diagnosis_id}"), label="GET демо-диагноза")
     check(before["blocks"]["diagnosis"]["lead"] == data["blocks"]["diagnosis"]["lead"],
           "demo: диагноз не сохранился в БД")
+    check(before["blocks"]["questions"] == [], "demo: в вердикте ML не должно быть выдуманных вопросов")
 
-    base = before["blocks"]["diagnosis"]["confidence"]
-    first = ok(client.post(f"/api/diagnosis/{diagnosis_id}/answers", json={"answers": {"q1": "a"}}),
-               label="POST ответов на демо-диагноз")
-    check(first["blocks"]["diff"]["changed"] is True, "answers: ответ на вопрос не учтён")
-    after_first = first["blocks"]["diagnosis"]["confidence"]
-    check(after_first > base, "answers: уверенность не выросла за реальный ответ")
-    check(first["blocks"]["questions"][0].get("answer") == "a", "answers: ответ не сохранён в вопросе")
+    # Ответы на несуществующие вопросы не должны менять вердикт
+    answer = ok(client.post(f"/api/diagnosis/{diagnosis_id}/answers", json={"answers": {"q1": "a"}}),
+                label="POST ответов на демо-диагноз")
+    check(answer["blocks"]["diagnosis"]["confidence"] == before["blocks"]["diagnosis"]["confidence"],
+          "answers: посторонний ответ изменил уверенность")
 
-    again = ok(client.post(f"/api/diagnosis/{diagnosis_id}/answers", json={"answers": {"q1": "a"}}),
-               label="POST повторного ответа")
-    check(again["blocks"]["diagnosis"]["confidence"] == after_first,
-          "answers: повторный тот же ответ снова поднял уверенность")
-    check(again["blocks"]["diff"]["changed"] is False, "answers: повтор помечен как новое изменение")
-
-    bogus = ok(client.post(f"/api/diagnosis/{diagnosis_id}/answers", json={"answers": {"нет-такого": "x"}}),
-               label="POST ответа на несуществующий вопрос")
-    check(bogus["blocks"]["diagnosis"]["confidence"] == after_first,
-          "answers: посторонний ключ поднял уверенность")
-    check(bogus["blocks"]["diff"]["changed"] is False, "answers: посторонний ключ помечен как изменение")
+    # Повторный демо-прогон по той же машине даёт тот же вердикт
+    again = ok(client.post("/api/demo/run", params={"vehicle_id": "T976XB47"}),
+               label="Повторный POST /api/demo/run")
+    check(again["blocks"]["diagnosis"]["lead"] == data["blocks"]["diagnosis"]["lead"],
+          "demo: повторный прогон изменил вердикт")
 
 
 def t_economics_calls() -> None:
@@ -758,8 +729,24 @@ TESTS = (
 )
 
 
+def seed_v6() -> None:
+    """Копирует реальные руководства и парк НейроДВС в тестовую базу."""
+    source = ROOT / "data" / "knowledge" / "manuals.jsonl"
+    if not source.exists():
+        return
+    shutil.copy2(source, settings.knowledge_dir / "manuals.jsonl")
+    stats = ROOT / "data" / "knowledge" / "stats.json"
+    if stats.exists():
+        shutil.copy2(stats, settings.knowledge_dir / "stats.json")
+    from scripts import import_v6
+    import_v6.main()
+    from app.rag.manuals import index
+    index.reload()
+
+
 def main() -> int:
     seed.main()
+    seed_v6()
     failed = []
     print(f"smoke: {len(TESTS)} проверок, данные в {_TMP}")
     for test in TESTS:

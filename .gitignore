@@ -16,3 +16,4 @@ data/knowledge/index.jsonl
 web/static/
 *.xlsx
 data/knowledge/vectors.jsonl
+data/*.bak

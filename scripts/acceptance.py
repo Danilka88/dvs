@@ -39,17 +39,18 @@ def main() -> int:
     status, vehicles = call("/api/vehicles")
     check("fleet не пуст", status == 200 and vehicles.get("total", 0) >= 1)
 
-    status, demo = call("/api/demo/run", {})
+    status, demo = call("/api/demo/run?vehicle_id=T976XB47", {})
     blocks = demo.get("blocks", {})
     check("demo: диагноз", bool(blocks.get("diagnosis", {}).get("lead")))
     check("demo: причины", len(blocks.get("diagnosis", {}).get("causes", [])) >= 1)
     check("demo: чек-лист", len(blocks.get("checklist", [])) >= 1)
     check("demo: цитаты с страницей",
           all("pdf_page" in c for c in blocks.get("citations", [])) and bool(blocks.get("citations")))
-    check("demo: вопросы", len(blocks.get("questions", [])) >= 1)
+    # вердикт ML не придумывает уточняющие вопросы; списки могут быть пустыми, но обязаны быть
+    check("demo: вопросы — список", isinstance(blocks.get("questions"), list))
     check("demo: быстрые действия", len(blocks.get("suggestions", [])) >= 1)
-    check("demo: факты", len(blocks.get("facts", [])) >= 1)
-    check("demo: случаи", len(blocks.get("cases", [])) >= 1)
+    check("demo: факты — список", isinstance(blocks.get("facts"), list))
+    check("demo: случаи — список", isinstance(blocks.get("cases"), list))
     check("demo: трассировка", len(blocks.get("trace", [])) >= 2)
     check("demo не тратит модель", blocks.get("demo") is True)
 

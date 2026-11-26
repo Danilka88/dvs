@@ -45,11 +45,33 @@ class ManualIndex:
         self._load()
 
     def stats(self) -> dict:
-        manuals = {c["manual_id"] for c in self.chunks}
-        pages = sorted({(c["manual_id"], c["pdf_page"]) for c in self.chunks})
-        return {"chunks": len(self.chunks), "manuals": len(manuals), "pages": len(pages)}
+        # документы, загруженные в карточки машин, не считаются руководствами
+        manuals = {c["manual_id"] for c in self.chunks if not c.get("vehicle_id")}
+        pages = sorted({(c["manual_id"], c["pdf_page"]) for c in self.chunks
+                        if not c.get("vehicle_id")})
+        chunks = sum(1 for c in self.chunks if not c.get("vehicle_id"))
+        return {"chunks": chunks, "manuals": len(manuals), "pages": len(pages)}
 
-    def search(self, engine: str, query: str, top_k: int = 8) -> list[dict]:
+    def catalog(self) -> list[dict]:
+        """Список руководств из самого индекса: работает и без строк в таблице manuals."""
+        items: dict[str, dict] = {}
+        for chunk in self.chunks:
+            if chunk.get("vehicle_id"):
+                continue  # загруженные документы машин живут в карточке машины, не в каталоге руководств
+            manual_id = chunk["manual_id"]
+            item = items.setdefault(manual_id, {
+                "id": manual_id,
+                "designation": chunk["manual"],
+                "title": chunk["title"],
+                "engines": list(chunk.get("engines") or []),
+                "pages": 0,
+                "chunks": 0,
+            })
+            item["pages"] = max(item["pages"], chunk["pdf_page"])
+            item["chunks"] += 1
+        return sorted(items.values(), key=lambda item: item["title"])
+
+    def search(self, engine: str, query: str, top_k: int = 8, vehicle_id: str = "") -> list[dict]:
         tokens = tokenize(query)
         if not tokens or not self.chunks:
             return []
@@ -75,6 +97,8 @@ class ManualIndex:
                 freq = tf[token]
                 score += idf * freq * (k1 + 1) / (freq + k1 * (1 - b + b * len(chunk["_tokens"]) / avg))
             if score > 0:
+                if vehicle_id and chunk.get("vehicle_id") == vehicle_id:
+                    score += 2.0  # документы самой машины важнее типового руководства
                 scored.append((score, chunk))
         scored.sort(key=lambda item: item[0], reverse=True)
         result = []
@@ -86,7 +110,14 @@ class ManualIndex:
         return result
 
     def page(self, manual_id: str, page: int) -> list[dict]:
-        return [c for c in self.chunks if c["manual_id"] == manual_id and c["pdf_page"] == page]
+        # копии: вызывающий код не должен менять общий индекс
+        result = []
+        for chunk in self.chunks:
+            if chunk["manual_id"] == manual_id and chunk["pdf_page"] == page:
+                item = dict(chunk)
+                item.pop("_tokens", None)
+                result.append(item)
+        return result
 
 
 index = ManualIndex()

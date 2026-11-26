@@ -57,7 +57,8 @@ def capabilities() -> dict:
         "" if settings.llm_enabled and not demo else ("демо-режим" if demo else "не задан LLM_API_KEY"),
         "" if settings.llm_enabled and not demo else "ответы берутся из подготовленных примеров",
     ))
-    index_path = settings.knowledge_dir / "index.jsonl"
+    # живой поиск идёт по manuals.jsonl; index.jsonl старого контура удалён
+    index_path = settings.knowledge_dir / "manuals.jsonl"
     try:
         has_index = index_path.exists() and index_path.stat().st_size > 0
     except OSError:
@@ -65,7 +66,7 @@ def capabilities() -> dict:
     caps.append(item(
         "bm25", "Поиск по руководствам",
         "on" if has_index else "off",
-        "" if has_index else "индекс не собран — запустите scripts.seed",
+        "" if has_index else "индекс не собран — запустите scripts.ingest_manuals",
         "точные обозначения и номера страниц" if has_index else "цитат и страниц не будет",
     ))
     vector_status = "off"

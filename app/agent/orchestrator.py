@@ -62,6 +62,17 @@ def _session(vehicle_id: str, session_id: str) -> dict | None:
     return db.one("SELECT * FROM sessions WHERE vehicle_id=? AND session_id=?", (vehicle_id, session_id))
 
 
+def _constrain(name: str, args: dict, vehicle: dict, session_id: str) -> dict:
+    """Аргументы инструмента не должны уводить агента на чужую машину или двигатель."""
+    if name in ("diagnose_vehicle", "create_ticket", "get_vehicle_history"):
+        args = {**args, "vehicle_id": vehicle["id"]}
+    if name in ("diagnose_vehicle", "create_ticket") and session_id:
+        args = {**args, "session_id": session_id}
+    if name == "search_manuals":
+        args = {**args, "engine_model": vehicle.get("engine", "")}
+    return args
+
+
 def call_tool(name: str, args: dict) -> dict:
     started = time.perf_counter()
     try:
@@ -84,6 +95,8 @@ def call_tool(name: str, args: dict) -> dict:
             if not verdict.get("request_allowed"):
                 return {"error": "для этого статуса заявка не формируется"}
             payload = v6.ticket_payload(vehicle, session, verdict, args.get("conclusion", ""))
+            if not payload["references"]:
+                return {"error": "в руководстве нет ссылок на процедуру — заявка не сформирована"}
             result = v6.send_ticket(payload)
             db.execute("INSERT INTO tickets (id,ticket_id,vehicle_id,session_id,payload,created_at)"
                        " VALUES (?,?,?,?,?,?)",
@@ -98,6 +111,9 @@ def call_tool(name: str, args: dict) -> dict:
                               (args["vehicle_id"],))
             return {"sessions": sessions, "tickets": tickets}
         return {"error": f"неизвестный инструмент {name}"}
+    except Exception as exc:  # noqa: BLE001
+        # недоступный ML/ТОиР — это ошибка инструмента, а не падение всего чата
+        return {"error": f"инструмент {name} недоступен: {str(exc)[:160]}"}
     finally:
         elapsed = int((time.perf_counter() - started) * 1000)
         TRACE.append({"tool": name, "args": args, "ms": elapsed})
@@ -118,7 +134,7 @@ def _deterministic(message: str, vehicle_id: str, session_id: str) -> dict:
             return {"answer": f"Заявка создана, номер {result['ticket_id']}.", "citations": [],
                     "refused": False, "ticket_id": result["ticket_id"]}
         return {"answer": result.get("error", "Не удалось создать заявку."), "citations": [], "refused": True}
-    if any(word in low for word in ("истори", "прошл", "раньше", "проверк")):
+    if any(word in low for word in ("истори", "прошл", "раньше")):
         history = call_tool("get_vehicle_history", {"vehicle_id": vehicle_id})
         parts = [f"{s['checked_at'][:10]}: {s['status']}" for s in history.get("sessions", [])[:5]]
         return {"answer": "История проверок: " + "; ".join(parts), "citations": [], "refused": False}
@@ -126,7 +142,13 @@ def _deterministic(message: str, vehicle_id: str, session_id: str) -> dict:
     session = _session(vehicle_id, session_id) if session_id else None
     if session:
         result = session
+    started = time.perf_counter()
     answer = v6.answer_question(vehicle, result, message)
+    if not answer.get("refused"):
+        # в демо-режиме поиск по руководству идёт напрямую, но в журнале он тот же инструмент
+        TRACE.append({"tool": "search_manuals",
+                      "args": {"engine_model": vehicle.get("engine", ""), "query": message},
+                      "ms": int((time.perf_counter() - started) * 1000)})
     return answer
 
 
@@ -163,6 +185,7 @@ def run(message: str, vehicle_id: str, session_id: str = "", use_llm: bool | Non
             for call in calls:
                 name = call["function"]["name"]
                 args = json.loads(call["function"].get("arguments") or "{}")
+                args = _constrain(name, args, vehicle, session_id)
                 result = call_tool(name, args)
                 if name == "search_manuals":
                     citations += [{"manual": r["manual"], "page": r["page"]} for r in result.get("results", [])[:3]]
