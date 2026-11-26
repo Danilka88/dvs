@@ -13,6 +13,10 @@ data/app.db
 data/cache/
 data/knowledge/sources/
 data/knowledge/index.jsonl
+data/knowledge/manuals.jsonl
+data/knowledge/stats.json
+data/knowledge/pages/
+data/knowledge/*.jsonl
 web/static/*
 !web/static/app.css
 !web/static/.gitkeep
