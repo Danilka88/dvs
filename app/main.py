@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Optional
 
 import json
+import re
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -702,7 +703,11 @@ def source_outline(source_id: str) -> dict:
             if chunk["pdf_page"] in seen:
                 continue
             seen.add(chunk["pdf_page"])
-            section = (chunk.get("title") or "") + " · " + (chunk.get("text") or "")[:70].strip()
+            raw = (chunk.get("text") or "").strip()
+            raw = re.sub(r"^\s*(?:\d{1,4}|[IVXLC]{1,8})\s+", "", raw)
+            raw = re.sub(r"^(?:Продолжение таблицы\s*\d*\s*)?(?:Причины неисправности\s*)?"
+                         r"(?:Способ устранения\s*)?", "", raw).strip()
+            section = raw[:90].strip() or chunk.get("title") or source_id
             pages.append({"page": chunk["pdf_page"], "section": section})
         return {"source_id": source_id, "title": chunks[0].get("title") or source_id,
                 "pages": pages, "total": len(pages)}

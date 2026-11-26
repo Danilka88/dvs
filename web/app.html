@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261130h">
+<link rel="stylesheet" href="static/app.css?v=20261131g">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -102,6 +102,27 @@ const S = {mode: localStorage.getItem('dm_mode') || '', caps: null, vehicles: []
 const $ = id => document.getElementById(id);
 function esc(v){ return String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function mark(text){ return esc(text).replace(/(\d{1,3}(?:[ \u00A0]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)/g, '<mark>$1</mark>'); }
+const NORM_UNIT = '(мм\\/с|кПа|МПа|бар|кгс\\/см2|Н·м|Нм|мм|км|°C|ºС|%|Вт|А|В|л)';
+function cleanDocText(text){
+  return String(text||'').replace(/^\s*\d{1,4}\s+(?=(?:Продолжение таблицы|Причины неисправности|Способ устранения))/,'')
+    .replace(/^(?:Продолжение таблицы\s*\d*\s*)?(?:Причины неисправности\s*)?(?:Способ устранения\s*)?/,'')
+    .trim();
+}
+function markNorms(text){
+  const re = new RegExp('(^|[^\\d.,])((?:\\d{1,3}(?:[ \\u00A0]\\d{3})+|\\d+)(?:[.,]\\d+)?'+
+    '(?:\\s*[–-]\\s*(?:\\d{1,3}(?:[ \\u00A0]\\d{3})+|\\d+)(?:[.,]\\d+)?)?\\s?'+NORM_UNIT+')','g');
+  return esc(text).replace(re, '$1<mark class="norm-mark">$2</mark>');
+}
+function filterOutline(q){
+  const needle=(q||'').trim().toLowerCase();
+  document.querySelectorAll('#outlineList .rv-out-item').forEach(b=>{
+    b.hidden = !!needle && !(b.dataset.text||'').includes(needle);
+  });
+}
+function scrollOutlineCurrent(){
+  const el=document.querySelector('#outlineList .rv-out-item.on');
+  if(el) el.scrollIntoView({block:'center'});
+}
 function toast(t){ const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.textContent=t;
   el.style.cssText='position:fixed;right:16px;bottom:20px;background:#0F172A;color:#fff;padding:10px 14px;border-radius:10px;z-index:99';
   document.body.appendChild(el); setTimeout(()=>el.remove(), 2600); }
@@ -659,7 +680,7 @@ async function renderCockpit(id){
             <p class="sub">Фрагмент, на который опирается диагноз</p>
             <p class="meta">${q0?`<span>${esc(q0.source)}</span>${q0.section&&q0.section!==q0.source?`<span>§ ${esc(q0.section)}</span>`:''}<span>стр. ${q0.pdf_page}</span>
               <span class="badge ${q0.scope==='vehicle'?'car':'model'}">${q0.scope==='vehicle'?'Авто':'Модель'}</span>`:(status==='normal'?'Отклонений нет — цитата не нужна':'Источник ещё не готов')}</p>
-            <p class="text clamped" id="quoteText">${q0?mark(q0.span):''}</p>
+            <p class="text clamped" id="quoteText">${q0?markNorms(q0.span):''}</p>
             ${status==='normal'&&!q0?`<p class="muted" style="font-size:16px">Проверка в норме: опираться на фрагмент руководства не требуется.</p>`:''}
             ${!b.model?`<p class="muted" style="font-size:16px">Документ из общего индекса: для этой модели нормативы не загружены, цитата диагноз не подтверждает.</p>`:''}
             <div class="trace">
@@ -1098,49 +1119,67 @@ async function renderSource(sourceId, page){
   const current = pages.find(p=>p.page===page);
   const prev = [...pages].reverse().find(p=>p.page<page);
   const next = pages.find(p=>p.page>page);
-  const unit = '(мм\\/с|кПа|МПа|бар|кгс\\/см2|Н·м|Нм|мм|км|°C)';
-  const numRe = new RegExp('(\\d{1,3}(?:[ \\u00A0]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)\\s?'+unit,'g');
+  const maxPage = pages.length ? pages[pages.length-1].page : page;
+  const numRe = new RegExp('(\\d{1,3}(?:[ \\u00A0]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)\\s?'+NORM_UNIT,'g');
   const norms = [...new Set((chunks.map(c=>c.text).join(' ').replace(/\u00A0/g,' ')
-    .match(numRe)||[]).map(v=>v.replace(/\s+/g,' ').trim()))].slice(0,6);
+    .match(numRe)||[]).map(v=>v.replace(/\s+/g,' ').trim()))].slice(0,8);
+  const title = outline.title || chunks[0]?.title || sourceId;
+  const total = pages.length;
+  const prevBtn = prev
+    ? `<button class="btn sm soft" onclick="go('#/source/${sidEnc}/${prev.page}')">← <span class="rv-pn">${prev.page}</span></button>`
+    : `<button class="btn sm soft" disabled title="Предыдущей страницы нет">← <span class="rv-pn">—</span></button>`;
+  const nextBtn = next
+    ? `<button class="btn sm soft" onclick="go('#/source/${sidEnc}/${next.page}')"><span class="rv-pn">${next.page}</span> →</button>`
+    : `<button class="btn sm soft" disabled title="Следующей страницы нет"><span class="rv-pn">—</span> →</button>`;
   return `${header('source')}
-  <div class="reader" role="main">
-    <aside class="card outline">
-      <p class="muted" style="margin:0 0 6px">Оглавление · ${pages.length} стр.</p>
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
-        <input class="input" id="jumpPage" type="number" inputmode="numeric" min="1" max="${pages.length?pages[pages.length-1].page:page}"
-          placeholder="Стр." aria-label="Перейти к странице" style="height:44px;flex:1;min-width:0">
-        <button class="btn sm" onclick="jumpPage()">Перейти</button>
-      </div>
-      ${pages.map(p=>`<button class="${p.page==page?'on':''}" title="${esc(p.section)}"
-        onclick="go('#/source/${sidEnc}/${p.page}')">стр. ${p.page} · ${esc(p.section).slice(0,28)}</button>`).join('')
-        || `<button class="on">стр. ${page}</button>`}
-    </aside>
-    <section class="docpage">
-      <p class="sec">${esc(outline.title||chunks[0]?.title||sourceId)} · стр. ${page}</p>
-      ${current?`<p class="muted" style="margin:0 0 10px">${esc(current.section)}</p>`:''}
-      ${chunks.length ? `<div id="docText">${chunks.map(c=>`<p>${mark(c.text)}</p>`).join('')}</div>`
-        : `<p class="muted">Страница ${page} не размечена в индексе.</p>`}
-      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-        <button class="btn soft" ${prev?'':'disabled'} ${prev?`onclick="go('#/source/${sidEnc}/${prev.page}')"`:'title="Предыдущей размеченной страницы нет"'}>← стр. ${prev?prev.page:'—'}</button>
-        <button class="btn soft" ${next?'':'disabled'} ${next?`onclick="go('#/source/${sidEnc}/${next.page}')"`:'title="Следующей размеченной страницы нет"'}>стр. ${next?next.page:'—'} →</button>
-        <button class="btn soft" id="fullDocBtn" aria-expanded="false" aria-controls="fullDoc" onclick="toggleFullDoc(this)">Показать документ целиком</button>
+  <div class="reader-v2" role="main">
+    <section class="card rv-top">
+      <div class="rv-id"><span class="rv-doc">${esc(title)}</span>
+        <span class="badge">стр. ${page}${total?' из '+maxPage:''}</span></div>
+      <div class="rv-nav">
+        ${prevBtn}
+        <div class="rv-jump"><input class="input" id="jumpPage" type="number" inputmode="numeric" min="1" max="${maxPage}" placeholder="Стр." aria-label="Перейти к странице" value="${page}">
+          <button class="btn sm" onclick="jumpPage()">Перейти</button></div>
+        ${nextBtn}
+        <button class="btn sm soft" id="fullDocBtn" aria-expanded="false" aria-controls="fullDoc" onclick="toggleFullDoc(this)">Документ целиком</button>
         <span class="spacer"></span>
         ${S.vehicle
-          ? `<button class="btn primary" onclick="go('#/vehicle/${esc(S.vehicle.id)}')">Вернуться к машине</button>`
-          : `<button class="btn primary" onclick="go('#/fleet')">К списку машин</button>`}
+          ? `<button class="btn sm primary" onclick="go('#/vehicle/${esc(S.vehicle.id)}')">К машине</button>`
+          : `<button class="btn sm primary" onclick="go('#/fleet')">К парку</button>`}
       </div>
-      <div id="fullDoc" style="display:none;margin-top:16px"></div>
     </section>
-    <aside class="card aside-norms">
-      <h2>Что здесь важно</h2>
-      <p class="muted">Числа из этого фрагмента — целиком, с единицами</p>
-      <div class="src-list">
-        ${norms.length?norms.map(v=>`<div class="doc"><span class="norm">${esc(v)}</span>
-          <button class="link" onclick="addFromSource(this.dataset.v, ${page}, '${esc(sourceId)}')" data-v="${esc(v)}">В чек-лист</button></div>`).join('')
-          : '<p class="muted">Числовых нормативов на странице нет.</p>'}
-      </div>
-      <button class="btn soft" style="margin-top:10px" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Всю страницу в чек-лист</button>
-    </aside>
+    <div class="rv-grid">
+      <aside class="card rv-outline">
+        <div class="rv-out-head"><h2>Оглавление</h2><span class="badge">${total}</span></div>
+        <input class="input rv-search" id="outlineSearch" placeholder="Найти раздел или страницу"
+          aria-label="Поиск по оглавлению" oninput="filterOutline(this.value)">
+        <div class="rv-out-list" id="outlineList">${pages.map(p=>`<button class="rv-out-item ${p.page==page?'on':''}"
+          data-text="${esc(((p.section||'')+' '+p.page).toLowerCase())}"
+          onclick="go('#/source/${sidEnc}/${p.page}')">
+          <span class="rv-out-num">${p.page}</span>
+          <span class="rv-out-sec">${esc(p.section||'—')}</span></button>`).join('')
+          || `<button class="rv-out-item on"><span class="rv-out-num">${page}</span><span class="rv-out-sec">Оглавление недоступно</span></button>`}</div>
+      </aside>
+      <section class="card rv-doc">
+        <header class="rv-doc-head">
+          <p class="rv-sec">${esc(current?.section || title)}</p>
+          <span class="rv-page">стр. ${page}</span>
+        </header>
+        ${chunks.length ? `<div class="rv-doc-text" id="docText">${chunks.map(c=>`<p>${markNorms(cleanDocText(c.text))}</p>`).join('')}</div>`
+          : `<p class="muted">Страница ${page} не размечена в индексе.</p>`}
+        <p class="rv-legend">Жёлтым выделены числа с единицами. Остальные цифры — нумерация рисунков и пунктов.</p>
+        <div id="fullDoc" style="display:none;margin-top:16px"></div>
+      </section>
+      <aside class="card rv-norms">
+        <div class="rv-out-head"><h2>Что здесь важно</h2><span class="badge">${norms.length}</span></div>
+        <p class="muted">Числовые нормативы на этой странице</p>
+        <div class="rv-norm-list">${norms.length?norms.map(v=>`<div class="rv-norm">
+          <span class="norm">${esc(v)}</span>
+          <button class="btn sm soft" onclick="addFromSource(this.dataset.v, ${page}, '${esc(sourceId)}')" data-v="${esc(v)}">В чек-лист</button></div>`).join('')
+          : '<p class="muted">Числовых нормативов с единицами на странице нет.</p>'}</div>
+        <button class="btn soft rv-all" onclick="addFromSource('проверить по странице ${page}', ${page}, '${esc(sourceId)}')">Всю страницу в чек-лист</button>
+      </aside>
+    </div>
   </div>`;
 }
 function jumpPage(){
@@ -1870,6 +1909,7 @@ async function render(){
     if(seq !== renderSeq) return;              // экран уже сменился
     app.innerHTML = html;
     if(h.startsWith('/new')) wireNew();
+    if(h.startsWith('/source/')) setTimeout(scrollOutlineCurrent, 0);
   }catch(e){
     if(seq !== renderSeq) return;
     app.innerHTML = `<div class="page" role="main"><div class="card" style="border-color:#FECACA;background:var(--risk-hi-soft)">
