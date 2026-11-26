@@ -623,3 +623,16 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .ml-foot .link{margin-left:0;width:100%;justify-content:flex-start}
 }
 
+
+/* результат проверки мастера */
+.check .result-open{height:44px;padding:0 4px;display:inline-flex;align-items:center;
+  font-size:16px;font-weight:650;color:var(--accent-ink);background:none;border:0;
+  cursor:pointer;white-space:nowrap;flex:none;margin:-8px 0}
+.check-result{margin-top:8px;padding:8px 10px;border-radius:var(--r1);background:var(--surface2);
+  border:1px solid var(--line);font-size:16px;line-height:1.35;color:var(--ink2)}
+.check-result>b{color:var(--ink)}
+.check-result span{margin-left:6px;color:var(--ink3)}
+.check-result.issue{border-color:var(--risk-mid-line);background:var(--risk-mid-soft)}
+.check-result.help{border-color:var(--risk-hi-line);background:var(--risk-hi-soft)}
+.check-result .cmt{margin-top:4px;color:var(--ink)}
+.result-opts{display:flex;gap:8px;flex-wrap:wrap}

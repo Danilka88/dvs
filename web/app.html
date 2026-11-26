@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261128b">
+<link rel="stylesheet" href="static/app.css?v=20261128d">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -500,8 +500,7 @@ async function renderCockpit(id){
               onclick="document.getElementById('checksList')?.scrollIntoView({behavior:'smooth',block:'start'})">
               <span class="n">1</span><span class="lab">Проверки</span></button>
             <span class="ln" aria-hidden="true"></span>
-            <button class="st" type="button" onclick="showQuestions()"
-              ${(noFindings||!questions.length)?'disabled title="Уточнений нет"':''}>
+            <button class="st" type="button" onclick="openClarifyChat()">
               <span class="n">2</span><span class="lab">Уточнения</span></button>
             <span class="ln" aria-hidden="true"></span>
             <button class="st" type="button" onclick="createRequest()">
@@ -539,8 +538,14 @@ async function renderCockpit(id){
                     ${c.detail?`<p class="d">${esc(c.detail)}</p>`:''}
                     <div class="mrow">
                       <p class="s"><span class="src" title="${esc(meta)}">${esc(meta)}</span>${c.scope==='vehicle'?'<span class="vbadge">Авто</span>':''}<span class="vbadge ${vClass}" title="${vTitle}">${vLabel}</span></p>
+                      <button class="link result-open" type="button" onclick="openCheckResult(${i})">${c.result?'Изменить':'Результат'}</button>
                     </div>
                     ${nums?`<p class="nums" title="Числа, найденные в тексте страницы">На странице: <b>${esc(nums)}</b></p>`:''}
+                    ${c.result?`<div class="check-result ${esc(c.result)}">
+                      <b>${c.result==='issue'?'Есть замечание':c.result==='help'?'Нужна помощь':'Выполнено'}</b>
+                      <span>${esc(c.author||'Мастер')}${c.reported_at?' · '+esc(String(c.reported_at).slice(11,16)):''}</span>
+                      ${c.comment?`<div class="cmt">${esc(c.comment)}</div>`:''}
+                    </div>`:''}
                     ${citeBtn(c.page, c.source_id || '')}
                   </div>
                 </div>`; }).join('')
@@ -1707,7 +1712,53 @@ function startVoice(){
 S.chat = [];
 S.chatFor = null;
 
-async function openChat(prefill){
+function checkResultDialogHTML(c){
+  const states=[['done','Выполнено'],['issue','Есть замечание'],['help','Нужна помощь']];
+  return `<p style="margin:0"><b>${esc(c.action||'')}</b></p>
+    <div class="result-opts" role="radiogroup" aria-label="Результат проверки">
+      ${states.map(([v,l])=>`<button class="btn ${c.result===v?'primary':'soft'}" type="button"
+        data-result="${v}" onclick="pickCheckResult(this)">${l}</button>`).join('')}
+    </div>
+    <label class="muted" for="checkComment" style="font-size:16px">Что сделали или что выявили</label>
+    <textarea class="input" id="checkComment" rows="4" style="height:auto;padding:10px 12px"
+      placeholder="Например: подтянул хомут, люфта нет">${esc(c.comment||'')}</textarea>
+    <p class="muted" style="margin:0;font-size:16px">Результат сохранится в карточке проверки с автором и временем.</p>`;
+}
+function openCheckResult(i){
+  const c=(S.blocks?.checklist||[])[i]; if(!c) return;
+  dialog('Результат проверки', checkResultDialogHTML(c),
+    `<button class="btn primary" onclick="saveCheckResult(${i})">Сохранить</button>
+     <button class="btn" onclick="closeDlg()">Отмена</button>`);
+}
+function pickCheckResult(btn){
+  btn.parentNode.querySelectorAll('button').forEach(b=>{
+    b.classList.remove('primary'); b.classList.add('soft');
+  });
+  btn.classList.add('primary'); btn.classList.remove('soft');
+}
+async function saveCheckResult(i){
+  const c=(S.blocks?.checklist||[])[i]; if(!c) return;
+  const picked=document.querySelector('#dlgRoot .result-opts .primary');
+  const result=picked?picked.dataset.result:'done';
+  const comment=($('checkComment')?.value||'').trim();
+  const done=result!=='help';
+  if(S.diagnosisId){
+    try{
+      await api('/api/diagnosis/'+encodeURIComponent(S.diagnosisId)+'/checks',
+        {method:'POST', body:JSON.stringify({action:c.action, done, comment, result})});
+    }catch(e){ return toast('Не удалось сохранить: '+(e.message||'').slice(0,60)); }
+  }
+  c.done=done; c.comment=comment; c.result=result;
+  c.author='Мастер'; c.reported_at=new Date().toISOString();
+  S.done[c.action]=done;
+  closeDlg(); render();
+  toast(result==='help'?'Отмечено: нужна помощь':'Результат сохранён');
+}
+function openClarifyChat(){
+  if(!S.vehicle) return toast('Сначала выберите автомобиль');
+  openChat();
+}
+function openChat(prefill){
   if(!S.vehicle) return toast('Сначала выберите автомобиль');
   if(S.chatFor !== S.vehicle.id){ S.chatFor = S.vehicle.id; S.chat = []; }
   renderChat(prefill);
@@ -1734,9 +1785,14 @@ function renderChat(prefill){
     <div class="muted" style="font-size:16px">${m.role==='user'?'Вы':'Агент'}${m.demo?' · демо, без модели':''}</div>
     <div class="chat-msg">${esc(m.text)}</div>${m.role==='agent'?chatCites(m):''}</div>`).join('')
     || '<p class="muted">Спросите про причины, проверки или источник чисел.</p>';
-  const top=(S.blocks?.diagnosis?.causes||[]).find(c=>!/не выявлен|не загружен|непригодн/i.test(c.name||''));
-  const quick = [top?`Почему ${top.name.toLowerCase()}?`:'Почему такой вывод?','Что проверить первым?','Откуда цифры?']
-    .map(q=>`<button class="btn soft sm" data-q="${esc(q)}" onclick="sendChat(this.dataset.q)">${esc(q)}</button>`).join(' ');
+  const d=S.blocks?.diagnosis||{};
+  const problem=(d.lead||'').trim();
+  const first=(S.blocks?.checklist||[])[0]?.action||'';
+  const quick = [
+    problem?`Почему «${problem.slice(0,48)}»?`:'Почему такой вывод?',
+    first?`Как проверить: ${first.slice(0,44)}?`:'Что проверить первым?',
+    'Откуда цифры и страницы?'
+  ].map(q=>`<button class="btn soft sm" data-q="${esc(q)}" onclick="sendChat(this.dataset.q)">${esc(q)}</button>`).join(' ');
   dialog('Агент · '+esc(S.vehicle.name||''),
     `<div id="chatList" role="log" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">${list}</div>
      <div style="display:flex;gap:8px;flex-wrap:wrap">${quick}</div>`,

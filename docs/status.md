@@ -29,7 +29,7 @@
 
 ```bash
 ./.venv/bin/python tests/smoke.py        # 25 проверок единого API
-./.venv/bin/python tests/smoke_v6.py     # 18 проверок контрактов ML/ТОиР, RAG, риска и сводок
+./.venv/bin/python tests/smoke_v6.py     # 19 проверок контрактов ML/ТОиР, RAG, риска, результата мастера и сводок
 ./.venv/bin/python -m scripts.acceptance
 ```
 

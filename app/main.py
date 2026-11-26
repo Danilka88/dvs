@@ -450,6 +450,9 @@ def post_answers(diagnosis_id: str, payload: AnswersIn) -> dict:
 class CheckIn(BaseModel):
     action: str
     done: bool = True
+    comment: str = ""
+    result: str = ""
+    author: str = "Мастер"
 
 
 @app.post("/api/diagnosis/{diagnosis_id}/checks")
@@ -462,11 +465,17 @@ def set_check(diagnosis_id: str, payload: CheckIn) -> dict:
     for item in blocks.get("checklist", []):
         if item.get("action") == payload.action:
             item["done"] = payload.done
+            item["comment"] = (payload.comment or "").strip()[:600]
+            item["result"] = (payload.result or "")[:20]
+            item["author"] = (payload.author or "Мастер").strip()[:80]
+            item["reported_at"] = db.now()
             updated = True
     if not updated:
         raise HTTPException(404, "checklist item not found")
     db.save_diagnosis(diagnosis_id, row["inspection_id"], row["vehicle_id"], blocks)
-    return {"ok": True, "diagnosis_id": diagnosis_id, "action": payload.action, "done": payload.done}
+    return {"ok": True, "diagnosis_id": diagnosis_id, "action": payload.action,
+            "done": payload.done, "comment": (payload.comment or "").strip()[:600],
+            "result": (payload.result or "")[:20], "author": (payload.author or "Мастер")[:80]}
 
 
 # ------------------------------------------------------------------ documents / sources

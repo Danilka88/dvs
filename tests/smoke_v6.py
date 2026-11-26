@@ -485,6 +485,24 @@ def t_page_summary_fleet() -> None:
 
 # ---------------------------------------------------------------- 8. импорт
 
+def t_check_feedback() -> None:
+    """Результат мастера по пункту сохраняется вместе с комментарием."""
+    vehicle = last_with("anomaly")
+    diag = ok(client.post("/api/inspections", json={"vehicle_id": vehicle["id"]}),
+              label="POST /api/inspections для результата проверки")
+    action = diag["blocks"]["checklist"][0]["action"]
+    saved = ok(client.post(f"/api/diagnosis/{diag['diagnosis_id']}/checks", json={
+        "action": action, "done": True, "result": "issue",
+        "comment": "Подтёк по хомуту, нужна замена"}), label="POST результата проверки")
+    check(saved.get("result") == "issue", f"результат не сохранён: {saved}")
+    again = ok(client.get(f"/api/diagnosis/{diag['diagnosis_id']}"), label="GET диагноза после результата")
+    item = next(i for i in again["blocks"]["checklist"] if i["action"] == action)
+    check(item.get("comment") == "Подтёк по хомуту, нужна замена", "комментарий мастера потерян")
+    check(item.get("result") == "issue" and item.get("author") == "Мастер",
+          f"результат/автор не сохранены: {item}")
+    check(item.get("reported_at"), "время результата не зафиксировано")
+
+
 def t_risk_rules() -> None:
     """Оценка, уверенность и риск считаются одинаково для всех проверок парка."""
     rows = db.rows("SELECT * FROM sessions WHERE status='anomaly'")
@@ -893,6 +911,7 @@ TESTS = (
     t_mock_toir_contract,
     t_three_statuses,
     t_risk_rules,
+    t_check_feedback,
     t_ticket_409_and_anomaly,
     t_refusal,
     t_engine_isolation,
