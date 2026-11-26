@@ -20,6 +20,35 @@ _SPACES = re.compile(r"\s+")
 _LEAD = re.compile(r"^[\s\d.,;:()\-–—]+")
 _NUM_RUN = re.compile(r"(?:\b\d+\b[\s,.;]*){3,}")
 _SECTION = re.compile(r"(?<=\s)\d{1,2}\.\d{1,2}(?=\s+[А-ЯЁ])")
+_STEP = re.compile(r"\b\d{1,2}\s+(?=(?:Проверить|Проверьте|Заменить|Снять|Установить|"
+                   r"Отрегулировать|Очистить|Осмотреть|Замерить|Подтянуть|Затянуть)\b)", re.I)
+
+
+def _trim(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    cut = text.rfind(" ", 0, limit)
+    return text[:cut if cut > 40 else limit].rstrip(" ,;:") + "…"
+
+
+def _split_action(text: str) -> tuple[str, str]:
+    """Делит длинную выдержку на действие и контекст: мастеру нужен глагол первым."""
+    matches = list(_STEP.finditer(text))
+    if matches:
+        cut = matches[-1]
+        action = text[cut.end():].strip(" .;:—–-")
+        context = text[:cut.start()].strip(" .;:—–-")
+        if len(action) >= 15 and len(context) >= 20:
+            context = re.sub(r"\s+\d+\s+См\.?$", "", _trim(context, 240))
+            context = re.sub(r"\s+\d+$", "", context)
+            return _trim(action, 160), context
+    if ":" in text:
+        left, right = text.split(":", 1)
+        left, right = left.strip(), right.strip()
+        if len(left) >= 20 and len(right) >= 20:
+            right = re.sub(r"\s+\d+\s+См\.?$", "", _trim(right, 240))
+            return _trim(left, 160), re.sub(r"\s+\d+$", "", right)
+    return text, ""
 
 
 def _clean_action(text: str, limit: int = 120) -> str:
@@ -277,10 +306,12 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
                     seen_values.add(value)
                     unique.append(value)
             page_facts[key] = unique[:4]
+        full_text = _clean_action(check["text"], limit=400)
+        action, context = _split_action(full_text)
         checklist.append({
-            "action": _clean_action(check["text"]),
-            "full": _clean_action(check["text"], limit=400),
-            "detail": "",
+            "action": action,
+            "full": full_text,
+            "detail": context,
             "norm": "",
             "numbers": page_facts[key],
             "source": designation,

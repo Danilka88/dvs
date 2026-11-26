@@ -326,7 +326,8 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
 .cb.on .box{background:var(--accent);border-color:var(--accent);color:#fff}
 .check .what{min-width:0}
-.check .t{font-size:16px;font-weight:400;line-height:1.35;color:var(--ink)}
+.check .t{font-size:17px;font-weight:400;line-height:1.35;color:var(--ink)}
+.check .d{margin-top:4px;font-size:16px;line-height:1.4;color:var(--ink3)}
 .check .mrow{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:4px;min-width:0}
 .check .s{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0;min-width:0;
   font-size:16px;color:var(--ink3);line-height:1.25}
@@ -339,9 +340,10 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   color:var(--ink3);white-space:nowrap}
 .vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
 .vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
-.check .ref{height:44px;padding:0;margin:-10px 0 -10px auto;
-  display:inline-flex;align-items:center;color:var(--accent-ink);font-size:16px;
-  font-weight:600;background:none;border:0;cursor:pointer;white-space:nowrap}
+.check .ref{height:44px;padding:0 12px;margin:-8px 0 -8px auto;
+  display:inline-flex;align-items:center;gap:6px;color:var(--accent-ink);font-size:16px;
+  font-weight:700;background:var(--accent-soft);border:1px solid var(--accent-line);
+  border-radius:var(--r1);cursor:pointer;white-space:nowrap;flex:none}
 .check .ref.muted{cursor:default;color:var(--ink3);font-weight:400}
 .check.done{background:var(--surface3);border-color:transparent}
 .check.done .t{color:var(--ink2)}
@@ -618,7 +620,3 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .ml-foot .link{margin-left:0;width:100%;justify-content:flex-start}
 }
 
-/* раскрытие полного текста проверки */
-.check .more{height:44px;padding:0 2px;display:inline-flex;align-items:center;
-  font-size:16px;font-weight:600;color:var(--accent-ink);background:none;border:0;
-  cursor:pointer;white-space:nowrap;flex:none}
