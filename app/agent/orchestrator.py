@@ -25,7 +25,8 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "search_manuals",
-            "description": "Найти процедуры и нормативы в руководстве двигателя этой машины",
+            "description": ("Найти процедуры и нормативы в руководстве двигателя "
+                            "и в документах этой машины (акты, наряды)"),
             "parameters": {"type": "object", "properties": {
                 "engine_model": {"type": "string"}, "query": {"type": "string"}},
                 "required": ["engine_model", "query"]},
@@ -69,7 +70,8 @@ def _constrain(name: str, args: dict, vehicle: dict, session_id: str) -> dict:
     if name in ("diagnose_vehicle", "create_ticket") and session_id:
         args = {**args, "session_id": session_id}
     if name == "search_manuals":
-        args = {**args, "engine_model": vehicle.get("engine", "")}
+        args = {**args, "engine_model": vehicle.get("engine", ""),
+                "vehicle_id": vehicle.get("id", "")}
     return args
 
 
@@ -83,8 +85,10 @@ def call_tool(name: str, args: dict) -> dict:
                 return {"error": "машина или проверка не найдены"}
             return v6.build_verdict(vehicle, session)
         if name == "search_manuals":
-            hits = index.search(args.get("engine_model", ""), args.get("query", ""), top_k=5)
+            hits = index.search(args.get("engine_model", ""), args.get("query", ""),
+                                top_k=5, vehicle_id=args.get("vehicle_id", ""))
             return {"results": [{"manual": h["manual"], "page": h["pdf_page"],
+                                 "scope": "Авто" if h.get("vehicle_id") else "Руководство",
                                  "text": h["text"][:300], "score": h["score"]} for h in hits]}
         if name == "create_ticket":
             vehicle = _vehicle(args["vehicle_id"])
@@ -164,8 +168,9 @@ def run(message: str, vehicle_id: str, session_id: str = "", use_llm: bool | Non
 
     system = (
         "Ты агент «Цифровой механик». Выбирай инструменты по запросу: диагностика, поиск по "
-        "руководствам двигателя, создание заявки, история машины. Отвечай по-русски, кратко, "
-        "только по данным инструментов. Если данных нет — скажи, что не нашёл."
+        "руководствам двигателя и документам машины (акты ТО, наряды), создание заявки, история. "
+        "Документы этой машины важнее общих руководств. Отвечай по-русски, кратко, только по данным "
+        "инструментов и всегда указывай документ и страницу. Если данных нет — скажи, что не нашёл."
     )
     user = (f"Автомобиль: {vehicle['name']} {vehicle['plate']}, двигатель {vehicle.get('engine')}. "
             f"Проверка: {session_id or 'не выбрана'}. Вопрос: {message}")

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261126v">
+<link rel="stylesheet" href="static/app.css?v=20261127b">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -550,7 +550,7 @@ async function renderCockpit(id){
                   <div class="what">
                     <p class="t" title="${esc(full)}">${esc(full)}</p>
                     <div class="mrow">
-                      <p class="s"><span class="src" title="${esc(meta)}">${esc(meta)}</span><span class="vbadge ${vClass}" title="${vTitle}">${vLabel}</span></p>
+                      <p class="s"><span class="src" title="${esc(meta)}">${esc(meta)}</span>${c.scope==='vehicle'?'<span class="vbadge">Авто</span>':''}<span class="vbadge ${vClass}" title="${vTitle}">${vLabel}</span></p>
                       ${citeBtn(c.page, c.source_id || '')}
                     </div>
                     ${nums?`<p class="nums" title="Числа, найденные в тексте страницы">На странице: <b>${esc(nums)}</b></p>`:''}
@@ -595,6 +595,16 @@ async function renderCockpit(id){
             </div>
           </div>
           <button class="btn soft" ${q0?`onclick="openDoc('${esc(q0.source_id)}',${Number(q0.pdf_page)})"`:'disabled title="Источника нет"'}>Открыть источник</button>
+          ${cites.length?`<details class="acc" open>
+            <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Источники вердикта</span>
+              <span class="badge">${cites.length}</span></span>
+              <span class="acc-hint">${cites.slice(0,2).map(c=>esc(c.source)).join(' · ')}</span></span></summary>
+            <div class="body">${cites.map(c=>`<div class="fact">
+              <span>${esc(c.source)} · стр. ${c.pdf_page}</span>
+              <span class="badge ${c.scope==='vehicle'?'car':'model'}">${c.scope==='vehicle'?'Авто':'Модель'}</span>
+              <button class="link" onclick="openDoc('${esc(c.source_id)}',${Number(c.pdf_page)})">Открыть</button>
+            </div>`).join('')}</div>
+          </details>`:''}
 
           <details class="acc">
             <summary><span class="acc-main"><span class="acc-top"><span class="acc-title">Что здесь важно</span> <span class="badge">${facts.length}</span></span>
@@ -619,10 +629,7 @@ async function renderCockpit(id){
             ${indexed} из ${docs.length} в индексе · ${num(docs.reduce((s,x)=>s+(Number(x.pages)||0),0))} стр.</p>
           <details class="grp" open>
             <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
-            <div class="rows">${vehDocs.map(doc=>`<button class="doc doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
-              <span><span style="font-weight:650">${esc(doc.title)}</span>
-                <div class="s">${esc(doc.kind)} · ${doc.pages} стр. · ${esc(doc.status||'')}</div></span>
-              <span class="go">Открыть</span></button>`).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
+            <div class="rows">${vehDocs.map(vehicleDocRow).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
           </details>
           <details class="grp" open>
             <summary>История проверок <span class="badge">${(S.vehicle.sessions||[]).length}</span></summary>
@@ -678,6 +685,31 @@ function historyList(sessions, limit=5){
     ${statusChip(s.status)}</div>`).join('');
   return rows || '<p class="muted">Записей пока нет.</p>';
 }
+function vehicleDocRow(doc){
+  return `<div class="doc">
+    <button class="doc-btn" onclick="openDoc('${esc(doc.source_id||doc.id)}',1)" title="Открыть ${esc(doc.title)}">
+      <span><span style="font-weight:650">${esc(doc.title)}</span>
+        <div class="s">${esc(doc.kind)} · ${doc.pages} стр. · ${esc(doc.status||'')}</div></span>
+      <span class="go">Открыть</span></button>
+    <button class="btn sm ghost" onclick="deleteVehicleDoc('${esc(doc.id)}','${esc(doc.title)}')"
+      aria-label="Удалить документ ${esc(doc.title)}">Удалить</button></div>`;
+}
+function deleteVehicleDoc(id, title){
+  dialog('Удалить документ?', `<p class="muted" style="margin:0">Файл «${esc(title)}» и его фрагменты
+    будут удалены из индекса этой машины. Руководства двигателя не затрагиваются.</p>`,
+    `<button class="btn primary" onclick="doDeleteVehicleDoc('${esc(id)}')">Удалить</button>
+     <button class="btn" onclick="closeDlg()">Отмена</button>`);
+}
+async function doDeleteVehicleDoc(id){
+  try{
+    const r = await api('/api/vehicles/'+S.vehicle.id+'/documents/'+id, {method:'DELETE'});
+    closeDlg();
+    S.vehicle = await api('/api/vehicles/'+S.vehicle.id);
+    S.tab='docs'; render();
+    toast('Документ удалён · фрагментов: '+(r.chunks_removed??0));
+  }catch(e){ toast('Не удалось удалить: '+(e.message||'').slice(0,70)); }
+}
+
 function sessionRows(sessions, limit=6){
   const rows=(sessions||[]).slice(0,limit).map(s=>{
     const subtitle = s.status==='anomaly' ? (s.anomaly_title||'Отклонение')
@@ -726,7 +758,7 @@ function docsPanel(){
       <p class="muted">${esc(S.vehicle?.engine||'')}</p>
       <details class="grp" open>
         <summary>Этот автомобиль <span class="badge">${vehDocs.length}</span></summary>
-        <div class="rows">${vehDocs.map(docBtn).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
+        <div class="rows">${vehDocs.map(vehicleDocRow).join('') || '<p class="muted">Акты ТО, наряды и другие файлы этой машины не загружены. История её проверок — ниже.</p>'}</div>
       </details>
       <details class="grp" open>
         <summary>История проверок <span class="badge">${(S.vehicle?.sessions||[]).length}</span></summary>

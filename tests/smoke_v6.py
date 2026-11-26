@@ -689,7 +689,7 @@ def t_upload_scope_and_priority() -> None:
     check(page["chunks"] and page["chunks"][0]["scope"] == f"vehicle:{vehicle['id']}",
           "upload: страница не привязана к машине")
 
-    # Приоритет: тот же чанк с vehicle_id получает ровно +2.0 к BM25.
+    # Приоритет: тот же чанк с vehicle_id получает ровно +6.0 к BM25.
     query = "зазоров клапанов давления масла"
     plain = {c["chunk_id"]: c["score"] for c in
              index.search(vehicle["engine"], query, top_k=len(index.chunks))}
@@ -701,8 +701,33 @@ def t_upload_scope_and_priority() -> None:
     check(own_chunks, "upload: чанки документа не попали в индекс")
     for chunk_id in own_chunks:
         check(chunk_id in plain and chunk_id in boosted, "upload: документ выпал из поиска")
-        check(abs((boosted[chunk_id] - plain[chunk_id]) - 2.0) < 0.002,
+        check(abs((boosted[chunk_id] - plain[chunk_id]) - 6.0) < 0.002,
               f"upload: приоритет документа машины не применяется к {chunk_id}")
+
+    # Агент реально использует документ машины: цитата из него попадает в ответ.
+    chat = ok(client.post("/api/chat", json={
+        "vehicle_id": vehicle["id"], "demo": True,
+        "message": "что сказано про зазоры клапанов и давление масла в документе?"}),
+        label="chat по документу машины")
+    citations = chat["reply"].get("citations") or []
+    check(any(c.get("manual") == "scope-note.txt" for c in citations),
+          f"chat: документ машины не процитирован: {[(c.get('manual'), c.get('page')) for c in citations]}")
+
+    # Удаление источника: файл, чанки и цитаты исчезают.
+    deleted = ok(client.delete(f"/api/vehicles/{vehicle['id']}/documents/{uploaded['document_id']}"),
+                 label="DELETE документа машины")
+    check(deleted.get("chunks_removed", 0) >= 1, f"delete: чанки не удалены {deleted}")
+    after = ok(client.get("/api/documents", params={"vehicle_id": vehicle["id"]}),
+               label="GET документов после удаления")["items"]
+    check(not any(d.get("source_id") == source_id for d in after), "delete: документ остался в карточке")
+    check(not any(c.get("source_id") == source_id for c in index.chunks),
+          "delete: чанки остались в индексе")
+    chat2 = ok(client.post("/api/chat", json={
+        "vehicle_id": vehicle["id"], "demo": True,
+        "message": "что сказано про зазоры клапанов в документе?"}),
+        label="chat после удаления документа")
+    check(not any(c.get("manual") == "scope-note.txt" for c in (chat2["reply"].get("citations") or [])),
+          "delete: удалённый документ всё ещё цитируется")
 
 
 # ---------------------------------------------------------------- 14. переиндексация сохраняет загрузки

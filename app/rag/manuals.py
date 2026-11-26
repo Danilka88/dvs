@@ -71,12 +71,14 @@ class ManualIndex:
             item["chunks"] += 1
         return sorted(items.values(), key=lambda item: item["title"])
 
-    def search(self, engine: str, query: str, top_k: int = 8, vehicle_id: str = "") -> list[dict]:
+    def search(self, engine: str, query: str, top_k: int = 8, vehicle_id: str = "",
+               only_vehicle: str = "") -> list[dict]:
         tokens = tokenize(query)
         if not tokens or not self.chunks:
             return []
         subset = [c for c in self.chunks
-                  if c.get("engine") == engine or engine in c.get("engines", [])]
+                  if (c.get("engine") == engine or engine in c.get("engines", []))
+                  and (not only_vehicle or c.get("vehicle_id") == only_vehicle)]
         if not subset:
             return []
         n = len(subset)
@@ -98,7 +100,7 @@ class ManualIndex:
                 score += idf * freq * (k1 + 1) / (freq + k1 * (1 - b + b * len(chunk["_tokens"]) / avg))
             if score > 0:
                 if vehicle_id and chunk.get("vehicle_id") == vehicle_id:
-                    score += 2.0  # документы самой машины важнее типового руководства
+                    score += 6.0  # документы самой машины важнее типового руководства
                 scored.append((score, chunk))
         scored.sort(key=lambda item: item[0], reverse=True)
         result = []

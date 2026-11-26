@@ -487,6 +487,14 @@ async def upload_document(vehicle_id: str, file: UploadFile = File(...)) -> dict
     return result
 
 
+@app.delete("/api/vehicles/{vehicle_id}/documents/{doc_id}")
+def delete_document(vehicle_id: str, doc_id: str) -> dict:
+    result = legacy.delete_vehicle_document(vehicle_id, doc_id)
+    if not result:
+        raise HTTPException(404, "document not found")
+    return result
+
+
 @app.get("/api/vehicles/{vehicle_id}/diagnosis")
 def latest_diagnosis(vehicle_id: str) -> dict:
     row = db.one("SELECT * FROM diagnoses WHERE vehicle_id=? ORDER BY updated_at DESC LIMIT 1", (vehicle_id,))

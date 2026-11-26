@@ -249,7 +249,7 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             "pdf_page": item["page"],
             "label_page": item["page"],
             "span": item.get("span", ""),
-            "scope": "model",
+            "scope": "vehicle" if item.get("vehicle_id") else "model",
             "score": item.get("score"),
             "bbox": None,
         })
@@ -277,7 +277,8 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             "norm": "",
             "numbers": page_facts[key],
             "source": designation,
-            "source_id": source_id,
+            "scope": "vehicle" if check.get("vehicle_id") else "model",
+            "source_id": check.get("manual_id") or source_id,
             "page": page,
             "citation_id": citation_by_page.get(page),
             "minutes": 10,
@@ -424,6 +425,41 @@ def add_vehicle_document(vehicle_id: str, filename: str, data: bytes) -> dict:
                       "lang": "RU", "status": "в индексе" if written else "не распознан"})
     return {"document_id": doc_id, "source_id": source_id, "pages": len(pages),
             "chunks": written, "status": "в индексе" if written else "не распознан"}
+
+
+def delete_vehicle_document(vehicle_id: str, doc_id: str) -> dict | None:
+    row = db.one("SELECT * FROM documents WHERE id=? AND vehicle_id=?", (doc_id, vehicle_id))
+    if not row:
+        return None
+    source_id = row.get("source_id", "")
+    path = settings.knowledge_dir / "manuals.jsonl"
+    removed = 0
+    if path.exists():
+        kept, rows = [], 0
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                chunk = json.loads(line)
+            except Exception:
+                kept.append(line)
+                continue
+            rows += 1
+            if chunk.get("vehicle_id") == vehicle_id and chunk.get("manual_id") == source_id:
+                removed += 1
+                continue
+            kept.append(line)
+        path.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+    target = settings.knowledge_dir / "sources" / vehicle_id
+    if target.exists():
+        for item in target.glob(f"{doc_id}.*"):
+            item.unlink(missing_ok=True)
+        if not any(target.iterdir()):
+            target.rmdir()
+    db.execute("DELETE FROM documents WHERE id=? AND vehicle_id=?", (doc_id, vehicle_id))
+    index.reload()
+    return {"deleted": True, "document_id": doc_id, "source_id": source_id,
+            "chunks_removed": removed}
 
 
 def _chunk_text(text: str, size: int = 900, overlap: int = 120) -> list[str]:

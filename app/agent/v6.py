@@ -92,14 +92,26 @@ def risk_of(result: dict) -> str:
     return "low"
 
 
-def search_evidence(engine: str, result: dict, top_k: int = 8) -> list[dict]:
+def search_sources(engine: str, query: str, vehicle_id: str = "", top_k: int = 8) -> list[dict]:
+    """Руководства двигателя + документы самой машины: свои источники идут первыми."""
+    manuals = index.search(engine, query, top_k=top_k, vehicle_id=vehicle_id)
+    if not vehicle_id:
+        return manuals
+    own = index.search(engine, query, top_k=3, vehicle_id=vehicle_id, only_vehicle=vehicle_id)
+    if not own:
+        return manuals
+    seen = {hit["chunk_id"] for hit in own}
+    return own + [hit for hit in manuals if hit["chunk_id"] not in seen][:max(top_k - len(own), 0)]
+
+
+def search_evidence(engine: str, result: dict, top_k: int = 8, vehicle_id: str = "") -> list[dict]:
     fault = result.get("anomaly_type") or ""
     query = " ".join(filter(None, [
         FAULT_QUERIES.get(fault, ""),
         result.get("anomaly_title") or "",
         result.get("description") or "",
     ]))
-    return index.search(engine, query, top_k=top_k)
+    return search_sources(engine, query, vehicle_id=vehicle_id, top_k=top_k)
 
 
 def _sentences(text: str) -> list[str]:
@@ -148,12 +160,16 @@ def _score_sentence(sentence: str, keywords: set[str]) -> int:
     return score
 
 
-def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: int = 5) -> list[dict]:
+def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: int = 5,
+                vehicle_id: str = "") -> list[dict]:
     keywords = keywords or set()
     scored = []
     for chunk in evidence:
+        own = bool(vehicle_id and chunk.get("vehicle_id") == vehicle_id)
         for sentence in _sentences(chunk["text"]):
             score = _score_sentence(sentence, keywords)
+            if own and score > 0:
+                score += 3  # документ этой машины важнее общего руководства
             if score >= 3:
                 scored.append((score, sentence, chunk))
     scored.sort(key=lambda item: item[0], reverse=True)
@@ -164,7 +180,8 @@ def pick_checks(evidence: list[dict], keywords: set[str] | None = None, limit: i
             continue
         seen.add(key)
         result.append({"text": sentence, "manual": chunk["manual"],
-                       "page": chunk["pdf_page"], "relevance": score})
+                       "manual_id": chunk["manual_id"], "page": chunk["pdf_page"],
+                       "vehicle_id": chunk.get("vehicle_id", ""), "relevance": score})
         if len(result) >= limit:
             break
     return result
@@ -239,14 +256,15 @@ def build_verdict(vehicle: dict, session: dict) -> dict:
         return base
 
     engine = vehicle.get("engine", "")
-    evidence = search_evidence(engine, result)
+    evidence = search_evidence(engine, result, vehicle_id=vehicle.get("id", ""))
     keywords = set()
     for text in (result.get("anomaly_title") or "", result.get("description") or ""):
         keywords.update(w for w in re.findall(r"[а-яёa-z]{4,}", text.lower()))
-    checks = verify_numbers(pick_checks(evidence, keywords))
+    checks = verify_numbers(pick_checks(evidence, keywords, vehicle_id=vehicle.get("id", "")))
     citations = [
-        {"manual": c["manual"], "title": c["title"], "page": c["pdf_page"],
-         "span": c["text"][:240], "score": c["score"]}
+        {"manual": c["manual"], "manual_id": c["manual_id"], "title": c["title"],
+         "page": c["pdf_page"], "span": c["text"][:240], "score": c["score"],
+         "vehicle_id": c.get("vehicle_id", "")}
         for c in evidence[:4]
     ]
     if not checks:
@@ -282,15 +300,18 @@ def answer_question(vehicle: dict, result: dict | None, message: str) -> dict:
     query = message
     if result and result.get("anomaly_title"):
         query = f"{result['anomaly_title']} {message}"
-    evidence = index.search(engine, query, top_k=8, vehicle_id=vehicle.get("id", ""))
+    evidence = search_sources(engine, query, vehicle_id=vehicle.get("id", ""), top_k=8)
     keywords = {w for w in re.findall(r"[а-яёa-z]{4,}", (message + " " + (result or {}).get("anomaly_title", "")).lower())
                 if w not in STOP}
     scored: list[tuple[int, str, dict]] = []
     for chunk in evidence:
+        own = bool(vehicle.get("id") and chunk.get("vehicle_id") == vehicle.get("id"))
         for sentence in _sentences(chunk["text"]):
             if not _usable(sentence):
                 continue
             score = _score_sentence(sentence, keywords)
+            if own and score > 0:
+                score += 3
             if score >= 3:
                 scored.append((score, sentence, chunk))
     scored.sort(key=lambda item: item[0], reverse=True)
