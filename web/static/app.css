@@ -239,9 +239,14 @@ header.top{
 .diagnosis{flex:none;display:flex;flex-direction:column;padding:var(--card-pad) var(--card-pad) 0}
 .dx-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0}
 .dx-hero{background:var(--accent-soft);border-left:4px solid var(--accent);
-  border-radius:var(--r2);padding:12px 18px 12px 12px}
+  border-radius:var(--r2);padding:12px 18px 14px 14px}
+.dx-hero-top{display:flex;align-items:baseline;gap:8px 12px;flex-wrap:wrap;margin-bottom:4px}
+.dx-kicker{font-size:16px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;
+  color:var(--accent-ink)}
+.dx-meta{font-size:16px;color:var(--ink3);margin-left:auto}
 .dx-lead{margin:0;font-size:24px;line-height:1.3;font-weight:750;letter-spacing:-.015em;
   text-wrap:balance}
+.dx-desc{margin-top:6px;font-size:16px;line-height:1.45;color:var(--ink2);max-width:80ch}
 .dx-text{margin-top:6px;font-size:16px;line-height:1.45;color:var(--ink2);max-width:80ch}
 .dx-text mark,.quote .text mark{background:var(--highlight);color:inherit;font-weight:650;
   padding:0 2px;border-radius:3px}
@@ -560,12 +565,10 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 /* ---------------------------------------------------------------- карточка отклонения ML */
 .ml-cause{margin-top:6px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);
   background:var(--card);min-width:0}
-.ml-head{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
-.ml-type{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;
-  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent-ink);
-  font-size:16px;font-weight:750;flex:none}
-.ml-title{flex:1 1 auto;min-width:0;font-size:18px;font-weight:700;line-height:1.3}
-.ml-score{flex:none;font-size:26px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+.ml-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.ml-label{font-size:16px;color:var(--ink3)}
+.ml-score{flex:none;font-size:28px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+.ml-of{font-size:16px;font-weight:600;color:var(--ink3);margin-left:2px}
 .ml-bar{height:8px;margin:10px 0 8px;border-radius:999px;background:var(--track);overflow:hidden}
 .ml-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
 .ml-cause.high .ml-bar i{background:var(--risk-hi)}
@@ -579,6 +582,7 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .ml-foot b{color:var(--ink);font-variant-numeric:tabular-nums}
 .ml-foot .link{margin-left:auto;min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:480px){
+  .dx-meta{margin-left:0;width:100%}
   .ml-score{font-size:24px}
   .ml-foot .link{margin-left:0;width:100%;justify-content:flex-start}
 }

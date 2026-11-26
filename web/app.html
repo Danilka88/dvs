@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261127g">
+<link rel="stylesheet" href="static/app.css?v=20261127h">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -490,20 +490,23 @@ async function renderCockpit(id){
           <div class="dx-head">
             <span class="badge">Что найдено</span>
             <span class="badge status-${status}">${STATUS_LABEL[status]}</span>
-            ${status==='anomaly'&&last.anomaly_type?`<span class="badge">${esc(last.anomaly_type)}</span>
-              <span class="badge" title="Источник: результат акустической диагностики Mock ML">ML</span>`:''}
             <span class="chip risk ${status==='normal'?'low':esc(risk)}"
               title="${esc(d.ml_score!=null?`Оценка отклонения ${fmtNum(d.ml_score)}, уверенность ML ${Math.round((d.ml_confidence||0)*100)}%. ${d.risk_rule||''}`:'')}">Риск: ${riskWord(risk)}</span>
             ${b.demo?'<span class="badge demo">Демо: ответ из записи</span>':''}
           </div>
-          <div class="dx-hero"><p class="dx-lead">${esc(d.lead)}</p></div>
-          <p class="muted" style="margin-top:4px">${sessionMeta}</p>
-          <p class="dx-text">${mark(fmtNum(d.explain||''))}</p>
+          <div class="dx-hero">
+            <div class="dx-hero-top">
+              <span class="dx-kicker">${status==='anomaly'&&last.anomaly_type?esc(last.anomaly_type)+' · отклонение по ML':'Результат проверки'}</span>
+              <span class="dx-meta">${sessionMeta}</span>
+            </div>
+            <p class="dx-lead">${esc(d.lead)}</p>
+            ${d.explain?`<p class="dx-desc">${mark(fmtNum(d.explain))}</p>`:''}
+          </div>
           <div class="verdict-actions">${heroActions}</div>
           <div class="dx-causes">
             <div class="causes-head">
-              <h2>${noFindings?'Причины':(mlCauses?'Отклонение по ML':'Вероятные причины')}</h2>
-              <span class="sub">${noFindings?'ранжировать нечего — отклонений нет':(mlCauses?`оценка ${fmtNum(d.ml_score)} · уверенность ML ${Math.round((d.ml_confidence||0)*100)}% — не вероятность причины`:'оценка модели по осмотру')}</span>
+              <h2>${noFindings?'Причины':(mlCauses?'Оценка отклонения':'Вероятные причины')}</h2>
+              <span class="sub">${noFindings?'ранжировать нечего — отклонений нет':(mlCauses?'шкала ML от 0 до 1, не вероятность причины':'оценка модели по осмотру')}</span>
               ${causes.some(c=>c.basis)&&!mlCauses?`<button class="link" style="margin-left:auto" onclick="showCauseBasis()">Обоснование</button>`:''}
             </div>
             ${noFindings
@@ -515,15 +518,13 @@ async function renderCockpit(id){
                   const score = Number(d.ml_score || 0);
                   const conf = Math.round((d.ml_confidence || 0) * 100);
                   return `<div class="ml-cause ${esc(d.risk||'medium')}">
-                    <div class="ml-head">
-                      <span class="ml-type">${esc(c.type || (currentSession()||{}).anomaly_type || 'ML')}</span>
-                      <span class="ml-title">${esc(c.name || d.lead || 'Отклонение')}</span>
-                      <span class="ml-score" title="Оценка отклонения от 0 до 1">${fmtNum(score)}</span>
+                    <div class="ml-top">
+                      <span class="ml-label">Выраженность отклонения</span>
+                      <span class="ml-score" title="Оценка отклонения от 0 до 1">${fmtNum(score)}<span class="ml-of">/1</span></span>
                     </div>
                     <div class="ml-bar" role="img" aria-label="Оценка отклонения ${fmtNum(score)} из 1">
                       <i style="width:${Math.round(score*100)}%"></i></div>
                     <div class="ml-foot">
-                      <span>Оценка отклонения <b>${fmtNum(score)}</b> из 1</span>
                       <span>Уверенность ML <b>${conf}%</b></span>
                       <button class="link" onclick="showCauseBasis(0)">Почему такой вывод</button>
                     </div>
