@@ -332,8 +332,16 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
             page_facts[key] = unique[:4]
         full_text = _clean_action(check["text"], limit=400)
         action, context = _split_action(full_text)
-        if not action or action[0].islower():
-            continue  # обрывок таблицы, а не действие
+        if not action:
+            continue
+        if action[0].islower():
+            first = action.split(" ", 1)[0].lower()
+            verbs = ("провер", "замен", "снят", "установ", "очист", "прочист",
+                     "отрегулир", "подтян", "затян", "замер", "промы", "проду",
+                     "подсоедин", "осмотр", "слит", "залить", "смаз")
+            if not any(first.startswith(stem) for stem in verbs):
+                continue  # обрывок таблицы, а не действие
+            action = action[0].upper() + action[1:]
         checklist.append({
             "action": action,
             "full": full_text,
