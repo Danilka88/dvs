@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261128f">
+<link rel="stylesheet" href="static/app.css?v=20261128h">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -481,7 +481,7 @@ async function renderCockpit(id){
   const citeBtn = (page, sid) => page
     ? `<button class="ref" aria-label="Открыть страницу ${page} руководства" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">
          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-         стр. ${page}</button>`
+         <span class="p-label">стр.&nbsp;</span>${page}</button>`
     : `<span class="ref muted">Источник не указан</span>`;
 
   return `${header('cockpit')}
@@ -547,7 +547,8 @@ async function renderCockpit(id){
                     </div>`:''}
                     <div class="check-actions">
                       <button class="check-result-btn" type="button" onclick="openCheckResult(${i})">
-                        ${c.result?'Изменить результат':'Результат проверки'}</button>
+                        ${c.result?'Результат ✓':'Результат'}</button>
+                      <button class="check-help-btn" type="button" onclick="askAboutCheck(${i})">Нужна помощь</button>
                       ${citeBtn(c.page, c.source_id || '')}
                     </div>
                   </div>
@@ -1716,7 +1717,7 @@ S.chat = [];
 S.chatFor = null;
 
 function checkResultDialogHTML(c){
-  const states=[['done','Выполнено'],['issue','Есть замечание'],['help','Нужна помощь']];
+  const states=[['done','Выполнено'],['issue','Есть замечание']];
   return `<p style="margin:0"><b>${esc(c.action||'')}</b></p>
     <div class="result-opts" role="radiogroup" aria-label="Результат проверки">
       ${states.map(([v,l])=>`<button class="btn ${c.result===v?'primary':'soft'}" type="button"
@@ -1756,6 +1757,11 @@ async function saveCheckResult(i){
   S.done[c.action]=done;
   closeDlg(); render();
   toast(result==='help'?'Отмечено: нужна помощь':'Результат сохранён');
+}
+function askAboutCheck(i){
+  const c=(S.blocks?.checklist||[])[i];
+  if(!c) return toast('Пункт не найден');
+  openChat(`Помоги разобраться с проверкой: ${c.action}. Что именно проверить и какая норма по руководству?`);
 }
 function openClarifyChat(){
   if(!S.vehicle) return toast('Сначала выберите автомобиль');

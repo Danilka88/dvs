@@ -340,13 +340,18 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   color:var(--ink3);white-space:nowrap}
 .vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
 .vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
-.check-actions{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);
+.check-actions{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,2fr);
   gap:8px;margin-top:8px}
 .check-result-btn{height:48px;padding:0 12px;display:inline-flex;align-items:center;
   justify-content:center;gap:8px;border-radius:var(--r1);border:1px solid var(--accent);
   background:var(--accent);color:#fff;font-family:inherit;font-size:16px;font-weight:750;
   cursor:pointer;white-space:nowrap;box-shadow:0 6px 14px -10px rgba(30,64,175,.9)}
-.check .ref{height:48px;margin:0;padding:0 8px;
+.check-help-btn{height:48px;padding:0 6px;display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;border-radius:var(--r1);cursor:pointer;white-space:normal;
+  text-align:center;line-height:1.1;
+  border:1px solid var(--risk-mid-line);background:var(--risk-mid-soft);
+  color:var(--risk-mid);font-family:inherit;font-size:16px;font-weight:750}
+.check .ref{height:48px;margin:0;padding:0 6px;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   color:var(--accent-ink);font-size:16px;font-weight:700;background:var(--accent-soft);
   border:1px solid var(--accent-line);border-radius:var(--r1);cursor:pointer;
@@ -627,8 +632,8 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .dx-meta{margin-left:0;width:100%}
   .ml-score{font-size:24px}
   .ml-foot .link{margin-left:0;width:100%;justify-content:flex-start}
-  .check .ref svg{display:none}
-  .check-result-btn{padding:0 8px}
+  .check .ref svg,.check .ref .p-label{display:none}
+  .check-result-btn,.check-help-btn{padding:0 4px}
 }
 
 
