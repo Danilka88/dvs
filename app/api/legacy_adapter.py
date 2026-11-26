@@ -148,7 +148,10 @@ def _trace(vehicle: dict, session: dict, verdict: dict, citations: list[dict],
         steps.append({
             "stage": "VERDICT",
             "title": "Вердикт и заявка",
-            "detail": (f"Риск {risk_word(verdict.get('risk', 'low'))}. "
+            "detail": (f"Риск {risk_word(verdict.get('risk', 'low'))}: оценка отклонения "
+                       f"{ml.get('anomaly_score')}, уверенность ML "
+                       f"{round((ml.get('confidence') or 0) * 100)}%. "
+                       "Высокий риск — оценка ≥ 0,70 и уверенность ≥ 0,70. "
                        + ("Заявка разрешена: есть проверки и источники."
                           if verdict.get("request_allowed")
                           else "Заявка не формируется для этого статуса.")),
@@ -307,6 +310,10 @@ def verdict_blocks(vehicle: dict, session: dict, demo: bool | None = None) -> di
                         "type": verdict["ml"].get("anomaly_type"),
                         "basis": verdict.get("summary", "")}],
             "causes_kind": "ml",
+            "ml_score": verdict["ml"].get("anomaly_score"),
+            "ml_confidence": verdict["ml"].get("confidence"),
+            "risk_rule": ("Высокий риск: оценка отклонения ≥ 0,70 и уверенность ML ≥ 0,70. "
+                          "Средний: оценка ≥ 0,50."),
             "consequence": (f"Риск {risk_word(verdict['risk'])}. Проверки из руководства ниже "
                             "покажут, нужен ли ремонт."),
             "source": "ml",

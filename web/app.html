@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261127d">
+<link rel="stylesheet" href="static/app.css?v=20261127f">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -124,6 +124,7 @@ const rub = v => (Number(v)||0).toFixed(2).replace('.', ',')+' ₽';
 const RECORDED_INSPECTION = {vibration_mm_s:7.8, oil_pressure_kpa:210,
   compression_bar:[24.1,23.8,22.9,24.0], coolant_temp_c:96, noise_db:88};
 const num = v => Number(v||0).toLocaleString('ru-RU');
+const fmtNum = v => Number(v||0).toFixed(2).replace('.',',');
 
 /* Статус проверки — единственный источник правды для кокпита.
    LTS (последняя сессия) приходит из Mock ML: normal / anomaly / check_failed. */
@@ -177,7 +178,8 @@ function header(active){
       onclick="go('${href}')">${label}</button>`;
   const vehicleCtx = !!(v && (page==='vehicle' || page==='source'));
   const risk = (vehicleCtx && S.blocks?.diagnosis?.risk && (S.vehicle?.sessions||[])[0]?.status==='anomaly')
-    ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : '';
+    ? `<span class="chip risk ${esc(S.blocks.diagnosis.risk)}" id="riskChip"
+         title="${esc(S.blocks.diagnosis.ml_score!=null?`Оценка отклонения ${fmtNum(S.blocks.diagnosis.ml_score)}, уверенность ML ${Math.round((S.blocks.diagnosis.ml_confidence||0)*100)}%. ${S.blocks.diagnosis.risk_rule||''}`:'')}">Риск: ${riskWord(S.blocks.diagnosis.risk)}</span>` : '';
   return `<header class="top" data-page="${page}">
     <div class="top-bar">
       <a class="brand" href="#/fleet" data-analytics="nav-fleet"><span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="brand-name">Цифровой механик</span></a>
@@ -490,7 +492,8 @@ async function renderCockpit(id){
             <span class="badge status-${status}">${STATUS_LABEL[status]}</span>
             ${status==='anomaly'&&last.anomaly_type?`<span class="badge">${esc(last.anomaly_type)}</span>
               <span class="badge" title="Источник: результат акустической диагностики Mock ML">ML</span>`:''}
-            <span class="chip risk ${status==='normal'?'low':esc(risk)}">Риск: ${riskWord(risk)}</span>
+            <span class="chip risk ${status==='normal'?'low':esc(risk)}"
+              title="${esc(d.ml_score!=null?`Оценка отклонения ${fmtNum(d.ml_score)}, уверенность ML ${Math.round((d.ml_confidence||0)*100)}%. ${d.risk_rule||''}`:'')}">Риск: ${riskWord(risk)}</span>
             ${b.demo?'<span class="badge demo">Демо: ответ из записи</span>':''}
           </div>
           <div class="dx-hero"><p class="dx-lead">${esc(d.lead)}</p></div>
@@ -500,7 +503,7 @@ async function renderCockpit(id){
           <div class="dx-causes">
             <div class="causes-head">
               <h2>${noFindings?'Причины':(mlCauses?'Отклонение по ML':'Вероятные причины')}</h2>
-              <span class="sub">${noFindings?'ранжировать нечего — отклонений нет':(mlCauses?'тип и оценка отклонения, не вероятность причины':'оценка модели по осмотру')}</span>
+              <span class="sub">${noFindings?'ранжировать нечего — отклонений нет':(mlCauses?`оценка ${fmtNum(d.ml_score)} · уверенность ML ${Math.round((d.ml_confidence||0)*100)}% — не вероятность причины`:'оценка модели по осмотру')}</span>
               ${causes.some(c=>c.basis)?`<button class="link" style="margin-left:auto" onclick="showCauseBasis()">Обоснование</button>`:''}
             </div>
             ${noFindings
@@ -966,16 +969,23 @@ function openCause(i){
   showCauseBasis(i);
 }
 function showCauseBasis(only){
-  const causes=(S.blocks?.diagnosis?.causes||[]);
+  const d = S.blocks?.diagnosis||{};
+  const causes=(d.causes||[]);
   const list = (only==null ? causes : [causes[only]]).filter(Boolean);
-  const note = S.blocks?.diagnosis?.causes_note || 'проценты — оценка модели по данным осмотра, не измерение';
-  dialog('Обоснование причин', `
+  const ml = d.causes_kind==='ml';
+  const note = d.causes_note || 'оценка модели по данным осмотра, не измерение';
+  dialog(ml?'Обоснование вердикта ML':'Обоснование причин', `
     <p class="muted" style="margin:0">${esc(note)}.</p>
-    ${list.map(c=>`<div class="card" style="padding:12px 14px">
-      <div style="display:flex;align-items:baseline;gap:8px"><b>${esc(c.name)}</b>
-        <span class="spacer"></span><b>${Math.round((c.p||0)*100)}%</b></div>
+    ${ml?`<p class="muted" style="margin:0">Оценка отклонения — шкала ML от 0 до 1.
+      ${esc(d.risk_rule||'')}</p>`:''}
+    ${list.map(c=>{
+      const title = c.kind==='ml'&&c.type ? `${c.type} · ${c.name}` : c.name;
+      const value = c.kind==='ml' ? fmtNum(c.p) : Math.round((c.p||0)*100)+'%';
+      return `<div class="card" style="padding:12px 14px">
+      <div style="display:flex;align-items:baseline;gap:8px"><b>${esc(title)}</b>
+        <span class="spacer"></span><b>${esc(value)}</b></div>
       <p class="muted" style="margin-top:4px">${esc(c.basis||'Обоснование не сохранено.')}</p>
-    </div>`).join('')}`, `<button class="btn primary" onclick="closeDlg()">Понятно</button>`);
+    </div>`;}).join('')}`, `<button class="btn primary" onclick="closeDlg()">Понятно</button>`);
 }
 
 function uploadDocDialog(){

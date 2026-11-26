@@ -94,7 +94,7 @@ cd "AI Forge 2026 /digital-mechanic"
 
 ```bash
 ./.venv/bin/python tests/smoke.py        # 25 проверок единого API
-./.venv/bin/python tests/smoke_v6.py     # 17 проверок контрактов ML/ТОиР, RAG и сводок
+./.venv/bin/python tests/smoke_v6.py     # 18 проверок контрактов ML/ТОиР, RAG, риска и сводок
 ./.venv/bin/python -m scripts.acceptance
 ```
 

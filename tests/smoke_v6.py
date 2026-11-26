@@ -485,6 +485,23 @@ def t_page_summary_fleet() -> None:
 
 # ---------------------------------------------------------------- 8. импорт
 
+def t_risk_rules() -> None:
+    """Оценка, уверенность и риск считаются одинаково для всех проверок парка."""
+    rows = db.rows("SELECT * FROM sessions WHERE status='anomaly'")
+    check(len(rows) >= 60, f"риск: отклонений {len(rows)}, ожидалось не меньше 60")
+    for row in rows:
+        score = row.get("anomaly_score") or 0
+        confidence = row.get("confidence") or 0
+        expected = "high" if score >= 0.7 and confidence >= 0.7 else (
+            "medium" if score >= 0.5 else "low")
+        actual = v6.risk_of(row)
+        check(actual == expected,
+              f"риск: {row['session_id']} score={score} conf={confidence} -> {actual}, ждали {expected}")
+        check(re.fullmatch(r"F(?:0[1-9]|1[0-4])", row.get("anomaly_type") or ""),
+              f"риск: {row['session_id']} неизвестный тип {row.get('anomaly_type')}")
+        check(row.get("anomaly_title"), f"риск: {row['session_id']} без названия отклонения")
+
+
 def t_import_idempotent() -> None:
     import_v6.main()
     import_v6.main()
@@ -875,6 +892,7 @@ TESTS = (
     t_mock_ml_contract,
     t_mock_toir_contract,
     t_three_statuses,
+    t_risk_rules,
     t_ticket_409_and_anomaly,
     t_refusal,
     t_engine_isolation,
