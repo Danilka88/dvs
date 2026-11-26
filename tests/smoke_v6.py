@@ -43,9 +43,16 @@ os.environ.update(
 )
 
 # Индекс руководств читается при импорте app.rag.manuals, поэтому копируем его заранее.
+# В git его нет (текст руководств не публикуется): в чистом клоне тест честно
+# пропускается, а не падает на отсутствующем файле.
+_SOURCE_INDEX = ROOT / "data" / "knowledge" / "manuals.jsonl"
+if not _SOURCE_INDEX.exists():
+    print("smoke_v6: нет локального индекса руководств — нужны PDF и scripts.ingest_manuals")
+    shutil.rmtree(_TMP, ignore_errors=True)
+    raise SystemExit(0)
 _KNOWLEDGE = pathlib.Path(os.environ["DATA_DIR"]) / "knowledge"
 _KNOWLEDGE.mkdir(parents=True, exist_ok=True)
-shutil.copy2(ROOT / "data" / "knowledge" / "manuals.jsonl", _KNOWLEDGE / "manuals.jsonl")
+shutil.copy2(_SOURCE_INDEX, _KNOWLEDGE / "manuals.jsonl")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
