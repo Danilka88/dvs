@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: dark)">
 <title>Цифровой механик</title>
 <meta name="description" content="Диагностика двигателей по акустике: вердикт Mock ML, проверки по руководствам, главный механик и база знаний.">
-<link rel="stylesheet" href="static/app.css?v=20261128d">
+<link rel="stylesheet" href="static/app.css?v=20261128f">
 <style>
 /* Аудит 2026-11-26: статус проверки, мобильный кокпит, документы.
    Правим только этот файл; базовые токены и шкала — в app.css. */
@@ -481,7 +481,7 @@ async function renderCockpit(id){
   const citeBtn = (page, sid) => page
     ? `<button class="ref" aria-label="Открыть страницу ${page} руководства" onclick="openDoc('${esc(sourceForPageOr(page,sid))}',${Number(page)})">
          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-         Открыть стр. ${page}</button>`
+         стр. ${page}</button>`
     : `<span class="ref muted">Источник не указан</span>`;
 
   return `${header('cockpit')}
@@ -538,7 +538,6 @@ async function renderCockpit(id){
                     ${c.detail?`<p class="d">${esc(c.detail)}</p>`:''}
                     <div class="mrow">
                       <p class="s"><span class="src" title="${esc(meta)}">${esc(meta)}</span>${c.scope==='vehicle'?'<span class="vbadge">Авто</span>':''}<span class="vbadge ${vClass}" title="${vTitle}">${vLabel}</span></p>
-                      <button class="link result-open" type="button" onclick="openCheckResult(${i})">${c.result?'Изменить':'Результат'}</button>
                     </div>
                     ${nums?`<p class="nums" title="Числа, найденные в тексте страницы">На странице: <b>${esc(nums)}</b></p>`:''}
                     ${c.result?`<div class="check-result ${esc(c.result)}">
@@ -546,7 +545,11 @@ async function renderCockpit(id){
                       <span>${esc(c.author||'Мастер')}${c.reported_at?' · '+esc(String(c.reported_at).slice(11,16)):''}</span>
                       ${c.comment?`<div class="cmt">${esc(c.comment)}</div>`:''}
                     </div>`:''}
-                    ${citeBtn(c.page, c.source_id || '')}
+                    <div class="check-actions">
+                      <button class="check-result-btn" type="button" onclick="openCheckResult(${i})">
+                        ${c.result?'Изменить результат':'Результат проверки'}</button>
+                      ${citeBtn(c.page, c.source_id || '')}
+                    </div>
                   </div>
                 </div>`; }).join('')
               : `<p class="muted">${status==='normal'

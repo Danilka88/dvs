@@ -340,8 +340,14 @@ ol.causes{list-style:none;margin:2px 0 0;padding:0}
   color:var(--ink3);white-space:nowrap}
 .vbadge.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
 .vbadge.mid{background:var(--risk-mid-soft);border-color:var(--risk-mid-line);color:var(--risk-mid)}
-.check .ref{width:100%;height:46px;margin:8px 0 0;padding:0 12px;
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+.check-actions{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);
+  gap:8px;margin-top:8px}
+.check-result-btn{height:48px;padding:0 12px;display:inline-flex;align-items:center;
+  justify-content:center;gap:8px;border-radius:var(--r1);border:1px solid var(--accent);
+  background:var(--accent);color:#fff;font-family:inherit;font-size:16px;font-weight:750;
+  cursor:pointer;white-space:nowrap;box-shadow:0 6px 14px -10px rgba(30,64,175,.9)}
+.check .ref{height:48px;margin:0;padding:0 8px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
   color:var(--accent-ink);font-size:16px;font-weight:700;background:var(--accent-soft);
   border:1px solid var(--accent-line);border-radius:var(--r1);cursor:pointer;
   white-space:nowrap}
@@ -621,13 +627,12 @@ details.grp .rows{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
   .dx-meta{margin-left:0;width:100%}
   .ml-score{font-size:24px}
   .ml-foot .link{margin-left:0;width:100%;justify-content:flex-start}
+  .check .ref svg{display:none}
+  .check-result-btn{padding:0 8px}
 }
 
 
 /* результат проверки мастера */
-.check .result-open{height:44px;padding:0 4px;display:inline-flex;align-items:center;
-  font-size:16px;font-weight:650;color:var(--accent-ink);background:none;border:0;
-  cursor:pointer;white-space:nowrap;flex:none;margin:-8px 0}
 .check-result{margin-top:8px;padding:8px 10px;border-radius:var(--r1);background:var(--surface2);
   border:1px solid var(--line);font-size:16px;line-height:1.35;color:var(--ink2)}
 .check-result>b{color:var(--ink)}
