@@ -734,8 +734,14 @@ TESTS = (
 
 
 def seed_v6() -> None:
-    """Копирует реальные руководства и парк НейроДВС в тестовую базу."""
+    """Копирует руководства и парк НейроДВС в тестовую базу.
+
+    В чистом клоне реального индекса нет — берём синтетический фикстур,
+    чтобы API-проверки не падали на отсутствующем файле.
+    """
     source = ROOT / "data" / "knowledge" / "manuals.jsonl"
+    if not source.exists():
+        source = ROOT / "tests" / "fixtures" / "manuals_smoke.jsonl"
     if not source.exists():
         return
     shutil.copy2(source, settings.knowledge_dir / "manuals.jsonl")

@@ -1,5 +1,7 @@
 # Цифровой механик · НейроДВС
 
+![ci](https://github.com/Danilka88/dvs/actions/workflows/ci.yml/badge.svg)
+
 **RAG-агент для автопарка: результат акустической диагностики → объяснение, проверяемый чек-лист со страницами руководства и заявка в 1С:ТОиР.**
 
 `ML-диагностика → поиск по руководству двигателя → цитаты и страницы PDF → заявка на дефектовку`
@@ -556,6 +558,15 @@ open http://127.0.0.1:8000/app
 
 `run.sh` создаёт `data/app.db`, импортирует 50 ТС и 195 проверок, если их нет, и собирает индекс, если `data/knowledge/manuals.jsonl` отсутствует. Пустой индекс — это предупреждение, а не тихий пустой поиск.
 
+### Docker
+
+```bash
+docker compose up --build
+open http://127.0.0.1:8000/app
+```
+
+Один сервис `app`, Mock ML и Mock ТОиР внутри. `MODE=demo`, без внешней модели и без реальных руководств: интерфейс и диагностика работают, а RAG-цитаты и заявка требуют индекса `data/knowledge/manuals.jsonl` — в образ он не входит. Если 8000 занят локальным сервером, замените порт на `8001:8000`.
+
 ### Проверка через API
 
 ```bash
@@ -753,6 +764,8 @@ python3 -m http.server 8080
 ## Тестирование
 
 ```bash
+./.venv/bin/pip install -r requirements-dev.txt   # pytest для юнит-тестов
+./.venv/bin/python -m pytest -q tests/unit  # 5 юнит-тестов
 ./.venv/bin/python tests/smoke.py        # 25 проверок единого API
 ./.venv/bin/python tests/smoke_v6.py     # 29 проверок контрактов, RAG, чек-листа, риска
 ./.venv/bin/python -m scripts.acceptance # 16 проверок живого сервера
@@ -761,14 +774,15 @@ python3 -m http.server 8080
 
 | Набор | Проверок | Что покрывает |
 |---|---:|---|
+| `tests/unit` | 5 | Число без страницы, изоляция двигателя, отказ на офтоп |
 | `tests/smoke.py` | 25 | API, заявки, источники, экономика, миграция старой БД, BM25, нормализация |
 | `tests/smoke_v6.py` | 29 | Mock ML/ТОиР, три статуса, изоляция двигателей, `numbers_verified`, workflow, станция, загрузка документов |
 | `scripts/acceptance.py` | 16 | Живой сервер: health, возможности, парк, диагноз, заявка |
 | `scripts/retrieval_check.py` | 3 кейса | Каждая модель цитирует только свою документацию |
 
-**Результат на 27.11.2026:** все 25 и все 29 проверок прошли. Тесты поднимают временную `DATA_DIR`, копируют туда руководства и импортируют парк — боевая база, индекс и логи не меняются. Живые вызовы LLM запрещены: ключ и адрес очищаются до импорта приложения.
+**Результат на 28.11.2026:** все 25, 29 и 5 юнит-тестов прошли. Тесты поднимают временную `DATA_DIR`, копируют туда руководства и импортируют парк — боевая база, индекс и логи не меняются. Живые вызовы LLM запрещены: ключ и адрес очищаются до импорта приложения.
 
-`data/knowledge/manuals.jsonl` не входит в репозиторий. В чистом клоне `smoke_v6.py` пропускает RAG-проверки и завершается с кодом 0; для полного прогона соберите индекс из руководств (`scripts.ingest_manuals`, путь — `MANUALS_DIR`).
+`data/knowledge/manuals.jsonl` не входит в репозиторий. В чистом клоне `smoke_v6.py` пропускает RAG-проверки и завершается с кодом 0; `tests/smoke.py` берёт синтетический фикстур `tests/fixtures/manuals_smoke.jsonl`, поэтому 25 API-проверок выполняются. Для полного прогона соберите индекс из руководств (`scripts.ingest_manuals`, путь — `MANUALS_DIR`).
 
 Дополнительно в репозитории зафиксирован baseline `code-gate` (ruff, mypy, semgrep, поиск секретов, структурные правила) с храповиком: новые находки не должны увеличивать счётчики.
 
@@ -856,10 +870,12 @@ scripts/        import_v6, ingest_manuals, ocr_pages, build_vectors, render_page
 scripts/demo_assets/  demo-api.js — перехват API для статической песочницы
 web/            app.html — единый интерфейс, app.css
 design-preview/ статический прототип: 13 экранов
-tests/          smoke.py, smoke_v6.py
+tests/          smoke.py, smoke_v6.py, unit/ (pytest), fixtures/ (синтетический индекс)
 docs/           архитектура, демо-сценарий, исследование, состояние, функции
 config/         tariffs.yaml
 data/           seeds (синтетические), test-docs (синтетические PDF), knowledge (индекс не в git)
+.github/        ci.yml — сборка и смоуки на каждый пуш
+Dockerfile, docker-compose.yml, .dockerignore
 ```
 
-Документация: `docs/agent-architecture.md` — роли и граф агента; `docs/demo-script.md` — сценарий на 60 секунд; `docs/research-insights.md` — рынок и цифры; `docs/features.md` — принятые функции; `docs/status.md` — состояние на 27.11.2026.
+Документация: `docs/agent-architecture.md` — роли и граф агента; `docs/demo-script.md` — сценарий на 60 секунд; `docs/research-insights.md` — рынок и цифры; `docs/features.md` — принятые функции; `docs/status.md` — состояние на 28.11.2026.

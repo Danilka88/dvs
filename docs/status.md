@@ -1,4 +1,4 @@
-# Состояние проекта (27.11.2026)
+# Состояние проекта (28.11.2026)
 
 Единый интерфейс: `http://127.0.0.1:8000/app`. Отдельной страницы `/v6` больше нет.
 
@@ -7,6 +7,8 @@
 | Компонент | Статус |
 |---|---|
 | FastAPI-бэкенд | `scripts/serve.py start|stop|status`, `uvicorn app.main:app` |
+| CI | сборка, 5 юнит-тестов и два смоука на каждый пуш |
+| Docker | `docker compose up --build`, один сервис `app`, Mock ML/ТОиР внутри |
 | Синтетические демо-данные | 50 ТС, 195 проверок из `vehicles.json` (`synthetic: true`) |
 | Mock ML | `POST /mock/ml/diagnose`: normal / anomaly / check_failed, F01–F14 |
 | Вердикт | три статуса, риск, уверенность, чек-лист по руководству |
@@ -28,6 +30,7 @@
 ## Проверки
 
 ```bash
+./.venv/bin/python -m pytest -q tests/unit  # 5 юнит-тестов
 ./.venv/bin/python tests/smoke.py        # 25 проверок единого API
 ./.venv/bin/python tests/smoke_v6.py     # 29 проверок контрактов, RAG, качества чек-листа, риска и результата мастера
 ./.venv/bin/python -m scripts.acceptance

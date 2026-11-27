@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    # Если 8000 занят локальным сервером — замените на "8001:8000".
+    ports:
+      - "8000:8000"
+    environment:
+      MODE: demo
+      DOCUMENT_ORIGINALS: off
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
