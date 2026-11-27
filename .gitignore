@@ -11,6 +11,9 @@ venv/
 node_modules/
 data/app.db
 data/cache/
+
+# статическая песочница собирается рядом с проектом
+demo-stand/
 data/knowledge/sources/
 data/knowledge/index.jsonl
 data/knowledge/manuals.jsonl
