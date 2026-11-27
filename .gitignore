@@ -25,5 +25,6 @@ web/static/*
 !web/static/app.css
 !web/static/.gitkeep
 *.xlsx
+!docs/economics-calculation.xlsx
 data/knowledge/vectors.jsonl
 data/*.bak
