@@ -728,6 +728,18 @@ OLLAMA_BASE_URL=http://127.0.0.1:11434
 
 Конфигурация Amvera — `amvera.yaml`: Python 3.11, `pip install`, инициализация схемы, импорт парка, `uvicorn` на порту 80, постоянный диск `/data`. Тяжёлая индексация выполняется заранее; на стенд кладётся готовый `manuals.jsonl` (в git его нет).
 
+### Песочница для статического хостинга
+
+Рядом с проектом собирается самостоятельная папка `demo-stand/` — только HTML, CSS, JS и синтетические данные. Без Python, LLM, БД и localStorage.
+
+```bash
+./.venv/bin/python -m scripts.build_demo
+cd "../demo-stand"
+python3 -m http.server 8080
+```
+
+Содержимое `demo-stand/` можно залить в корень любого статического хостинга. Маршруты хеш-овые, серверный fallback не нужен. Папка лежит вне git; все данные вымышлены и помечены бейджем «Песочница».
+
 ---
 
 ## Тестирование
@@ -828,7 +840,8 @@ app/core/       config.py, capabilities.py, telemetry.py
 app/storage/    db.py (SQLite, 16 таблиц)
 mocks/          ml.py, toir.py — контракты ТЗ v6
 scripts/        import_v6, ingest_manuals, ocr_pages, build_vectors, render_pages,
-                translate_manuals, import_fault_codes, serve, acceptance
+                translate_manuals, import_fault_codes, build_demo, serve, acceptance
+scripts/demo_assets/  demo-api.js — перехват API для статической песочницы
 web/            app.html — единый интерфейс, app.css
 design-preview/ статический прототип: 13 экранов
 tests/          smoke.py, smoke_v6.py
