@@ -2,6 +2,10 @@
 set -e
 cd "$(dirname "$0")"
 if [ ! -d .venv ]; then
+  if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'; then
+    echo "Нужен Python 3.10 или новее" >&2
+    exit 1
+  fi
   python3 -m venv .venv
   ./.venv/bin/pip install -q -r requirements.txt
 fi
