@@ -9,7 +9,7 @@ fi
 if [ ! -f data/app.db ]; then
   ./.venv/bin/python -c "from app.storage import db; db.init()"
 fi
-# контур v6: 50 ТС и 195 проверок. Индекс manuals.jsonl лежит в репозитории;
+# контур v6: 50 ТС и 195 проверок. Индекс manuals.jsonl в репозиторий не входит;
 # если его нет, пробуем собрать из руководств (путь задаётся MANUALS_DIR).
 # пустой файл — тоже неготовый индекс: иначе предупреждение не покажется и поиск молча пуст
 if [ ! -s data/knowledge/manuals.jsonl ]; then
