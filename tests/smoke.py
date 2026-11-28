@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import traceback
+from types import SimpleNamespace
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -37,11 +38,14 @@ os.environ.update(
     OLLAMA_BASE_URL="http://127.0.0.1:9",
     MAX_UPLOAD_MB="1",
     DAILY_TOKEN_CAP="0",
+    MOCK_ML_URL="http://testserver/mock/ml",
+    MOCK_TOIR_URL="http://testserver/mock/toir",
+    DOCUMENT_ORIGINALS="all",
 )
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.agent import pipeline  # noqa: E402
+from app.agent import pipeline, v6  # noqa: E402
 from app.core import telemetry  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
@@ -50,6 +54,34 @@ from app.storage import db  # noqa: E402
 from scripts import seed  # noqa: E402
 
 client = TestClient(app, raise_server_exceptions=bool(os.getenv("SMOKE_RAISE")))
+
+
+class _Resp:
+    def __init__(self, response) -> None:
+        self.status_code = response.status_code
+        self.text = response.text
+        self._response = response
+
+    def json(self):
+        return self._response.json()
+
+
+class _Client:
+    """httpx.Client, который ходит в приложение через TestClient, а не в сеть."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
+
+    def post(self, url, json=None, **kwargs):
+        path = url.split("testserver", 1)[-1]
+        return _Resp(client.post(path, json=json))
+
 
 DEMO_FEATURES = {"vibration_mm_s": 7.8, "oil_pressure_kpa": 210,
                  "compression_bar": [24.1, 23.8, 22.9, 24.0]}
@@ -757,18 +789,23 @@ def seed_v6() -> None:
 def main() -> int:
     seed.main()
     seed_v6()
+    original_httpx = v6.httpx
+    v6.httpx = SimpleNamespace(Client=_Client)
     failed = []
     print(f"smoke: {len(TESTS)} проверок, данные в {_TMP}")
-    for test in TESTS:
-        try:
-            test()
-        except Exception as exc:  # noqa: BLE001
-            failed.append(test.__name__)
-            print(f"FAIL  {test.__name__}: {exc}")
-            if os.getenv("SMOKE_TRACE"):
-                traceback.print_exc()
-        else:
-            print(f"ok    {test.__name__}")
+    try:
+        for test in TESTS:
+            try:
+                test()
+            except Exception as exc:  # noqa: BLE001
+                failed.append(test.__name__)
+                print(f"FAIL  {test.__name__}: {exc}")
+                if os.getenv("SMOKE_TRACE"):
+                    traceback.print_exc()
+            else:
+                print(f"ok    {test.__name__}")
+    finally:
+        v6.httpx = original_httpx
     print()
     if failed:
         print(f"ПРОВАЛЕНО: {len(failed)}/{len(TESTS)} -> {', '.join(failed)}")
